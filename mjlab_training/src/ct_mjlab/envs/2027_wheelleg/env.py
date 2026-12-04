@@ -8,7 +8,9 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import (
     FudanEnv, PhysicalAction, make_env_cfg as make_walk_env_cfg,
 )
 from .config import TASK, WheellegCfg
-from .model import MODEL_XML, SPRING_FORCE_N, create_robot_cfg, load_spec
+from .model import MODEL_XML, create_robot_cfg, load_spec
+from .gas_spring import GasSpringLookup
+from .hip_resistance import LeftHipResistance
 from .reset_geometry import ResetGeometry, nominal_reset_pose
 
 
@@ -21,6 +23,13 @@ def wheel_profile(profile):
 
 
 class PhysicalAction2027(PhysicalAction):
+    def __init__(self, cfg, env):
+        super().__init__(cfg, env)
+        self.spring_lookup = GasSpringLookup(env.sim.mj_model, self.device, with_extensions=True)
+        self.left_hip_resistance = LeftHipResistance(env.sim.mj_model, self.device, self.num_envs)
+        self.knee_dofs = [int(env.sim.mj_model.joint(f"robot/{name}").dofadr[0]) for name in ("lf1", "rf1")]
+        self.right_spring_extending = torch.zeros(self.num_envs, dtype=torch.bool, device=self.device)
+
     def rebuild_reset_poses(self):
         solver = ResetGeometry()
         poses = [solver.solve(row) for row in self.nominal_positions.detach().cpu().numpy()]
@@ -33,8 +42,28 @@ class PhysicalAction2027(PhysicalAction):
 
     def apply_actions(self):
         super().apply_actions()
-        # The only supplied spring measurement is its nominal 400 N thrust.
-        self._env.sim.data.ctrl[:, self._spring_ids] = SPRING_FORCE_N
+        data = self._env.sim.data
+        knee = data.qpos[:, self.spring_lookup.knee_addresses]
+        length, dlength, _ = self.spring_lookup.geometry(knee)
+        length_rate = dlength * self.spring_lookup.sign * data.qvel[:, self.knee_dofs]
+        resistance = self.left_hip_resistance
+        dofs = resistance.dof_addresses
+        data.qfrc_applied[:, dofs] = resistance.force(
+            length[:, 0], length_rate[:, 0], data.qvel[:, dofs])
+        right_rate = length_rate[:, 1]
+        # 左侧沿用阻力方向状态，右侧由右腿实际速度独立选择。
+        self.right_spring_extending.copy_((right_rate > resistance.deadband) | (
+            (right_rate >= -resistance.deadband) & self.right_spring_extending))
+        extending = torch.stack((resistance.extending, self.right_spring_extending), dim=1)
+        data.ctrl[:, self._spring_ids] = self.spring_lookup.force(knee, extending)
+
+    def reset(self, env_ids=None):
+        super().reset(env_ids)
+        ids = slice(None) if env_ids is None else env_ids
+        self.left_hip_resistance.extending[ids] = False
+        self.right_spring_extending[ids] = False
+        for dof in self.left_hip_resistance.dof_addresses:
+            self._env.sim.data.qfrc_applied[ids, dof] = 0.
 
 
 def make_env_cfg(*, play=False, disturbances=None, task_cfg=None):

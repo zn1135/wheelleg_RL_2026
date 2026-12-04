@@ -13,7 +13,7 @@ from mjlab.entity import EntityArticulationInfoCfg, EntityCfg
 ROOT = Path(__file__).resolve().parents[5]
 MODEL_XML = ROOT / "resources/robots/2027_wheelleg/mjlab/wheelleg_2027.xml"
 ACTUATED_JOINTS = ("lf0", "lf00", "lfwheel", "rf0", "rf00", "rfwheel")
-SPRING_FORCE_N = 400.0
+NOMINAL_SPRING_FORCE_N = 400.0
 
 
 def load_spec():

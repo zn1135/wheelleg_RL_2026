@@ -5,7 +5,7 @@ import time
 
 from ct_mjlab.utils.task_registry import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot
-from .config import TASK, config_record
+from .config import TASK, apply_low_randomization, config_record
 from .runner import robot_record
 
 
@@ -26,6 +26,12 @@ def train(args):
     if not proof.get("passed") or proof.get("task") != TASK or proof.get("robot") != robot_record():
         raise ValueError("The physical precheck does not match the current 2027 asset")
     cfg, ppo = task_registry.get_cfgs(TASK)
+    low_randomization = getattr(args, "low_randomization", False)
+    restore_randomization = getattr(args, "restore_randomization", False)
+    if restore_randomization and (args.resume is None or low_randomization):
+        raise ValueError("--restore-randomization requires --resume with the default training profile")
+    if low_randomization:
+        apply_low_randomization(cfg)
     if proof.get("configuration") != config_record(cfg):
         raise ValueError("The physical precheck configuration differs from training")
     if args.seed is not None:
@@ -37,7 +43,8 @@ def train(args):
         env, _ = task_registry.make_env(TASK, env_cfg=cfg, train_cfg=ppo,
             num_envs=args.num_envs, seed=ppo.seed, device=args.device)
         runner, _ = task_registry.make_alg_runner(env, TASK, train_cfg=ppo,
-            log_dir=output, device=args.device, resume=args.resume)
+            log_dir=output, device=args.device, resume=args.resume,
+            resume_options={"restore_randomization": True} if restore_randomization else None)
         snapshot(output)
         asset_root = Path(__file__).resolve().parents[5] / "resources/robots/2027_wheelleg"
         import shutil
@@ -50,6 +57,7 @@ def train(args):
                 hashes[str(path.relative_to(asset_root.parents[2]))] = hashlib.sha256(path.read_bytes()).hexdigest()
         hashes_file.write_text(json.dumps(hashes, indent=2) + "\n")
         report = runner.learn_until(float("inf"), max_iterations=runner.iteration + args.iterations) if args.iterations is not None else runner.learn_until(args.deadline)
+        report["configuration"] = config_record(cfg)
         (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
         return report
     finally:

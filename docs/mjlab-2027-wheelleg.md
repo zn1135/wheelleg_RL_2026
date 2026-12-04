@@ -17,7 +17,7 @@
 | CAD 惯量矩阵 | 24 个连杆均满足正质量、正定和主惯量三角不等式 |
 | 车身惯量来源 | 按新CAD截图中重心处数据换算，Ixx/Iyy/Izz为0.116086939/0.138426327/0.211918467 kg·m²；等效回转半径111～150 mm，已核单位与正张量符号 |
 | 实机总质量 | 待整机称重核对 |
-| 气弹簧 | 用户确认每根标称 400 N，当前恒推力近似；力—长度曲线、阻尼与实际伸缩行程待测 |
+| 气弹簧 | 每根标称 400 N；当前使用20261126实测左右独立腿长—等效助力查表，先扣除模型腿轮重力，再换算内部滑杆推力；纯弹簧曲线、阻尼与伸腿滞回待测 |
 
 质量报告位于 `artifacts/2027_wheelleg/20261126-cad-base-mass-verified/mass_audit.json`。上述物理可行性检查只能排除明显无效矩阵，本次车身参数已与用户确认的CAD截图同步；截图显示精度之外的数值和实物总质量仍待原始精度数据/称重核对。
 
@@ -65,6 +65,76 @@ scripts/mjlab.sh play --task 2027_wheelleg_walk --device cuda:0   --num-envs 1 -
 正式 train CLI 已完成环境创建、运行器和新机器人资源快照检查，PPO 学习调用在检查中被拦截，更新数为0。play CLI 也已创建 GPU 浏览器回放服务并进入回放循环，使用随机检查网络作12秒受限检查。
 
 本次未启动 PPO 学习。旧任务的全部行为回归、新机器人训练后的运动验收和真机验证待执行。
+
+## 实测气弹簧等效助力查表
+
+用户选择按实机数据查表。参数文件为 `resources/robots/2027_wheelleg/mjlab/gas_spring_lookup.json`，计算与逐物理步施力位于 `envs/2027_wheelleg/gas_spring.py` 和 `PhysicalAction2027.apply_actions`。
+
+交接包给出的实机上/下杆长为0.21/0.25m，角度、反馈力矩直接使用已解码值。每侧20个实际腿长节点，范围约0.14～0.33m，节点间线性插值，超出范围保持最近端点值。输入为髋轴到轮轴的平面距离。左右数据各自保存。
+
+悬挂试验测得整腿保持负载。表中等效伸腿助力采用 `F_assist = dU/dL - F_hold`，其中 `dU/dL` 是当前CAD在该实测摆角、机身水平时的重力保持力，避免重力重复施加。24cm处左右约228.7/237.7N。运行时按虚功关系 `F_slide*ds = F_assist*dL` 换算到模型已有滑动执行器，每2ms更新。
+
+内部滑杆执行器上限设为2000N，用于容纳机构换算后的通道数值。400N继续记录为厂家标称值。整个合法膝范围静态扫描的内部推力约764～1374N，20环境GPU检查约762～1032N。表及物理身份一起保存，训练资源快照包含JSON，旧400N检查点和预检按原物理身份保留。
+
+本表来自收腿进入目标后的静态保持，含未分离的摩擦和电机反馈估计偏差。重力扣除依赖CAD质量/重心及水平机身假设，实际姿态变化、伸腿方向与速度阻尼仍待独立验证。H7负责人核对待确认。
+
+已完成表节点/中点/边界插值、重力记账、与MuJoCo几何数值导数的虚功对照，以及正式入口20环境1000物理步GPU检查、网络参数保存/恢复，0学习更新。证据位于 `artifacts/2027_wheelleg/20261126-spring-lookup/`。
+
+```bash
+PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python \
+  -m scripts.agent.wheelleg_2027.check_spring_lookup \
+  --output artifacts/2027_wheelleg/<新目录>/static-check
+
+PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python \
+  -m scripts.agent.wheelleg_2027.check --steps 200 \
+  --output artifacts/2027_wheelleg/<新目录>/gpu-precheck
+```
+
+新训练的 `--precheck` 使用该物理版本新生成的报告。起始姿态与行走配方沿当前任务定义，训练轮数预算仍由当次用户指定。
+
+### 左髋收伸阻力（2026-11-28）
+
+当前训练按用户选择使用原滑杆表＋左腿收伸阻力。参数位于 `resources/robots/2027_wheelleg/mjlab/left_hip_resistance.json`，按腿长和收伸方向查表并转换到左前、左后髋的 CAD 广义力。两个滑杆保留原助力表，右腿沿用原阻力。靠近零腿长速度时保留该环境上次方向，复位时重置。网络、动作和控制时序沿原接口，checkpoint 单独记录阻力参数 SHA。
+
+[20 环境 GPU 入口预检](../artifacts/2027_wheelleg/20261128-left-resistance-gpu-precheck-02/report.json)覆盖 1000 个物理子步、双侧滑杆施力、左髋耗散和 checkpoint 权重往返，0 学习更新。[11 月 27 日另批有弹簧实机日志复验](../artifacts/2027_wheelleg/20261128-left-resistance-heldout-02/findings.md)显示摆角改善、请求力矩未改善。伸腿后保持的腿长及力矩仍有差距，待分方向建立助力表并做整机运动验收。
+
+### 双腿伸腿助力分表（2026-11-28）
+
+左、右伸腿分别读取 `left_extension_assist.json` 与 `right_extension_assist.json`。左右按各自实际腿长速度换向，±0.1 mm/s 内保留该侧上次方向，复位回到原表。收腿沿用原助力表，左髋阻力保持已标定值。右腿助力使用右腿反馈矩单独拟合，原右髋阻力沿用。左右伸腿表 SHA 都写入 checkpoint 物理身份。
+
+[双腿 GPU 查表预检和平地 1000 轮试训命令](../artifacts/2027_wheelleg/20261128-flat-bilateral-extension-1000/run.md)使用新的预检与日志目录。历史原表试验按其当时的物理身份保存。
+
+### 低随机化对照试训（2026-11-28）
+
+2027 任务的预检和训练均提供显式 `--low-randomization`。该试验把体重和重心扰动、髋 PD 和出力倍率、标称偏置、回弹、复位速度及观测噪声的随机幅度缩至原来的 20%。动作延迟固定 10 ms，轮地摩擦 0.8 和传感器延迟 2 ms 沿用。其余默认配方以及原助力表保留，不能用旧随机化的预检批准这一配方。检查点记录训练时的随机化设置。
+
+[低随机化预检、训练和 TensorBoard 命令](../artifacts/2027_wheelleg/20261128-flat-low-randomization-1000/run.md)。
+
+### 保存的悬挂保持组合参数
+
+验证集的数据划分、逐步命令、结果判读和新增实机记录方法见[负载、摩擦和阻尼验证集怎么做](2027-wheelleg-holding-validation.md)。
+
+用户确认保存的回放参数位于 `resources/robots/2027_wheelleg/mjlab/calibrated_holding_profile.json`。文件同时包含左右各201点的平滑CAD髋轴等效被动负载、四髋摩擦 `[1,1,0.25,0.25]` N·m、阻尼 `[2,2,2,2]` N·m·s/rad，以及静摩擦约束响应。关节顺序为 `lf0,lf00,rf0,rf00`，数据来源和对应负载标定文件均记录SHA256。
+
+该负载通过四髋 `qfrc_applied` 施加，保留MuJoCo重力，原滑杆气弹簧控制置0。整组参数对应固定水平机身的悬挂保持诊断，包含未分离的静态摩擦和反馈偏差。此文件为独立回放方案。训练使用原径向助力表与左髋收伸阻力资源。
+
+额外验证集固定使用原20次试验的3.60～5.40秒，错开平滑负载表及阻力参数的拟合时间；它是同批试验的时间留出检查，不是新实机记录。按完整窗口逐帧核对模型膝限位，14/32/33cm冲突单列。其余17组腿长RMSE左0.154/右0.203mm、摆角0.516/0.645°、双髋矩1.040/1.439Nm；以仿真前固定的0.5mm/0.5°/每髋3Nm作诊断参考，腿长和矩17/17满足，摆角4/17满足，不能写成整体通过。验证期间没有重调参数。验证清单与指标位于 `artifacts/2027_wheelleg/20261127-holding-profile-validation/`。
+
+```bash
+# 新输出目录，生成冻结验证输入和数据清单。
+PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python \
+  -m scripts.agent.wheelleg_2027.validate_holding_profile prepare --output <新目录>
+
+# 同时加载保存的负载表、摩擦、阻尼与摩擦约束响应，GPU自由闭环复验。
+PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python \
+  -m scripts.agent.wheelleg_2027.friction_hold simulate \
+  --previous <新目录>/inputs \
+  --profile resources/robots/2027_wheelleg/mjlab/calibrated_holding_profile.json \
+  --friction-constraint firm --run-name replay --output <新目录>
+
+PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python \
+  -m scripts.agent.wheelleg_2027.validate_holding_profile report --output <新目录>
+```
 
 
 ## 最新CAD车身同步记录

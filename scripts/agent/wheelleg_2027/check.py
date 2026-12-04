@@ -19,6 +19,7 @@ def main():
     parser.add_argument("--viewer", choices=("none", "viser"), default="none")
     parser.add_argument("--steps", type=int, default=200)
     parser.add_argument("--port", type=int, default=8097)
+    parser.add_argument("--low-randomization", action="store_true")
     args = parser.parse_args()
     if args.steps < 200:
         raise ValueError("Use at least 200 policy steps for this finite-state precheck")
@@ -26,7 +27,10 @@ def main():
     torch.set_num_threads(1)
     runner_module = importlib.import_module("ct_mjlab.envs.2027_wheelleg.runner")
     cfg, ppo = task_registry.get_cfgs(TASK)
-    config_record = importlib.import_module("ct_mjlab.envs.2027_wheelleg.config").config_record
+    config_module = importlib.import_module("ct_mjlab.envs.2027_wheelleg.config")
+    if args.low_randomization:
+        config_module.apply_low_randomization(cfg)
+    config_record = config_module.config_record
     report = dict(task=TASK, robot=runner_module.robot_record(), num_envs=20,
                   passed=False, physics_steps=0, optimizer_updates=0, configuration=config_record(cfg),
                   scope="geometry, finite GPU dynamics, interface and checkpoint save/load; behavior acceptance pending")
@@ -44,6 +48,68 @@ def main():
         asset_model = importlib.import_module("ct_mjlab.envs.2027_wheelleg.model").load_model()
         assert abs(mass - float(asset_model.body_mass.sum())) < 1e-9, mass
         spring_ids = [model.actuator("robot/" + name + "_gas_spring_motor").id for name in ("left", "right")]
+        pd_action = env.action
+        if args.low_randomization:
+            domain = cfg.domain_rand
+            actual = env.env._fudan_parameters
+            base_id = model.body("robot/base_link").id
+            default_mass = env.env.sim.get_default_field("body_mass")[base_id]
+            samples = {
+                "kp_scale": (pd_action.kp_scale, domain.kp_range),
+                "kd_scale": (pd_action.kd_scale, domain.kd_range),
+                "motor_strength": (pd_action.motor_strength, domain.motor_strength_range),
+                "nominal_offset": (pd_action.nominal_offset, domain.nominal_offset_range),
+                "added_base_mass": (actual["base_mass"] - default_mass, domain.added_mass_range),
+                "com": (actual["com"], domain.com_range),
+                "friction": (actual["friction"], domain.ground_friction_range),
+                "restitution": (actual["restitution"], domain.restitution_range),
+            }
+            observed = {name: [float(value.min()), float(value.max())] for name, (value, _) in samples.items()}
+            for name, (_, (minimum, maximum)) in samples.items():
+                assert observed[name][0] >= minimum - 2e-6 and observed[name][1] <= maximum + 2e-6, name
+            assert (pd_action.disturbances.action_steps == 5).all()
+            assert (pd_action.disturbances.sensor_steps == 1).all()
+            report["training_randomization_observed"] = dict(ranges=observed, action_delay_ms=10., sensor_delay_ms=2.)
+        original_apply = pd_action.apply_actions
+        spring_min, spring_max, spring_calls = float("inf"), 0., 0
+        left_dofs = pd_action.left_hip_resistance.dof_addresses
+        other_dofs = [i for i in range(model.nv) if i not in left_dofs]
+        resistance_peak, resistance_power_max = 0., 0.
+        direction_counts = torch.zeros((2, 2), device=env.device, dtype=torch.int64)
+
+        def checked_apply():
+            nonlocal spring_min, spring_max, spring_calls, resistance_peak, resistance_power_max
+            data = env.env.sim.data
+            knee = data.qpos[:, pd_action.spring_lookup.knee_addresses]
+            lookup = pd_action.spring_lookup
+            resistance = pd_action.left_hip_resistance
+            _, arm, _ = lookup.geometry(knee)
+            rate = arm * lookup.sign * data.qvel[:, pd_action.knee_dofs]
+            prior_direction = torch.stack((resistance.extending, pd_action.right_spring_extending), dim=1)
+            expected_direction = (rate > resistance.deadband) | (
+                (rate >= -resistance.deadband) & prior_direction)
+            expected = lookup.force(knee, expected_direction)
+            other_force = data.qfrc_applied[:, other_dofs].clone()
+            original_apply()
+            actual = data.ctrl[:, spring_ids]
+            torch.testing.assert_close(actual, expected)
+            torch.testing.assert_close(torch.stack((resistance.extending, pd_action.right_spring_extending), dim=1),
+                                       expected_direction)
+            torch.testing.assert_close(actual[~expected_direction], lookup.force(knee)[~expected_direction], rtol=0., atol=0.)
+            direction_counts[:, 0] += (~expected_direction).sum(0)
+            direction_counts[:, 1] += expected_direction.sum(0)
+            assert torch.isfinite(actual).all() and (actual >= 0).all() and (actual < 2000.).all()
+            torch.testing.assert_close(data.qfrc_applied[:, other_dofs], other_force, atol=0., rtol=0.)
+            torque = data.qfrc_applied[:, left_dofs]
+            power = (torque * data.qvel[:, left_dofs]).sum(1)
+            assert torch.isfinite(torque).all() and power.max() <= 1e-6
+            resistance_peak = max(resistance_peak, float(torque.abs().max()))
+            resistance_power_max = max(resistance_power_max, float(power.max()))
+            spring_min = min(spring_min, float(actual.min()))
+            spring_max = max(spring_max, float(actual.max()))
+            spring_calls += 1
+
+        pd_action.apply_actions = checked_apply
         left = [model.site(f"robot/{side}_{name}").id for side in ("left", "right")
                 for name in ("rear_pin1", "rear_pin2", "spring_tip")]
         right = [model.site(f"robot/{side}_{name}").id for side in ("left", "right")
@@ -65,7 +131,6 @@ def main():
             obs, critic, reward, done, info, history = env.step(actions)
             for value in (obs, critic, reward, history, env.env.sim.data.qpos, env.env.sim.data.qvel):
                 assert torch.isfinite(value).all()
-            torch.testing.assert_close(env.env.sim.data.ctrl[:, spring_ids], torch.full((20, 2), 400., device=env.device))
             gap = (env.env.sim.data.site_xpos[:, left] - env.env.sim.data.site_xpos[:, right]).norm(dim=-1)
             peak_gap = max(peak_gap, float(gap.max()))
             completed += int(done.sum())
@@ -98,7 +163,16 @@ def main():
         assert action.shape == (20, 6) and velocity.shape == (20, 3)
         assert torch.isfinite(action).all() and torch.isfinite(velocity).all()
         runner.writer.close()
+        assert resistance_peak > 0.
+        assert (direction_counts > 0).all(), direction_counts
         report.update(passed=True, episode_completions=completed, max_pin_gap_m=peak_gap,
+                      spring_slider_force_range_N=[spring_min, spring_max],
+                      spring_substep_calls=spring_calls,
+                      retract_extension_env_substeps_per_side=direction_counts.tolist(),
+                      retract_spring_matches_original=True,
+                      left_hip_resistance_peak_Nm=resistance_peak,
+                      left_hip_resistance_max_positive_power_W=resistance_power_max,
+                      non_left_generalized_force_unchanged=True,
                       body_mass_kg=mass, checkpoint_tensor_roundtrip=True, zero_update_resume_rejected=True, normal_entry_point=True)
     except BaseException as error:
         report["error"] = repr(error)

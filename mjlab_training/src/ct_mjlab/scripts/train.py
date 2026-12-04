@@ -253,6 +253,9 @@ def main(argv=None):
         (('--jump-stop-sink',), dict(action='store_true', help='Train Jump to stop sinking after both wheels load')),
         (('--jump-landing',), dict(action='store_true', help='Use phase rewards for Jump landing')),
         (('--iterations',), dict(type=int, default=None, help='Override max_iterations')),
+        (('--low-randomization',), dict(action='store_true', help='2027 wheelleg: reduced training perturbations')),
+        (('--restore-randomization',), dict(action='store_true',
+                                          help='2027 wheelleg: resume from reduced to default training perturbations')),
         (('--run-name',), dict(default='')),
         (('--viewer',), dict(choices=('viser',), default=None,
                             help='Show the actual training rollouts in a browser')),
@@ -269,6 +272,10 @@ def main(argv=None):
         (('--bc-finetune',), dict(nargs='?', const='v1', default=False, choices=('v1', 'v2', 'isaac-standup', 'isaac-standup-v2', 'isaac-standup-v3'),
                                 help='Nominal BC refinement; isaac-standup uses Isaac pre-unlock task rewards')),
     ))
+    if args.low_randomization and args.task != '2027_wheelleg_walk':
+        raise SystemExit('--low-randomization requires --task 2027_wheelleg_walk')
+    if args.restore_randomization and args.task != '2027_wheelleg_walk':
+        raise SystemExit('--restore-randomization requires --task 2027_wheelleg_walk')
     if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', '2027_wheelleg_walk'):
         if args.preserve_history_v2 and args.migrate_history_v2:
             raise SystemExit(2)

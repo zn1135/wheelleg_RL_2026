@@ -1,0 +1,526 @@
+{
+  "profile": "2027-measured-radial-assist-lookup-v1",
+  "sides": {
+    "left": {
+      "columns": [
+        "actual_leg_length_m",
+        "equivalent_radial_assist_N"
+      ],
+      "rows": [
+        [
+          0.13991138896187968,
+          190.52575302955017
+        ],
+        [
+          0.1499522187224022,
+          183.0383231109721
+        ],
+        [
+          0.15997648778027126,
+          210.18093658748637
+        ],
+        [
+          0.17000380972024784,
+          205.14085973742016
+        ],
+        [
+          0.17999646426849172,
+          214.43320025355894
+        ],
+        [
+          0.18997185310949452,
+          193.64522606301367
+        ],
+        [
+          0.19994122210382725,
+          201.5243050167516
+        ],
+        [
+          0.20994364851811723,
+          216.6173159016169
+        ],
+        [
+          0.2198521339318554,
+          224.25612210616248
+        ],
+        [
+          0.22993608914137975,
+          222.75736207663073
+        ],
+        [
+          0.23990710348230015,
+          228.6503583056213
+        ],
+        [
+          0.2498560678331098,
+          224.25262688347092
+        ],
+        [
+          0.26006243495710724,
+          245.26172618023924
+        ],
+        [
+          0.2701410480929993,
+          249.02493268676915
+        ],
+        [
+          0.28000186994633036,
+          247.62688309475394
+        ],
+        [
+          0.2900453830451179,
+          249.54470123913717
+        ],
+        [
+          0.30003441644697526,
+          247.84772181849308
+        ],
+        [
+          0.31001913341282694,
+          239.8372357181826
+        ],
+        [
+          0.32004852544534856,
+          228.72966049917545
+        ],
+        [
+          0.3299608135453986,
+          244.5015931938166
+        ]
+      ],
+      "evidence": [
+        {
+          "target_m": 0.14,
+          "phi_rad": 0.4934711382097127,
+          "holding_radial_N": -201.91989092679233,
+          "gravity_holding_radial_N": -11.394137897242153,
+          "selected_rows": 1960,
+          "source_csv_sha256": "3cb0b0687a98e01a42513c5b6b35d8332219d65b6a61988703074007d7c40e10"
+        },
+        {
+          "target_m": 0.15,
+          "phi_rad": 0.4499632943649681,
+          "holding_radial_N": -194.26328498819151,
+          "gravity_holding_radial_N": -11.224961877219428,
+          "selected_rows": 1960,
+          "source_csv_sha256": "12d18ac8c33c30f7051fb3c7cacf43d0787242a5b98a0e3a398e4c448620afd4"
+        },
+        {
+          "target_m": 0.16,
+          "phi_rad": 0.4160765552436654,
+          "holding_radial_N": -221.2434508067817,
+          "gravity_holding_radial_N": -11.062514219295341,
+          "selected_rows": 1701,
+          "source_csv_sha256": "315b85419dd87efb18b745e289e4470aa38631e8aa90fa162bd1d8099c8f9b22"
+        },
+        {
+          "target_m": 0.17,
+          "phi_rad": 0.39814138412475586,
+          "holding_radial_N": -216.00520652687862,
+          "gravity_holding_radial_N": -10.864346789458468,
+          "selected_rows": 1960,
+          "source_csv_sha256": "afae3caebe894c34d40f8783da2c3a9f2a532fe96f8b968dbb09ef1d914d750f"
+        },
+        {
+          "target_m": 0.18,
+          "phi_rad": 0.3642975091934204,
+          "holding_radial_N": -225.2248748795517,
+          "gravity_holding_radial_N": -10.791674625992759,
+          "selected_rows": 1919,
+          "source_csv_sha256": "0324229f59162dc391eb822dd898ce3162632acf69295629e41ad50af6c0733b"
+        },
+        {
+          "target_m": 0.19,
+          "phi_rad": 0.490546467268315,
+          "holding_radial_N": -203.49748066567687,
+          "gravity_holding_radial_N": -9.852254602663216,
+          "selected_rows": 1726,
+          "source_csv_sha256": "bba89378f83550deec6f63c00aa4a5540cbc12bfcecf50e7bd5f7c88a4aa34f4"
+        },
+        {
+          "target_m": 0.2,
+          "phi_rad": 0.3266005103256324,
+          "holding_radial_N": -212.1054592015452,
+          "gravity_holding_radial_N": -10.581154184793572,
+          "selected_rows": 1854,
+          "source_csv_sha256": "12b67f81cea0eca98323393d1ee5864ba0e6ccbd1eb5eb9ebb5bc4375f5ac102"
+        },
+        {
+          "target_m": 0.21,
+          "phi_rad": 0.3683493185016859,
+          "holding_radial_N": -226.8258846554219,
+          "gravity_holding_radial_N": -10.208568753805006,
+          "selected_rows": 1801,
+          "source_csv_sha256": "a62a0489d3d49b37ca754f292d7778835c5e39a58b14c3329f5289cf769e3bca"
+        },
+        {
+          "target_m": 0.22,
+          "phi_rad": 0.34416281501947144,
+          "holding_radial_N": -234.44538430429495,
+          "gravity_holding_radial_N": -10.18926219813247,
+          "selected_rows": 1766,
+          "source_csv_sha256": "04f1c04cff5b50f33ba0b8b27b6f26691b911575478a160492ff49d40efa3188"
+        },
+        {
+          "target_m": 0.23,
+          "phi_rad": 0.32693567364034487,
+          "holding_radial_N": -232.902052752262,
+          "gravity_holding_radial_N": -10.14469067563127,
+          "selected_rows": 1801,
+          "source_csv_sha256": "cb555f18d917eee0f6a13638170f40f17bc59c01f57ee008d82dfd459b56386d"
+        },
+        {
+          "target_m": 0.24,
+          "phi_rad": 0.3196313912701455,
+          "holding_radial_N": -238.7138845657932,
+          "gravity_holding_radial_N": -10.063526260171903,
+          "selected_rows": 1570,
+          "source_csv_sha256": "0420a176f3e5bdf2c394ac155a9e8faaaeefb8be0920168a2eb417658ff0aa48"
+        },
+        {
+          "target_m": 0.25,
+          "phi_rad": 0.2702210461916816,
+          "holding_radial_N": -234.44776684529555,
+          "gravity_holding_radial_N": -10.195139961824626,
+          "selected_rows": 1283,
+          "source_csv_sha256": "86773dc909c083e3b0bc359e9e97f4da9193f295332cd202bac9ceeab48f282b"
+        },
+        {
+          "target_m": 0.26,
+          "phi_rad": 0.29378122091293335,
+          "holding_radial_N": -255.24469503067712,
+          "gravity_holding_radial_N": -9.98296885043788,
+          "selected_rows": 1663,
+          "source_csv_sha256": "8592c66fb3da8b161184a1e5067e9916a22b7956cf263bb0a97185dfa371cbd8"
+        },
+        {
+          "target_m": 0.27,
+          "phi_rad": 0.3614291069458942,
+          "holding_radial_N": -258.5503895464078,
+          "gravity_holding_radial_N": -9.525456859638652,
+          "selected_rows": 1960,
+          "source_csv_sha256": "552275a9dce19ca0dc3767fe941f4a4f3c89a106cbcfc9aeee46c8a9957329aa"
+        },
+        {
+          "target_m": 0.28,
+          "phi_rad": 0.2451023842029288,
+          "holding_radial_N": -257.66792416514414,
+          "gravity_holding_radial_N": -10.04104107039021,
+          "selected_rows": 1547,
+          "source_csv_sha256": "11dfd98b23296e4d136fdb9b310ba4bee3a3b82807e4145f4bb784bcce5e6d31"
+        },
+        {
+          "target_m": 0.29,
+          "phi_rad": 0.27757835388183594,
+          "holding_radial_N": -259.34471726730015,
+          "gravity_holding_radial_N": -9.80001602816298,
+          "selected_rows": 1591,
+          "source_csv_sha256": "c4842042ac2823aee1e5b6e0041f918345ab9c2d630b3720591e7c2c19dc2f1b"
+        },
+        {
+          "target_m": 0.3,
+          "phi_rad": 0.2563899755477905,
+          "holding_radial_N": -257.6753627569113,
+          "gravity_holding_radial_N": -9.827640938418213,
+          "selected_rows": 1567,
+          "source_csv_sha256": "efe80e25057588bf5a75311d926cb17435f6d36777f164d9a8c72a9d95ebee21"
+        },
+        {
+          "target_m": 0.31,
+          "phi_rad": 0.2415794293328433,
+          "holding_radial_N": -249.66326248631967,
+          "gravity_holding_radial_N": -9.82602676813707,
+          "selected_rows": 1801,
+          "source_csv_sha256": "9bd208efe7722f46b191cdfc981396e7eb1bfead4855d8b6910497202133093c"
+        },
+        {
+          "target_m": 0.32,
+          "phi_rad": 0.23870104551315308,
+          "holding_radial_N": -238.49547266556408,
+          "gravity_holding_radial_N": -9.765812166388635,
+          "selected_rows": 1960,
+          "source_csv_sha256": "7ffee406515f1cafaea7b67f7be6cdf1071a6b80ff3e384dfcae173d49b1e0a0"
+        },
+        {
+          "target_m": 0.33,
+          "phi_rad": 0.23293629799428675,
+          "holding_radial_N": -254.22359828480364,
+          "gravity_holding_radial_N": -9.72200509098703,
+          "selected_rows": 1803,
+          "source_csv_sha256": "216fa7567c1297f41cd33dfc4d8fa6592bded3f373023cf7f782d86604431852"
+        }
+      ]
+    },
+    "right": {
+      "columns": [
+        "actual_leg_length_m",
+        "equivalent_radial_assist_N"
+      ],
+      "rows": [
+        [
+          0.13993190583208287,
+          193.45525215175476
+        ],
+        [
+          0.14995604273743843,
+          202.60611993757738
+        ],
+        [
+          0.15997492046378106,
+          201.49598228278475
+        ],
+        [
+          0.16994359802167458,
+          197.68414408752648
+        ],
+        [
+          0.17995859052588797,
+          212.58584855740364
+        ],
+        [
+          0.18996973792377064,
+          203.03758524624038
+        ],
+        [
+          0.20000174262220927,
+          225.2483481145033
+        ],
+        [
+          0.20995270558824122,
+          211.68096381433148
+        ],
+        [
+          0.21982797372349586,
+          215.74496521162968
+        ],
+        [
+          0.22994145969769564,
+          242.58533447546762
+        ],
+        [
+          0.23992970667306265,
+          237.71192906530104
+        ],
+        [
+          0.2500900117642747,
+          258.5481356709579
+        ],
+        [
+          0.2599646260436153,
+          253.0178308130491
+        ],
+        [
+          0.27008176416789675,
+          270.0302046961703
+        ],
+        [
+          0.2799164767870828,
+          254.16972898087909
+        ],
+        [
+          0.2900273997635392,
+          269.27196466778844
+        ],
+        [
+          0.30000689890756155,
+          269.502761761604
+        ],
+        [
+          0.3100764705805075,
+          281.39313655685646
+        ],
+        [
+          0.31996139240448,
+          288.9558855932249
+        ],
+        [
+          0.3300722901656588,
+          291.6612321092516
+        ]
+      ],
+      "evidence": [
+        {
+          "target_m": 0.14,
+          "phi_rad": 0.5385986566543579,
+          "holding_radial_N": -204.58553916491675,
+          "gravity_holding_radial_N": -11.130287013161977,
+          "selected_rows": 1960,
+          "source_csv_sha256": "8547882fb6a6ff00faf403fb87b33b18984f49a4cf0ecc48d10a3b7cb21aa61b"
+        },
+        {
+          "target_m": 0.15,
+          "phi_rad": 0.49941577820145355,
+          "holding_radial_N": -213.55507808747856,
+          "gravity_holding_radial_N": -10.948958149901188,
+          "selected_rows": 1960,
+          "source_csv_sha256": "c8f6564b66f21574177747bd8587174854bfcd76bd92953038c419791c867346"
+        },
+        {
+          "target_m": 0.16,
+          "phi_rad": 0.48730552196502686,
+          "holding_radial_N": -212.15935834590871,
+          "gravity_holding_radial_N": -10.663376063123962,
+          "selected_rows": 1701,
+          "source_csv_sha256": "d209797a19dc1c9dc200d6b8aaa3d10b94071738d398d957bbca1b9605073dd4"
+        },
+        {
+          "target_m": 0.17,
+          "phi_rad": 0.4834769169895016,
+          "holding_radial_N": -208.0696262165465,
+          "gravity_holding_radial_N": -10.385482129020044,
+          "selected_rows": 1960,
+          "source_csv_sha256": "9fbfb52dd110542b80966ee126f1477d70bbc9f60bdd1e31da0c0245e8be1114"
+        },
+        {
+          "target_m": 0.18,
+          "phi_rad": 0.4554269313812256,
+          "holding_radial_N": -222.88633989972126,
+          "gravity_holding_radial_N": -10.300491342317638,
+          "selected_rows": 1919,
+          "source_csv_sha256": "c3a9a4cc51b2c13a83b507d6c0fc228ab1f1421fc0305171ddf4c55e4e0da564"
+        },
+        {
+          "target_m": 0.19,
+          "phi_rad": 0.6481948575028676,
+          "holding_radial_N": -211.7661830410795,
+          "gravity_holding_radial_N": -8.728597794839105,
+          "selected_rows": 1726,
+          "source_csv_sha256": "e3a5fbf2ad70970eebb29fcfdb74d742bb5acae185712ad2a5942d2df3c30dc2"
+        },
+        {
+          "target_m": 0.2,
+          "phi_rad": 0.42767101526260376,
+          "holding_radial_N": -235.29820394613978,
+          "gravity_holding_radial_N": -10.049855831636465,
+          "selected_rows": 1854,
+          "source_csv_sha256": "c07d7febdbe66263013aa422e776872f4385c5bdfb260b0473e75d98737c5a7b"
+        },
+        {
+          "target_m": 0.21,
+          "phi_rad": 0.33231424517528274,
+          "holding_radial_N": -222.07755095281715,
+          "gravity_holding_radial_N": -10.396587138485677,
+          "selected_rows": 1801,
+          "source_csv_sha256": "db4fb60fa3188db267ee7246c03ee5b1aab28906313cf0b2fde14a669011a7e8"
+        },
+        {
+          "target_m": 0.22,
+          "phi_rad": 0.4031628016572306,
+          "holding_radial_N": -225.61641158136982,
+          "gravity_holding_radial_N": -9.871446369740141,
+          "selected_rows": 1766,
+          "source_csv_sha256": "24aaed503ffcbb01affda75874690b7c3f29b9149c1bf6a4c90ea7d76a108fb5"
+        },
+        {
+          "target_m": 0.23,
+          "phi_rad": 0.46817827224731445,
+          "holding_radial_N": -251.920569099237,
+          "gravity_holding_radial_N": -9.335234623769399,
+          "selected_rows": 1801,
+          "source_csv_sha256": "15553641851c51ad74f986dcd134e44e4efb64f92744f405dc932bd6a6ec9e1c"
+        },
+        {
+          "target_m": 0.24,
+          "phi_rad": 0.3392740488052368,
+          "holding_radial_N": -247.67236592372683,
+          "gravity_holding_radial_N": -9.96043685842578,
+          "selected_rows": 1570,
+          "source_csv_sha256": "d1f2cba64f7996f8224e366ea20f7e29574702be0b2abe0455d61bf2d29f72ff"
+        },
+        {
+          "target_m": 0.25,
+          "phi_rad": 0.4189966965353498,
+          "holding_radial_N": -267.9385613366375,
+          "gravity_holding_radial_N": -9.390425665679608,
+          "selected_rows": 1283,
+          "source_csv_sha256": "c96b424407793451b794ea85ca47415fc347809cf00dc6459617282c2dca312f"
+        },
+        {
+          "target_m": 0.26,
+          "phi_rad": 0.3933439632173195,
+          "holding_radial_N": -262.45294697443984,
+          "gravity_holding_radial_N": -9.43511616139075,
+          "selected_rows": 1663,
+          "source_csv_sha256": "98fc999f0050fcc0d1ece5d0465fc160d80742302265f82f4d363f66bd6f5bd4"
+        },
+        {
+          "target_m": 0.27,
+          "phi_rad": 0.359348110641752,
+          "holding_radial_N": -279.55925264226914,
+          "gravity_holding_radial_N": -9.529047946098824,
+          "selected_rows": 1960,
+          "source_csv_sha256": "6b56ee6dcf74d1e417628753546dbb8c6e730fb9a1440c60f66d991846b740a3"
+        },
+        {
+          "target_m": 0.28,
+          "phi_rad": 0.33639776706695557,
+          "holding_radial_N": -263.73412954274926,
+          "gravity_holding_radial_N": -9.564400561870167,
+          "selected_rows": 1547,
+          "source_csv_sha256": "58da799e2d83431b77a02beede1fc04bbe8ac94a84f6f61043f5673fd8c16fc1"
+        },
+        {
+          "target_m": 0.29,
+          "phi_rad": 0.2943904522377916,
+          "holding_radial_N": -278.9754135711013,
+          "gravity_holding_radial_N": -9.703448903312838,
+          "selected_rows": 1591,
+          "source_csv_sha256": "353a9e9166bbfabfb209d208d635ab4e48cb44cb3a034a8eade23b011b0556ea"
+        },
+        {
+          "target_m": 0.3,
+          "phi_rad": 0.29004210233688354,
+          "holding_radial_N": -279.14492737277834,
+          "gravity_holding_radial_N": -9.642165611174331,
+          "selected_rows": 1567,
+          "source_csv_sha256": "b449855dd53e86c34f707fa035897f495aa6df3170530b19a0551f8ab48d7f01"
+        },
+        {
+          "target_m": 0.31,
+          "phi_rad": 0.24213889577135916,
+          "holding_radial_N": -291.20637754852754,
+          "gravity_holding_radial_N": -9.813240991671089,
+          "selected_rows": 1801,
+          "source_csv_sha256": "f25d31a07d3b444fb1c7ff195f276651afd9f2a564be4d9e612dfc20e64a21ea"
+        },
+        {
+          "target_m": 0.32,
+          "phi_rad": 0.2774087834419036,
+          "holding_radial_N": -298.5025071704894,
+          "gravity_holding_radial_N": -9.546621577264549,
+          "selected_rows": 1960,
+          "source_csv_sha256": "32b8943fc3af583adb491c8712052cbe5a69c2f383463ea47790240b4eb6ceec"
+        },
+        {
+          "target_m": 0.33,
+          "phi_rad": 0.3141654230658372,
+          "holding_radial_N": -300.90570453495957,
+          "gravity_holding_radial_N": -9.244472425707949,
+          "selected_rows": 1803,
+          "source_csv_sha256": "55132ddb489ca50017c5f09faeb41fb9c346e8feb5c8612978b2091bf161a5f7"
+        }
+      ]
+    }
+  },
+  "source_archive_sha256": "dd21b16a3430259e9b26ff1083d5bd62bc6298580e8a256cdbe37f4fc781b81a",
+  "statistics_sha256": "6e8d4efd5cbc188fb5b67afbf20bb75ad05320ae84485e05846f1479b575d77b",
+  "gravity_model_xml_sha256": "f7de5de9a2d8bfdb439040d1fc9c6554fcef815f267ee6fc66edda782e8a9969",
+  "machine_parameters": {
+    "source": "handoff 训练端数据交接.md sections 2 and 5",
+    "upper_link_m": 0.21,
+    "lower_link_m": 0.25,
+    "front_angle_offset_rad": 3.141592653589793,
+    "rear_angle_offset_rad": 0.0,
+    "swing_bias_rad": 0.0,
+    "torque_source": "decoded feedback torque in Nm",
+    "additional_torque_gain": 1.0,
+    "angle_source": "decoded continuous angle with logged zero offset"
+  },
+  "interpolation": "piecewise linear, endpoint hold outside measured lengths",
+  "scope": "equivalent radial spring/friction assist from static contraction-side measurements",
+  "assumptions": [
+    "level fixed chassis and current CAD mass/COM for gravity subtraction",
+    "length-only lookup evaluated at each measured swing angle",
+    "no independently identified velocity damping or extension-side hysteresis"
+  ]
+}

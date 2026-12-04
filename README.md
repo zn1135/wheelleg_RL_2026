@@ -10,6 +10,7 @@
 | 查看当前模型与实验结论 | [项目实验记录顶部](docs/ai/project-log.md) |
 | 在独立MuJoCo中运行策略 | [multimode ONNX使用说明](docs/onnx-huananhu-multimode-model5849.md) |
 | 理解训练代码与修改位置 | [mjlab代码结构](mjlab_training/README.md)、[模块职责](docs/ai/modules.md) |
+| 了解 PACE 系统辨识与闭环拟合 | [论文流程说明](docs/pace-paper-workflow.md)、[论文原文 PDF](docs/papers/Bjelonic_PACE_2509.06342v2.pdf) |
 | 理解H7反馈、推理和电机执行 | [H7工程代码总览](deployment/H7_RL/md/file-guide.md) |
 | 核对训练与实机接口 | [部署接口约定](docs/deployment-contract.md) |
 | Jetson只读实机镜像、串口与后续电脑复算 | [实机调试说明（镜像软件已实现，待联机）](docs/deployment-contract.md#host-debug-plan) |
@@ -59,3 +60,5 @@ H7源码已同步 `model_5849` 的39维观测／6维动作接口，支持公共�
 ## 来源
 
 本项目基于 [legged_gym](https://github.com/leggedrobotics/legged_gym) 和 [rsl_rl](https://github.com/leggedrobotics/rsl_rl)。相关论文：[Learning to Walk in Minutes Using Massively Parallel Deep Reinforcement Learning](https://arxiv.org/abs/2109.11978)、[Concurrent Training of a Control Policy and a State Estimator for Dynamic and Robust Legged Locomotion](https://arxiv.org/abs/2202.05481)。
+
+系统辨识参考 Filip Bjelonic、Fabian Tischhauser、Marco Hutter 的 *Towards bridging the gap: Systematic sim-to-real transfer for diverse legged robots*（PACE，arXiv:2509.06342v2）。仓库收录[原文 PDF](docs/papers/Bjelonic_PACE_2509.06342v2.pdf)和[流程说明](docs/pace-paper-workflow.md)，配套实现见[作者代码库](https://github.com/leggedrobotics/pace-sim2real)。

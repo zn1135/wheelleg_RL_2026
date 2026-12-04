@@ -2,9 +2,12 @@
 import hashlib
 import torch
 
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_record, from_task_config
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner
-from .config import TASK
-from .model import MODEL_XML, SPRING_FORCE_N
+from .config import TASK, WheellegCfg, apply_low_randomization, randomization_record
+from .model import MODEL_XML, NOMINAL_SPRING_FORCE_N
+from .gas_spring import extension_parameter_record, parameter_record
+from .hip_resistance import parameter_record as hip_resistance_record
 
 CONTRACT = "2027-wheelleg-walk-physical25-history125-v1"
 
@@ -13,9 +16,11 @@ def robot_record():
     return dict(
         robot="2027_wheelleg", model_sha256=hashlib.sha256(MODEL_XML.read_bytes()).hexdigest(),
         asset_sha256={str(path.relative_to(MODEL_XML.parents[1])): hashlib.sha256(path.read_bytes()).hexdigest()
-                      for path in sorted(MODEL_XML.parents[1].rglob("*")) if path.is_file() and path.suffix.lower() in (".stl", ".xml", ".urdf")},
-        wheel_reduction=15.7, spring_force_N=[SPRING_FORCE_N, SPRING_FORCE_N],
-        spring_model="nominal-constant-push-unmeasured-curve",
+                      for path in sorted(MODEL_XML.parents[1].rglob("*")) if path.is_file() and path.suffix.lower() in (".stl", ".xml", ".urdf", ".json")},
+        wheel_reduction=15.7, nominal_spring_force_N=[NOMINAL_SPRING_FORCE_N, NOMINAL_SPRING_FORCE_N],
+        spring_model=parameter_record(),
+        extension_springs=extension_parameter_record(),
+        hip_resistance=hip_resistance_record(),
     )
 
 
@@ -23,10 +28,26 @@ class WheellegRunner(FudanRunner):
     contract = CONTRACT
 
     def checkpoint_metadata(self):
-        return dict(**super().checkpoint_metadata(), task=TASK, robot=robot_record())
+        return dict(**super().checkpoint_metadata(), task=TASK, robot=robot_record(),
+                    training_randomization=randomization_record(self.env.cfg))
 
-    def load(self, path, **kwargs):
+    def load(self, path, *, restore_randomization=False, **kwargs):
         saved = torch.load(path, map_location="cpu", weights_only=False)
         if saved.get("task") != TASK or saved.get("robot") != robot_record():
             raise ValueError("2027 resume requires a checkpoint of this robot and physical asset")
+        source_randomization = saved.get("training_randomization")
+        target_randomization = randomization_record(self.env.cfg)
+        if restore_randomization:
+            reference = WheellegCfg()
+            full_randomization = randomization_record(reference)
+            full_disturbances = from_task_config(reference)
+            apply_low_randomization(reference)
+            if source_randomization != randomization_record(reference) or target_randomization != full_randomization:
+                raise ValueError("2027 randomization restoration requires the low profile and the default target profile")
+            if (from_record(saved.get("disturbances")) != from_task_config(reference)
+                    or self.env.disturbance_config != full_disturbances):
+                raise ValueError("2027 randomization restoration requires the original delay profiles")
+            kwargs["allow_disturbance_change"] = True
+        elif "training_randomization" in saved and source_randomization != target_randomization:
+            raise ValueError("2027 resume requires the matching training randomization profile")
         return super().load(path, **kwargs)

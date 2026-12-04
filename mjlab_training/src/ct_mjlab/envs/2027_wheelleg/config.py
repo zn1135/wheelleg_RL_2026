@@ -31,6 +31,26 @@ class WheellegCfgPPO:
         self.run_name = ""
 
 
+def apply_low_randomization(cfg):
+    """Reduce perturbation spreads for the flat-ground A/B training run."""
+    domain = cfg.domain_rand
+    for field in ("kp_range", "kd_range", "motor_strength_range", "mass_scale_range"):
+        setattr(domain, field, [.97, 1.03])
+    domain.nominal_offset_range = [-.004, .004]
+    domain.added_mass_range = [-.3, .6]
+    domain.com_range = [-.006, .006]
+    domain.restitution_range = [.64, .76]
+    domain.delay_ms_range = [10., 10.]
+    cfg.env.reset_velocity_range = [-.1, .1]
+    cfg.normalization.noise_scales = [value * .2 for value in cfg.normalization.noise_scales]
+
+
+def randomization_record(cfg):
+    return dict(domain=dict(vars(cfg.domain_rand)),
+                reset_velocity_range=list(cfg.env.reset_velocity_range),
+                observation_noise_scales=list(cfg.normalization.noise_scales))
+
+
 def config_record(cfg):
     import json
     result = {name: vars(section) for name, section in vars(cfg).items()

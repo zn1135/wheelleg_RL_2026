@@ -215,8 +215,8 @@
     <motor name="rf0_motor" joint="rf0" gear="1" ctrllimited="true" ctrlrange="-40 40" forcelimited="true" forcerange="-40 40" />
     <motor name="rf00_motor" joint="rf00" gear="1" ctrllimited="true" ctrlrange="-40 40" forcelimited="true" forcerange="-40 40" />
     <motor name="rfwheel_motor" joint="rfwheel" gear="1" ctrllimited="true" ctrlrange="-3.9 3.9" forcelimited="true" forcerange="-3.9 3.9" />
-    <motor name="left_gas_spring_motor" joint="left_spring2_joint" gear="1" ctrllimited="true" ctrlrange="0 400" forcelimited="true" forcerange="0 400" />
-    <motor name="right_gas_spring_motor" joint="right_spring2_joint" gear="1" ctrllimited="true" ctrlrange="0 400" forcelimited="true" forcerange="0 400" />
+    <motor name="left_gas_spring_motor" joint="left_spring2_joint" gear="1" ctrllimited="true" ctrlrange="0 2000" forcelimited="true" forcerange="0 2000" />
+    <motor name="right_gas_spring_motor" joint="right_spring2_joint" gear="1" ctrllimited="true" ctrlrange="0 2000" forcelimited="true" forcerange="0 2000" />
   </actuator>
   <custom>
     <numeric name="gas_spring_nominal_force" data="400 400" />
