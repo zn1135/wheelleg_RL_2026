@@ -12,7 +12,7 @@ static float ABS(float num)
 }
 
 /* 将本拍误差写入PID历史，供新控制段避免误差差分突变。 */
-void PID_History_Set(pid_t *pid, float error)
+void PID_History_Set(robot_pid_t *pid, float error)
 {
     for (uint8_t i = 0u; i < 3u; i++)
     {
@@ -32,6 +32,16 @@ void abs_limit(float *value, float abs_max)
     if (*value < -abs_max) *value = -abs_max;
 }
 
+void PID_PD_Velocity_Update(robot_pid_t *pd, float measured, float target, float velocity)
+{
+    pd->err[NOW] = target - measured;
+    pd->vel_err = -velocity;
+    pd->pout = pd->p * pd->err[NOW];
+    pd->dout = pd->d * pd->vel_err;
+    pd->position_mode_output = pd->pout + pd->dout;
+    abs_limit(&pd->position_mode_output, pd->MaxOutput);
+}
+
 /* 软化死区 */
 float Deadband_Soften(float err, float deadband)
 {
@@ -42,7 +52,7 @@ float Deadband_Soften(float err, float deadband)
 }
 
 /* 按mode计算位置式/增量式PID，保存误差历史；D项取离散误差差，不是直接测量速度阻尼。 */
-float pid_calc(pid_t *pid, float measured, float target, float delta_time)
+float pid_calc(robot_pid_t *pid, float measured, float target, float delta_time)
 {
     pid->err[NOW] = target - measured;
     if (pid->angle_wrap) pid->err[NOW] = Angle_Wrap_Pi(pid->err[NOW]);
@@ -88,7 +98,7 @@ float pid_calc(pid_t *pid, float measured, float target, float delta_time)
 }
 
 /* 初始化参数 */
-void PID_struct_init(pid_t *pid, uint8_t mode, float maxout,
+void PID_struct_init(robot_pid_t *pid, uint8_t mode, float maxout,
                      float intergral_limit, float kp, float ki, float kd)
 {
     pid->IntegralLimit = intergral_limit;

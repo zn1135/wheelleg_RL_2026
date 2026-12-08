@@ -9,6 +9,7 @@
 #include "control_condition.h"
 #include "fallen_process.h"
 #include "stair_process.h"
+#include "pace2_suspended.h"
 #include <string.h>
 #include <math.h>
 
@@ -62,7 +63,7 @@ void Control_Model_Prepare(control_frame_t *frame)
                 enabled |= LEG_COMP_SPRING;
             }
         }
-        else if (strategy == CTRL_STRATEGY_COMPENSATION && frame->nonfallen_drive_permit)
+        else if (strategy == CTRL_STRATEGY_PACE2 && Pace2_Is_Preparing() && frame->nonfallen_drive_permit)
         {
             enabled = LEG_COMP_SPRING | LEG_COMP_GRAVITY_WORLD;
         }

@@ -1,0 +1,88 @@
+{
+  "log_dir": "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023021-6cf6a828-fbc2-4278-8157-bcd6599f81dd",
+  "start_host_monotonic_us": 366724792,
+  "start_h7_us": 46109108,
+  "start_board_drops": 393,
+  "capture_boundaries": [
+    {
+      "file": "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023021-6cf6a828-fbc2-4278-8157-bcd6599f81dd/records-20261207-023021-327335-322777149000.partial",
+      "bytes": 5296480
+    }
+  ],
+  "state": {
+    "host_us": 366723920,
+    "h7_us": 46109108,
+    "sequence": 9222,
+    "reset": 1,
+    "flags": 784,
+    "fault": 0,
+    "drops": 393,
+    "target": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "current": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "velocity": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pd_nm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "request_nm": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "obs": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 ctrboard-h7_all\dm.o: ../imcalib/drivers/dm.c
-ctrboard-h7_all\dm.o: ../imcalib/drivers/dm.h
+ctrboard-h7_all\dm.o: ../imcalib/drivers/inc/dm.h
 ctrboard-h7_all\dm.o: ../Core/Inc/main.h
 ctrboard-h7_all\dm.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 ctrboard-h7_all\dm.o: ../Core/Inc/stm32h7xx_hal_conf.h
@@ -43,10 +43,11 @@ ctrboard-h7_all\dm.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_uart_ex.
 ctrboard-h7_all\dm.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 ctrboard-h7_all\dm.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\dm.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
-ctrboard-h7_all\dm.o: ../imcalib/bsp/can_bus.h
+ctrboard-h7_all\dm.o: ../imcalib/bsp/inc/can_bus.h
 ctrboard-h7_all\dm.o: ../Core/Inc/fdcan.h
-ctrboard-h7_all\dm.o: ../imcalib/common/motor_types.h
+ctrboard-h7_all\dm.o: ../imcalib/common/inc/motor_types.h
 ctrboard-h7_all\dm.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdbool.h
 ctrboard-h7_all\dm.o: ../imcalib/config/machine_config.h
-ctrboard-h7_all\dm.o: ../imcalib/bsp/mono_ns.h
+ctrboard-h7_all\dm.o: ../imcalib/Algorithm/lqr/inc/motion_guard.h
+ctrboard-h7_all\dm.o: ../imcalib/bsp/inc/mono_ns.h
 ctrboard-h7_all\dm.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\string.h

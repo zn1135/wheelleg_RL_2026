@@ -1,0 +1,46 @@
+#ifndef CONTROL_FRAME_H
+#define CONTROL_FRAME_H
+
+#include "feedback_snapshot.h"
+#include "rl_types.h"
+#include "leg_compensation.h"
+
+/* Input and output permissions for one control tick. */
+typedef struct {
+    uint32_t now_ms; /* 当前执行拍的单调毫秒时间，由运行平台设置。 */
+    imu_state_t imu; /* 本拍IMU测量及有效性，由已发布反馈复制。 */
+    leg_state_t left; /* 本拍左腿几何、速度和力映射。 */
+    leg_state_t right; /* 本拍右腿几何、速度和力映射。 */
+    rc_command_t rc; /* 本拍遥控策略、使能/投入与目标。 */
+    float height; /* 两腿髋轮投影高度均值m，不是机身绝对离地高度。 */
+    uint8_t height_valid; /* height是否由有效双腿几何求得。 */
+    uint8_t fallen;             /* 本拍公共FALLEN归属；RL独立判断倾角与低高度。 */
+#if MACHINE_LATENCY_CAPTURE_ENABLE
+    uint64_t trace_rx_ns[8];
+    uint64_t trace_snapshot_ns;
+    uint8_t trace_wheel_online;
+#endif
+    float wheel_vel[2]; /* 左右轮轴速度rad/s，顺序左/右。 */
+    float motor_pos[4];         /* 本拍DM零点后连续角，rad；RL首次选分支 */
+    float motor_vel[4];         /* 本拍固件电机速度，rad/s */
+    rl_motor_state_t rl_motor;  /* 当前RL控制子步的模型坐标反馈，供采样与PD共用 */
+    uint8_t motor_valid;        /* 源电机组在线且无故障，与虚拟腿几何valid分开 */
+    float joint_torque[4]; /* 四髋物理反馈力矩N·m，顺序同DM索引。 */
+    uint64_t joint_rx_ns[DM_MOTOR_NUM]; /* 各髋反馈接收时刻，顺序同 DM 索引。 */
+    uint8_t joint_error[DM_MOTOR_NUM]; /* 与本拍反馈快照同源。 */
+    leg_compensation_values_t compensation; /* 本拍模型缓存，供AIR估力和补偿叠加分别读取。 */
+    uint8_t joint_ready; /* 四髋均在线且报告已使能。 */
+    uint8_t drive_permit; /* 本拍反馈、电机和总输出许可满足 */
+    uint8_t nonfallen_drive_permit; /* drive_permit且公共姿态未倒地，不代表三态NORMAL */
+    uint8_t recovery_permit; /* 本拍LQR地面恢复执行许可，不是恢复阶段 */
+    uint8_t landed; /* 本拍有效AIR检测由离地变接地的事件。 */
+} control_frame_t;
+
+#define FAULT_NONE    0u
+#define FAULT_IMU     0x01u
+#define FAULT_RC      0x02u
+#define FAULT_MOTOR   0x04u
+#define FAULT_CAN     0x08u
+#define FAULT_ACTION  0x10u
+
+#endif

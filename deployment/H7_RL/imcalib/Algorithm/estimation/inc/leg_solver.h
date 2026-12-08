@@ -68,7 +68,10 @@ typedef struct {
 } leg_state_t;
 
 void Leg_Init(leg_state_t *leg);
+/* 几何有效性不受控制目标腿长上限约束，不设置0.33m或其他控制域上限门控。 */
 uint8_t Leg_Solve(leg_state_t *leg);
+/* pose={虚拟腿长m,摆角rad}，返回与当前分支连续的几何髋角；仅检查数学可解性。 */
+uint8_t Leg_Target_Solve(const leg_state_t *reference, const float pose[2], leg_input_t *target);
 uint8_t Leg_Height_Estimate(const leg_state_t *left, const leg_state_t *right, float *height); /* 髋轴到轮轴的两腿投影均值m，不是绝对离地高度。 */
 uint8_t Leg_Force_Map_Forward(const leg_state_t *leg, float force,
                               float torque, float output[2]);

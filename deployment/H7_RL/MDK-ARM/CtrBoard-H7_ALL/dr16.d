@@ -1,5 +1,5 @@
 ctrboard-h7_all\dr16.o: ../imcalib/drivers/dr16.c
-ctrboard-h7_all\dr16.o: ../imcalib/drivers/dr16.h
+ctrboard-h7_all\dr16.o: ../imcalib/drivers/inc/dr16.h
 ctrboard-h7_all\dr16.o: ../Core/Inc/main.h
 ctrboard-h7_all\dr16.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 ctrboard-h7_all\dr16.o: ../Core/Inc/stm32h7xx_hal_conf.h
@@ -43,9 +43,11 @@ ctrboard-h7_all\dr16.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_uart_e
 ctrboard-h7_all\dr16.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 ctrboard-h7_all\dr16.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\dr16.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
-ctrboard-h7_all\dr16.o: ../imcalib/common/rc_types.h
+ctrboard-h7_all\dr16.o: ../imcalib/common/inc/rc_types.h
+ctrboard-h7_all\dr16.o: ../imcalib/config/machine_config.h
+ctrboard-h7_all\dr16.o: ../imcalib/Algorithm/lqr/inc/motion_guard.h
 ctrboard-h7_all\dr16.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdbool.h
-ctrboard-h7_all\dr16.o: ../imcalib/bsp/uart_idle.h
-ctrboard-h7_all\dr16.o: ../imcalib/bsp/dma_cache.h
+ctrboard-h7_all\dr16.o: ../imcalib/bsp/inc/uart_idle.h
+ctrboard-h7_all\dr16.o: ../imcalib/bsp/inc/dma_cache.h
 ctrboard-h7_all\dr16.o: ../Core/Inc/usart.h
 ctrboard-h7_all\dr16.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\string.h

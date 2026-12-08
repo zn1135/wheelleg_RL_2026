@@ -1,5 +1,5 @@
 ctrboard-h7_all\hi229.o: ../imcalib/drivers/hi229.c
-ctrboard-h7_all\hi229.o: ../imcalib/drivers/hi229.h
+ctrboard-h7_all\hi229.o: ../imcalib/drivers/inc/hi229.h
 ctrboard-h7_all\hi229.o: ../Core/Inc/main.h
 ctrboard-h7_all\hi229.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 ctrboard-h7_all\hi229.o: ../Core/Inc/stm32h7xx_hal_conf.h
@@ -44,7 +44,7 @@ ctrboard-h7_all\hi229.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 ctrboard-h7_all\hi229.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\hi229.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
 ctrboard-h7_all\hi229.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdbool.h
-ctrboard-h7_all\hi229.o: ../imcalib/bsp/uart_idle.h
-ctrboard-h7_all\hi229.o: ../imcalib/bsp/dma_cache.h
+ctrboard-h7_all\hi229.o: ../imcalib/bsp/inc/uart_idle.h
+ctrboard-h7_all\hi229.o: ../imcalib/bsp/inc/dma_cache.h
 ctrboard-h7_all\hi229.o: ../Core/Inc/usart.h
 ctrboard-h7_all\hi229.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\string.h

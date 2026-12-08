@@ -1,9 +1,11 @@
-ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/leg_solver.c
-ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/leg_solver.h
+ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/estimation/leg_solver.c
+ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/estimation/inc/leg_solver.h
 ctrboard-h7_all\leg_solver.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdint.h
+ctrboard-h7_all\leg_solver.o: ../imcalib/common/inc/math_utils.h
 ctrboard-h7_all\leg_solver.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\math.h
+ctrboard-h7_all\leg_solver.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stddef.h
 ctrboard-h7_all\leg_solver.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\string.h
-ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/../../Drivers/CMSIS/DSP/Include/arm_math.h
+ctrboard-h7_all\leg_solver.o: ../imcalib/Algorithm/estimation/../../../Drivers/CMSIS/DSP/Include/arm_math.h
 ctrboard-h7_all\leg_solver.o: ../Drivers/CMSIS/Include/cmsis_compiler.h
 ctrboard-h7_all\leg_solver.o: ../Drivers/CMSIS/Include/cmsis_armcc.h
 ctrboard-h7_all\leg_solver.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\float.h

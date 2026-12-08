@@ -210,7 +210,7 @@ static uint8_t Fallen_Process_Ready(fallen_process_ctx_t *st,
 }
 
 /* 按当前测量和目标预置PID误差历史，避免开始新段时沿用上段差分。 */
-static void Fallen_Process_Prime(pid_t *pid, float measured, float target)
+static void Fallen_Process_Prime(robot_pid_t *pid, float measured, float target)
 {
     float error;
 

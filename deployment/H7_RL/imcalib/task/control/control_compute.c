@@ -18,7 +18,8 @@
 #include "control_detection.h"
 #include "stair_process.h"
 #include "stair_detection.h"
-#include "joint_sysid.h"
+#include "control_fault.h"
+#include "pace2_suspended.h"
 #include <math.h>
 #include <string.h>
 
@@ -123,7 +124,7 @@ static void Compute_Stair(control_frame_t *frame, torque_output_t *torque)
     const stair_process_input_t input = {
         .leg = {&frame->left, &frame->right},
         .compensation = &frame->compensation,
-        .now_ms = HAL_GetTick(),
+        .now_ms = frame->now_ms,
         .permit = (uint8_t)(frame->drive_permit && frame->joint_ready && frame->rc.mode.strategy == CTRL_STRATEGY_LQR && frame->rc.mode.engage),
     };
     if (stair_process.phase == STAIR_PROCESS_RETRACT || stair_process.phase == STAIR_PROCESS_ALIGN)
@@ -294,7 +295,7 @@ static void Compute_LQR_Fallen_Process(control_frame_t *frame, torque_output_t *
                                    fallen_process_param.angle_rate, MACHINE_LQR_DT, torque);
     if (fallen_process_control.lifecycle.phase == FALLEN_PROCESS_FAILED && fallen_process_control.lifecycle.fault == FALLEN_PROCESS_TIMEOUT)
     {
-        Control_Postprocess_Request(1u);
+        Control_Postprocess_Request(1u, frame->now_ms);
     }
     if (route == FALLEN_PROCESS_ROUTE_BALANCE)
     {
@@ -382,7 +383,7 @@ void Control_Compute_Run(control_frame_t *frame, ctrl_strategy_t strategy,
     uint8_t observer_permit;
     /* 退出RL也要更新动作锁止状态，允许遥控下次重新投入。 */
     (void)Jetson_Usb_External_Action_Allowed();
-    Joint_Sysid_Update_Mode(frame, strategy);
+    Pace2_Mode_Update(frame, strategy);
 
     if (Stair_Process_Owns_Output(&stair_process))
     {
@@ -422,7 +423,7 @@ void Control_Compute_Run(control_frame_t *frame, ctrl_strategy_t strategy,
     Roll_Height_Begin_Tick(&leg_balance.roll_height, (uint8_t)(strategy == CTRL_STRATEGY_LQR && frame->drive_permit && frame->rc.mode.engage && lqr_state.valid && control_condition.valid && control_condition.condition == CONTROL_NORMAL && !Control_Postprocess_Inhibited()), observer_permit);
     Torque_Output_Clear(torque);
     ctrl_strategy = strategy;
-    if (!fallen_process_control.lifecycle.enabled || strategy == CTRL_STRATEGY_COMPENSATION || (frame->rc.online && !(frame->rc.mode.strategy == CTRL_STRATEGY_LQR && frame->rc.mode.engage)))
+    if (!fallen_process_control.lifecycle.enabled || (frame->rc.online && !(frame->rc.mode.strategy == CTRL_STRATEGY_LQR && frame->rc.mode.engage)))
     {
         Fallen_Process_Reset(&fallen_process_control);
     }
@@ -440,11 +441,6 @@ void Control_Compute_Run(control_frame_t *frame, ctrl_strategy_t strategy,
 
     switch (strategy)
     {
-        case CTRL_STRATEGY_COMPENSATION:
-            LQR_Idle();
-            Compute_Compensation(frame, torque);
-            break;
-
         case CTRL_STRATEGY_LQR:
             if (Control_Postprocess_Inhibited())
             {
@@ -488,7 +484,8 @@ void Control_Compute_Run(control_frame_t *frame, ctrl_strategy_t strategy,
             {
                 LQR_Idle();
             }
-            Control_Postprocess_Flight_Update((uint8_t)(frame->drive_permit && frame->rc.mode.engage && control_condition.valid && control_condition.condition == CONTROL_FLIGHT && air_detection.applied && torque->valid));
+            Control_Postprocess_Flight_Update((uint8_t)(frame->drive_permit && frame->rc.mode.engage && control_condition.valid && control_condition.condition == CONTROL_FLIGHT && air_detection.applied && torque->valid),
+                                              frame->now_ms);
             if (Control_Postprocess_Inhibited())
             {
                 Torque_Output_Clear(torque);
@@ -501,9 +498,10 @@ void Control_Compute_Run(control_frame_t *frame, ctrl_strategy_t strategy,
             Compute_RL(frame, torque, dispatch);
             break;
 
-        case CTRL_STRATEGY_JOINT_SYSID:
+        case CTRL_STRATEGY_PACE2:
             LQR_Idle();
-            Joint_Sysid_Update(frame, torque);
+            if (Pace2_Is_Preparing()) { Compute_Compensation(frame, torque); }
+            Pace2_Control_Update(frame, torque, dispatch);
             break;
         case CTRL_STRATEGY_DISABLE:
         default:

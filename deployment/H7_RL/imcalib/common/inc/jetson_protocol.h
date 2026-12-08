@@ -6,9 +6,11 @@
 #define JRL_VERSION 2u
 #define JRL_MAX_FRAME 384u
 #define JRL_HEADER 32u
-#define JRL_EXTERNAL_CONTRACT 3000201u
+#define JRL_EXTERNAL_CONTRACT 3000202u
 
 /* 输入两帧共150个float，顺序是obs[25]、history[125]。
+ * 每半帧末尾追加相同的12字节快照：u32跳跃标志、f32支持力N、f32平均腿长m。
+ * 跳跃标志bit0选择、bit1摇杆组合到位、bit2支持力有效、bit3传统AIR腾空。
  * 动作回包携带原请求标识、6路原始动作及Jetson推理耗时us。 */
 enum {
     JRL_TELEMETRY = 5,
@@ -18,26 +20,37 @@ enum {
     JRL_READY = 10,
     JRL_EXTERNAL_PD = 11,
     JRL_EXTERNAL_RESTART = 12, /* 发给旧会话，要求结束当前推理进程。 */
-    JRL_SWING_SAMPLE = 13,
+    /* type 13 reserved for historical swing recordings; no firmware producer. */
     JRL_STAIR_SAMPLE = 14,
+    JRL_IO_PROBE_REQUEST = 15, /* 仅测时，40字节模拟CAN负载。 */
+    JRL_IO_PROBE_REPLY = 16,   /* 188字节模拟反馈，前8字节为H7解析完成时间us。 */
+    JRL_IO_FEEDBACK_REQUEST = 17, /* 影子测试请求，内容不会进入执行器链。 */
+    JRL_IO_FEEDBACK_REPLY = 18,
+    JRL_RAW_SUBSCRIBE = 19, /* 空载荷，独立测量会话；需要定期续订。 */
+    JRL_RAW_EVENT = 20,     /* u8来源/u8通道/u16长度/u32 ID/u32累计丢弃，随后原始字节。 */
+    JRL_SENSOR_SAMPLE = 21, /* 更新位mask(u8)，DR16(12B)，HI229(56B)。 */
+    JRL_MOTOR_COMMAND = 22, /* 撤力位 + 固定顺序的四髋及双轮组帧。 */
+    JRL_MOTOR_COMMAND_ACK = 23, /* u8 校验通过、u8 当前需要撤力，仅影子回执。 */
+    JRL_PD_TRACE = 24, /* 与 type 5 同序号和时间：拍时间ms、动作请求号、六路实际采用动作。 */
+    JRL_PACE2_SAMPLE = 25, /* PACE2独立布局，见pace2_types.h及导出器。 */
+    JRL_PD_TRACE_BYTES = 32,
+    JRL_SENSOR_SAMPLE_BYTES = 69,
+    JRL_SENSOR_RC_UPDATED = 1,
+    JRL_SENSOR_IMU_UPDATED = 2,
+    JRL_RAW_SOURCE_CAN = 1,
+    JRL_RAW_SOURCE_UART = 2,
+    JRL_RAW_EVENT_PREFIX = 12,
+    JRL_RAW_MAX_DATA = 128,
+    JRL_IO_PROBE_REQUEST_BYTES = 40,
+    JRL_IO_PROBE_REPLY_BYTES = 188,
     JRL_TELEMETRY_BYTES = 240,
     JRL_READY_BYTES = 4,
     JRL_EXTERNAL_PD_BYTES = 16,
     JRL_EXTERNAL_RESTART_BYTES = 4,
-    /* 摆矩采集样本，保留独立类型以兼容现有 type 5 导出。
-     * 帧头 session / reset / seq / us 对应采集会话 / 试次 / 控制拍 / 板端时间。
-     * 负载按下列顺序逐字段编码，双关节数组均为前、后。
-     * u32: flags, board_drops, trial_config, fault, feedback_age_us[2]。
-     * trial_config 低三个字节依次为测试侧（1=左，2=右）、档位、档内序号，后两项从1开始。
-     * f32: swing_nm, axial_n, angle_rad[2], velocity_rad_s[2],
-     *      feedback_nm[2], mapped_nm[2], prelimit_nm[2], submitted_nm[2],
-     *      length_m, length_rate_m_s, swing_rad, swing_rate_rad_s, swing_ref_rad_s。 */
-    JRL_SWING_FLOATS = 19,
-    JRL_SWING_SAMPLE_BYTES = 24 + JRL_SWING_FLOATS * 4,
     JRL_STAIR_FLOATS = 45,
     JRL_STAIR_SAMPLE_BYTES = 24 + JRL_STAIR_FLOATS * 4,
     JRL_HALF_FLOATS = 75,
-    JRL_INPUT_BYTES = 4 + JRL_HALF_FLOATS * 4,
+    JRL_INPUT_BYTES = 4 + JRL_HALF_FLOATS * 4 + 12,
     JRL_REPLY_BYTES = 4 + 6 * 4 + 4
 };
 static inline uint16_t jrl_u16(const uint8_t *p) { return (uint16_t)(p[0] | ((uint16_t)p[1]<<8)); }

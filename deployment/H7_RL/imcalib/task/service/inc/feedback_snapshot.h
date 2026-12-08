@@ -19,6 +19,7 @@ typedef struct {
     float trq_nm[DM_MOTOR_NUM];
     uint64_t parsed_rx_ns[DM_MOTOR_NUM]; /* 各髋有效反馈帧携带的接收时刻ns。 */
     uint8_t online[DM_MOTOR_NUM];
+    uint8_t error[DM_MOTOR_NUM]; /* 与本批已解析反馈配对的驱动状态码。 */
 } dm_motor_state_t;
 
 typedef struct {

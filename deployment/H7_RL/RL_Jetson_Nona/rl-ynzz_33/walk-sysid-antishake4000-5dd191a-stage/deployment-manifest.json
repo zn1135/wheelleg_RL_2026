@@ -1,0 +1,70 @@
+{
+  "training_commit": "5dd191adc45c852ec7299e766c893078259c6a93",
+  "export_path": "exports/fudan_ppo_walk/20261208_sysid_antishake10hz_model4000_v3",
+  "model_tag": "sysid-antishake10hz-4000-5dd191a",
+  "model_id": 4000,
+  "checkpoint_sha256": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+  "onnx_sha256": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+  "runtime_interface_changes": [],
+  "changed_top_level_fields": [
+    "checkpoint_iterations",
+    "checkpoint_sha256",
+    "control_timing",
+    "cpu_onnx_max_abs_error",
+    "onnx_sha256"
+  ],
+  "extra_digest_scan": false,
+  "deployment_status": "local preparation only",
+  "baseline_model": "sysid-com-lag-3000-eeab5fe",
+  "host": "10.42.1.75",
+  "workflow": "H7 program first, device deployment checks next",
+  "gyro_x_lowpass_removed": true,
+  "runtime_policy": "keep requested model; do not auto rollback",
+  "simulation_antishake_injected_on_hardware": false,
+  "device_deployment": "active, selected engine directory verified",
+  "physical_test": {
+    "status": "two complete source runs exported; behavior acceptance not established",
+    "scenarios": [
+      "walking, video83s",
+      "external disturbance, video approximately53-54s"
+    ],
+    "active_RL_s": [
+      73.390007,
+      47.575002
+    ],
+    "actual_policy_inferences": [
+      7339,
+      4758
+    ],
+    "active_faults_missing_drop_delta_CRC_errors": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "handoff": "../../../../交接以及jetson/旧车SYSID抗抖4000两段视频交接_20261208/交接.md",
+    "git": "not committed or pushed"
+  },
+  "H7_flash": "write/verify/reset passed this cycle",
+  "numeric_max_abs_error": 2.86102294921875e-06,
+  "numeric_samples": 256,
+  "inference_p95_us": 145,
+  "inference_max_us": 257,
+  "core_check": "passed",
+  "pseudo_terminal": "22 replies, parser_errors0",
+  "post_activation_fault": 0,
+  "disabled_zero_at_selection": true,
+  "test_start": {
+    "model_id": 4000,
+    "model_tag": "sysid-antishake10hz-4000-5dd191a",
+    "jetson_boot_id": "67257c51-ce88-4609-898a-0338dcb77e01",
+    "log_dir_at_start": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-200846-c766287b-2c83-4862-b498-ad869c8b1af5",
+    "start_host_monotonic_us": 421606515,
+    "start_h7_us": 186489109,
+    "start_board_drops": 421,
+    "host": "10.42.1.75",
+    "operator_feedback": "pending",
+    "selection": "current boot, this delivery prefix and actual model4000 inference; do not confuse prior4000 or latest idle session"
+  },
+  "notes": "existing Jump engine has device compatibility warning; Jump unchanged and not physically tested; WALK engine built on this Jetson"
+}

@@ -1,0 +1,20 @@
+{
+  "deployment/jetson_rl/CMakeLists.txt": "e0b0877907ba765a36f5794e93064430f93d87732ef0d9e7ad9dab12f51553e6",
+  "deployment/jetson_rl/src/inference.cpp": "168add21f9e6301aaaf1ef8bb2468216e2220d24ce2ce62d95d343a82e922925",
+  "deployment/jetson_rl/src/inference.hpp": "e4f5622c365ed0cef809016ea0176587efb77b86b6b0ecede8107590da635345",
+  "deployment/jetson_rl/src/jump_switch.hpp": "8cdd8cc55e3ce3b628e8044981377ad8df76ccebabec6fbca59b5a8fb55dcb42",
+  "deployment/jetson_rl/src/logger.hpp": "4a01bbf3757628c510ccbce0244d5d4fbac856e42164e391770e060553cd6786",
+  "deployment/jetson_rl/src/main.cpp": "7d7c4b88df1e0213b0f4f34dcbbf4c23ba8b9640371c9a8edfa5fb4340050024",
+  "deployment/jetson_rl/src/model.hpp": "9d0ef271de8347c413441eeb92fa7fdf9be71bae7069338c8d732517ed036250",
+  "deployment/jetson_rl/src/policy.hpp": "3ec2c93a77c794600395bd9a810ec4150ea28d436bec9d2435b330998821031f",
+  "deployment/jetson_rl/tools/report.py": "204939879d80bdd6ad075b1799b19ae58b0f318d8c7f7d959bbbd97284b473e1",
+  "deployment/H7_RL_ros/imcalib/common/jetson_protocol.h": "ebe98fc99b8967f432ad677b7af932144aa820fb39ffff82f98c547b14f71990",
+  "deployment/H7_RL_ros/imcalib/common/jetson_session.h": "24fda501e98395f8a37894ad8acd72f1604ed0e789e8c51356a619511d3d9e18",
+  "deployment/H7_RL_ros/imcalib/common/jetson_shadow_protocol.h": "8f40021fdef329fae6f0a9d2c2d72f4c140b335abce7df913c1d6a7854a2393e",
+  "scripts/activate_jump_dual.sh": "c2acce8a4e4dac212d74f0c0b00b4ac3cd2d2b39ffac6734d23afbaf2588a853",
+  "scripts/check_jump_switch.cpp": "c0126fa4916cddfade4b7fabaa702e2dc05948beaec21d4aedffb4463e660a4c",
+  "scripts/check_jump_usb.py": "9a3567f8c5899ecadb9555f9829e1a40c838d87beda962259f2078b2d480a86d",
+  "scripts/export_jump5200.py": "520385dbe6a2f92377f7cd52e8a053d6e2a6f46bce3c18ba3df0228977f90d35",
+  "scripts/export_jump_log.py": "95d893ae45e95e1b819880350242a220f72704b12357ef41544cc6407ad6a848",
+  "scripts/agent/jetson_rl/check_core.cpp": "6bff1aaf7f7e9ac5ace404fa53b61ce8956797247db78f71d1cade5ea61c025f"
+}

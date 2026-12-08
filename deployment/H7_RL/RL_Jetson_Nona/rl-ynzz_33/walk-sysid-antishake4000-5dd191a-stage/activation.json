@@ -1,0 +1,8 @@
+{
+  "service": "jetson-rl-external-4000.service",
+  "drop_in": "/etc/systemd/system/jetson-rl-external-4000.service.d/zzzzz-walk-sysid-antishake4000-5dd191a.conf",
+  "new_binary_sha256": "3d5021427221ec7d6d24b54f334e2397d743b012abac5b1586623ee4c41edd8b",
+  "model": 4000,
+  "physical_test": "pending operator test",
+  "rollback": "remove only /etc/systemd/system/jetson-rl-external-4000.service.d/zzzzz-walk-sysid-antishake4000-5dd191a.conf then daemon-reload and restart the same service"
+}

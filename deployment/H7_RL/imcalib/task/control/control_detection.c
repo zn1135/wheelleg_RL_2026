@@ -16,7 +16,7 @@ control_postprocess_t control_postprocess;
 
 /* 锁存撤力等待请求并保存重试预算；recovery_timeout仅地面恢复超时时为1。
  * 不直接把姿态标为倒地，等待结束后重新判断实际状态。 */
-void Control_Postprocess_Request(uint8_t recovery_timeout)
+void Control_Postprocess_Request(uint8_t recovery_timeout, uint32_t now_ms)
 {
     if (control_postprocess.phase != CONTROL_POSTPROCESS_RUN)
     {
@@ -40,14 +40,14 @@ void Control_Postprocess_Request(uint8_t recovery_timeout)
         fallen_process_control.lifecycle.retry = control_postprocess.recovery_retry;
     }
     control_postprocess.phase = CONTROL_POSTPROCESS_WITHDRAW_WAIT;
-    control_postprocess.wait_start_ms = HAL_GetTick();
+    control_postprocess.wait_start_ms = now_ms;
     control_postprocess.flight_timing = 0u;
     control_condition.valid = 0u;
     control_condition.normal_ready = 0u;
 }
 
 /* 仅对实际应用且有效的FLIGHT控制计时，连续5s触发撤力等待；中断条件立即停止计时。 */
-void Control_Postprocess_Flight_Update(uint8_t active)
+void Control_Postprocess_Flight_Update(uint8_t active, uint32_t now_ms)
 {
     if (!active || control_postprocess.phase != CONTROL_POSTPROCESS_RUN)
     {
@@ -57,11 +57,11 @@ void Control_Postprocess_Flight_Update(uint8_t active)
     if (!control_postprocess.flight_timing)
     {
         control_postprocess.flight_timing = 1u;
-        control_postprocess.flight_start_ms = HAL_GetTick();
+        control_postprocess.flight_start_ms = now_ms;
     }
-    else if ((uint32_t)(HAL_GetTick() - control_postprocess.flight_start_ms) >= 5000u)
+    else if ((uint32_t)(now_ms - control_postprocess.flight_start_ms) >= 5000u)
     {
-        Control_Postprocess_Request(0u);
+        Control_Postprocess_Request(0u, now_ms);
     }
 }
 
@@ -120,7 +120,7 @@ static void Control_Detection_Stair_Update(control_frame_t *frame, uint8_t reque
     process_input.leg[0] = &frame->left;
     process_input.leg[1] = &frame->right;
     process_input.permit = input.permit;
-    process_input.now_ms = HAL_GetTick();
+    process_input.now_ms = frame->now_ms;
     if (Stair_Process_Begin(&stair_process, &machine->stair.process, &process_input))
     {
         Stair_Detection_Disarm(&stair_detection);
@@ -176,7 +176,7 @@ uint8_t Control_Detection_Update(control_frame_t *frame)
         if (!request || machine->stair.mode != STAIR_MODE_AUTO)
         {
             /* 退出投入即作废动作；再次投入从新反馈初判，不续跑旧阶段。 */
-            Stair_Process_Abort(&stair_process, STAIR_EXIT_CANCELLED, HAL_GetTick());
+            Stair_Process_Abort(&stair_process, STAIR_EXIT_CANCELLED, frame->now_ms);
             Control_Detection_Recheck_Begin(frame);
             Stair_Process_Reset(&stair_process);
             Stair_Detection_Disarm(&stair_detection);
@@ -185,9 +185,9 @@ uint8_t Control_Detection_Update(control_frame_t *frame)
         {
             if (!frame->drive_permit || !frame->joint_ready)
             {
-                Stair_Process_Abort(&stair_process, STAIR_EXIT_INPUT, HAL_GetTick());
+                Stair_Process_Abort(&stair_process, STAIR_EXIT_INPUT, frame->now_ms);
             }
-            if (Stair_Process_Advance_Exit(&stair_process, &machine->stair.process, HAL_GetTick()))
+            if (Stair_Process_Advance_Exit(&stair_process, &machine->stair.process, frame->now_ms))
             {
                 Control_Detection_Recheck_Begin(frame);
             }
@@ -214,7 +214,7 @@ uint8_t Control_Detection_Update(control_frame_t *frame)
     if (control_postprocess.phase == CONTROL_POSTPROCESS_WITHDRAW_WAIT)
     {
         control_condition.valid = 0u;
-        if (!control_postprocess.exhausted && (float)(uint32_t)(HAL_GetTick() - control_postprocess.wait_start_ms) * 0.001f + 1.0e-6f >= fallen_process_param.retry_wait)
+        if (!control_postprocess.exhausted && (float)(uint32_t)(frame->now_ms - control_postprocess.wait_start_ms) * 0.001f + 1.0e-6f >= fallen_process_param.retry_wait)
         {
             /* 本拍保持撤力；下一拍才开始新的初判，不把历史复位当作落地。 */
             Air_Detection_Reset(&air_detection);
