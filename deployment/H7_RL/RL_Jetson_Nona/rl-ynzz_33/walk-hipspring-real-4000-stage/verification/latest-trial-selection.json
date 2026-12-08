@@ -1,0 +1,11 @@
+{
+  "log_dir": "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023310-81b917ed-9c01-49d2-bdaa-3e20266ba058",
+  "start_host_monotonic_us": 491807578,
+  "start_h7_us": null,
+  "start_board_drops": null,
+  "selection_basis": "latest run with recorded model4000 inference; reconstructed run-start boundary, not the initial test-start marker",
+  "inventory_inference_span_s": 148.749793,
+  "inventory_models": {
+    "4000": 14863
+  }
+}

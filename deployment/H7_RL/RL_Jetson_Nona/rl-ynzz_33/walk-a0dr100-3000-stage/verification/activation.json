@@ -1,0 +1,9 @@
+{
+  "service": "jetson-rl-external-4000.service",
+  "drop_in": "/etc/systemd/system/jetson-rl-external-4000.service.d/zz-walk-a0dr100-model3000.conf",
+  "new_binary_sha256": "87cd205d994a35fad26679da0b9a1f947e29e037d66add78ab548cb2cfb40692",
+  "model": 3000,
+  "physical_test": "operator test completed; model3000 active for100.305s, recorded fault0; subjective effect not rated",
+  "rollback": "remove only /etc/systemd/system/jetson-rl-external-4000.service.d/zz-walk-a0dr100-model3000.conf then daemon-reload and restart the same service",
+  "operator_test_raw_log_sha256": "adea68a267c71fb2279e48039f80e9f846966e5e6f62ffb8c7ea06c7ca393d74"
+}

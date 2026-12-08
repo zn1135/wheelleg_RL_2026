@@ -1,0 +1,28 @@
+{
+  "method": "raw gyroX/motor requests, linear detrend, periodic Hann1024 at median actual sampling rate (~200Hz), hop200; one-sided PSD integrated8-13Hz. No raw-data resampling/filtering.",
+  "limits": "windows overlap and are not independent trials; transients/commands/height/terrain differ; no causal improvement percentage or pass verdict",
+  "trials": [
+    {
+      "trial": 1,
+      "matched_active_geometry_samples": 14679,
+      "sample_rate_hz": 200.0,
+      "window_samples": 1024,
+      "hop_samples": 200,
+      "windows": 69,
+      "gyro_x_8_13Hz_RMS_rad_s": 0.06329447728736083,
+      "gyro_x_dominant_5_15Hz_Hz": 6.0546875,
+      "scope": "whole-trial overlapping diagnostic windows, not matched terrain/command comparison or closed-loop acceptance"
+    },
+    {
+      "trial": 2,
+      "matched_active_geometry_samples": 9516,
+      "sample_rate_hz": 200.0,
+      "window_samples": 1024,
+      "hop_samples": 200,
+      "windows": 43,
+      "gyro_x_8_13Hz_RMS_rad_s": 0.21442732120700622,
+      "gyro_x_dominant_5_15Hz_Hz": 10.15625,
+      "scope": "whole-trial overlapping diagnostic windows, not matched terrain/command comparison or closed-loop acceptance"
+    }
+  ]
+}

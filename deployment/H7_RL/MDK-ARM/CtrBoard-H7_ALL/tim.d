@@ -44,3 +44,4 @@ ctrboard-h7_all\tim.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 ctrboard-h7_all\tim.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\tim.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
 ctrboard-h7_all\tim.o: ../imcalib/config/machine_config.h
+ctrboard-h7_all\tim.o: ../imcalib/Algorithm/lqr/inc/motion_guard.h

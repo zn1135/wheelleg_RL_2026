@@ -1,5 +1,5 @@
 ctrboard-h7_all\can_bus.o: ../imcalib/bsp/can_bus.c
-ctrboard-h7_all\can_bus.o: ../imcalib/bsp/can_bus.h
+ctrboard-h7_all\can_bus.o: ../imcalib/bsp/inc/can_bus.h
 ctrboard-h7_all\can_bus.o: ../Core/Inc/main.h
 ctrboard-h7_all\can_bus.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 ctrboard-h7_all\can_bus.o: ../Core/Inc/stm32h7xx_hal_conf.h
@@ -44,7 +44,7 @@ ctrboard-h7_all\can_bus.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd
 ctrboard-h7_all\can_bus.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\can_bus.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
 ctrboard-h7_all\can_bus.o: ../Core/Inc/fdcan.h
-ctrboard-h7_all\can_bus.o: ../imcalib/common/motor_types.h
+ctrboard-h7_all\can_bus.o: ../imcalib/common/inc/motor_types.h
 ctrboard-h7_all\can_bus.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdbool.h
 ctrboard-h7_all\can_bus.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/FreeRTOS.h
 ctrboard-h7_all\can_bus.o: ../Core/Inc/FreeRTOSConfig.h
@@ -55,3 +55,9 @@ ctrboard-h7_all\can_bus.o: ../Middlewares/Third_Party/FreeRTOS/Source/portable/R
 ctrboard-h7_all\can_bus.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/mpu_wrappers.h
 ctrboard-h7_all\can_bus.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/task.h
 ctrboard-h7_all\can_bus.o: ../Middlewares/Third_Party/FreeRTOS/Source/include/list.h
+ctrboard-h7_all\can_bus.o: ../imcalib/bsp/inc/latency_capture.h
+ctrboard-h7_all\can_bus.o: ../imcalib/config/machine_config.h
+ctrboard-h7_all\can_bus.o: ../imcalib/Algorithm/lqr/inc/motion_guard.h
+ctrboard-h7_all\can_bus.o: ../imcalib/bsp/inc/mono_ns.h
+ctrboard-h7_all\can_bus.o: ../imcalib/bsp/inc/output_capture.h
+ctrboard-h7_all\can_bus.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\string.h

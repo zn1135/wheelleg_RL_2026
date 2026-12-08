@@ -1,0 +1,12 @@
+{
+  "model_id": 3000,
+  "model_tag": "sysid-com-lag-3000-eeab5fe",
+  "jetson_boot_id": "4b8fa7f1-a689-414b-9b82-9bd319522ba3",
+  "log_dir_at_start": "/home/imca/rl-ynzz_33/logs/external/sysid-com-lag-model3000-eeab5fe-external-20261208-012604-50ab5c18-fd5d-4052-8798-0edb151e4e19",
+  "start_host_monotonic_us": 824308302,
+  "start_h7_us": 192197112,
+  "start_board_drops": 468,
+  "host": "10.42.1.75",
+  "site_effect": "pending operator",
+  "selection": "follow current-boot sysid-com-lag prefix and actual model3000 inference after this boundary; do not confuse old A0DR1003000"
+}

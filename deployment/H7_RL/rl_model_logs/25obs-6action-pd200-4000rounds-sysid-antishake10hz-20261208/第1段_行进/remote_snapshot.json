@@ -1,0 +1,46 @@
+{
+  "trial": 1,
+  "archive": "/home/imca/antishake4000_video_exports/snapshot-20261208T122557Z/trial1.tar.gz",
+  "size": 6992898,
+  "snapshot": {
+    "source_run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201131-32751532-5620-420c-b1cf-3f4592e4a86f",
+    "selection": {
+      "trial": 1,
+      "run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201131-32751532-5620-420c-b1cf-3f4592e4a86f",
+      "video_duration_reported_s": 83,
+      "model_id": 4000,
+      "model_tag": "sysid-antishake10hz-4000-5dd191a",
+      "boot_id": "67257c51-ce88-4609-898a-0338dcb77e01"
+    },
+    "files": [
+      {
+        "source": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201131-32751532-5620-420c-b1cf-3f4592e4a86f/records-20261208-201131-511831-578601474000.bin",
+        "file": "records-20261208-201131-511831-578601474000.bin",
+        "source_snapshot_size": 23586309,
+        "copied_bytes": 23586309,
+        "outer_records": 155777
+      }
+    ],
+    "window": "complete source run, not the old clipped snapshot",
+    "record_host_range_us": [
+      578601474,
+      676846669
+    ],
+    "actual_models": {
+      "4000": 7339
+    },
+    "inference_host_range_us": [
+      603459801,
+      676839954
+    ],
+    "inference_h7_range_us": [
+      368390144,
+      441770148
+    ]
+  },
+  "record_span_s": 98.245195,
+  "inference_span_s": 73.380004,
+  "model_counts": {
+    "4000": 7339
+  }
+}

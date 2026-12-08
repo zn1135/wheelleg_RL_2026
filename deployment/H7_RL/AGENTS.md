@@ -1,5 +1,5 @@
-# AI阅读入口
+# 旧车部署工作入口
 
-**每次开始新的任务，必须首先读取当前版本的[AI任务工作流程](md/AI任务工作流程.md)，不得凭记忆跳过。** 然后读取[项目AI协作规范](md/AGENTS.md)，再读取[代码总览](md/file-guide.md)。Git提交/推送、修改范围、物理标定及沟通偏好均按项目规范执行。
+先读训练仓[AGENTS](../../AGENTS.md)、[共享流程](../../docs/ai/h7-workflow.md)、[公共控制规则](../../docs/ai/h7-control-rules.md)及[本车总览](md/file-guide.md)。只按任务检索历史。代码讲解见[讲解规则](../../docs/ai/h7-explain-rules.md)。
 
-规则正文只维护在`md/AGENTS.md`；本文件用于根目录自动发现，不复制另一套规则。用户最新明确要求优先，已授权范围不重复确认。
+本目录是训练仓内普通目录，不保留独立.git或子模块。来源及本轮同步边界见[同步记录](../../docs/interfaces/20261208-oldcar-h7-jetson-deployment-sync.md)。用户已确认范围不重复确认；每次最终回复保留「目前的主要修改」「下一次修改方向」。

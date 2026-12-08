@@ -1,0 +1,20 @@
+{
+  "safe_to_switch": true,
+  "pid": 2035,
+  "log_dir": "/home/imca/rl-ynzz_33/logs/external/a0dr100-model3000-external-19700101-080031-e1b0850b-975a-46b0-b17c-f498325462ff",
+  "recent_samples": 20,
+  "last": {
+    "stamp": 280802224,
+    "flags": 16,
+    "fault": 14,
+    "torque": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "board_us": 298829069
+  }
+}

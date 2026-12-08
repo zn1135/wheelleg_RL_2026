@@ -1,0 +1,35 @@
+{
+  "samples": 256,
+  "max_abs_error": 3.814697265625e-06,
+  "tolerance": 0.0001,
+  "torch": "2.14.0+cu130",
+  "onnx": "1.22.0",
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "checkpoint_sha256": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+  "onnx_sha256": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0
+  }
+}

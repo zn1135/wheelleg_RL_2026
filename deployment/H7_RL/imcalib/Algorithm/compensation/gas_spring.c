@@ -53,4 +53,4 @@ void Gas_Spring_Prepare(const leg_state_t *left, const leg_state_t *right, gas_s
     }
     result->valid = 1u;
 }
- 
+

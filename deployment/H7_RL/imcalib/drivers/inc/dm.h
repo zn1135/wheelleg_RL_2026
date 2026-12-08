@@ -60,6 +60,10 @@ typedef struct {
 
 extern const dm_motor_config_t dm_motor_config[DM_MOTOR_NUM];
 extern dm_motor_feedback_t dm_motor_feedback[DM_MOTOR_NUM];
+typedef struct { uint64_t begin_ns, end_ns; uint8_t status; } dm_torque_trace_t;
+/* 最近一次MIT力矩调用起止及HAL提交结果，不是电机执行/总线完成回执。 */
+void Dm_Torque_Trace_Read(dm_torque_trace_t out[DM_MOTOR_NUM]);
+void Dm_Torque_Trace_Enable(uint8_t enabled);
 
 void Dm_Init(void);
 void Dm_Parse(void);
@@ -70,6 +74,7 @@ void Dm_Enable_Watchdog(void);
 void Dm_Disable_Watchdog(void);
 float Dm_Uint_To_Float(uint16_t value, float min, float max, uint8_t bits);
 uint16_t Dm_Float_To_Uint(float value, float min, float max, uint8_t bits);
+bool Dm_Torque_Frame_Allowed(FDCAN_HandleTypeDef *handle, uint32_t id, const uint8_t *data, uint8_t len);
 HAL_StatusTypeDef Dm_Mit_Control(uint8_t index, uint16_t angle_raw,
                                  uint16_t vel_raw, uint16_t kp_raw,
                                  uint16_t kd_raw, uint16_t trq_raw);

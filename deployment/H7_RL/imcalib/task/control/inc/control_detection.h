@@ -27,8 +27,8 @@ typedef struct {
 
 extern control_postprocess_t control_postprocess;
 
-void Control_Postprocess_Request(uint8_t recovery_timeout);
-void Control_Postprocess_Flight_Update(uint8_t active);
+void Control_Postprocess_Request(uint8_t recovery_timeout, uint32_t now_ms);
+void Control_Postprocess_Flight_Update(uint8_t active, uint32_t now_ms);
 uint8_t Control_Postprocess_Inhibited(void);
 
 #endif

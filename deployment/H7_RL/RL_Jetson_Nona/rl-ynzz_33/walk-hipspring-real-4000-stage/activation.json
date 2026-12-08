@@ -1,0 +1,8 @@
+{
+  "service": "jetson-rl-external-4000.service",
+  "drop_in": "/etc/systemd/system/jetson-rl-external-4000.service.d/zzz-walk-hipspring-model4000.conf",
+  "new_binary_sha256": "6e19cedf928e8c0405f4081b2472c3e0e565e1ee997768d175c0f39a289fef8d",
+  "model": 4000,
+  "physical_test": "pending operator test",
+  "rollback": "remove only /etc/systemd/system/jetson-rl-external-4000.service.d/zzz-walk-hipspring-model4000.conf then daemon-reload and restart the same service"
+}

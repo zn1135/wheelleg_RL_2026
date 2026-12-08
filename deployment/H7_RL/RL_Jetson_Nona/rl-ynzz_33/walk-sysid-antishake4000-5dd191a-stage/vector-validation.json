@@ -1,0 +1,16 @@
+{
+  "samples": 256,
+  "max_abs_error": 2.86102294921875e-06,
+  "mean_abs_error": 3.5019669060905773e-07,
+  "atol": 2e-05,
+  "rtol": 1e-05,
+  "binary_sha256": "3d5021427221ec7d6d24b54f334e2397d743b012abac5b1586623ee4c41edd8b",
+  "engine_meta": {
+    "checkpoint_sha256": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+    "contract": "1767902",
+    "onnx_sha256": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+    "engine_sha256": "2362ea24d6dc51bd437be6a95521fc56ee5467ed6f1a5eed68a05375e15e746c",
+    "precision": "FP32_no_TF32"
+  },
+  "actual_vector_file": "tensorrt-actions-after-h7.bin"
+}

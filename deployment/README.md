@@ -1,4 +1,17 @@
-# H7 工程与原版备份
+# 旧车部署与历史快照
+
+2026-12-08：当前主工程仍位于 `H7_RL/`，本轮从独立部署仓 `ynzz33/RL-Deployment` 的 `c673414` 同步。Jetson负责obs25+history125→actions6策略推理，H7负责观测、5ms PD、许可及电机输出；当前普通行走部署为SYSID抗抖4000，完整标签和验证边界见[同步记录](../docs/interfaces/20261208-oldcar-h7-jetson-deployment-sync.md)。
+
+| 入口 | 当前用途 |
+| --- | --- |
+| [H7_RL](H7_RL/md/file-guide.md) | 当前旧车H7主工程；普通RL与PACE2按实际源码区分 |
+| [当前Jetson候选](H7_RL/RL_Jetson_Nona/rl-ynzz_33/walk-sysid-antishake4000-5dd191a-stage/README.md) | 本次SYSID抗抖4000部署来源、模型及两段实测索引 |
+| [H7_RL_ros](H7_RL_ros/md/file-guide.md) | 保留的历史USB诊断工程，本轮未同步 |
+| [独立Jetson旧快照](rl-ynzz_33/README.md) | 6838/旧3000/旧4000及原systemd历史记录，恢复保留，不充当本次活动版本 |
+
+模型正式交付仍在 `exports/fudan_ppo_walk/`，本次两段实测及中文交接在 `artifacts/real2sim/20261208-sysid-antishake4000-two-video-trials/`。源码/复制一致、原机向量与通信、实车记录质量及行为验收分别陈述；本轮不重复烧录或启动训练。
+
+## 以下为2026-11及更早的历史说明
 
 2026-11-17新增独立的[Jetson当前部署代码](rl-ynzz_33/README.md)：`rl-ynzz_33/`保存从设备取回的6838/4000/3000版本源码、模型、启动脚本、只读录制入口和实际systemd配置，逐文件SHA见其来源清单。原`H7_RL/RL_Jetson_Nona/`快照保留；`jetson_rl/`仍是历史17679入口，两者不要按目录名混用。以下H7来源与状态按各自记录日期理解，现行实现以`H7_RL/md/file-guide.md`和源码为准。
 

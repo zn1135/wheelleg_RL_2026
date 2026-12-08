@@ -1,0 +1,8 @@
+{
+  "old_jump_header_sha256": "8cdd8cc55e3ce3b628e8044981377ad8df76ccebabec6fbca59b5a8fb55dcb42",
+  "candidate_jump_header_sha256": "8cdd8cc55e3ce3b628e8044981377ad8df76ccebabec6fbca59b5a8fb55dcb42",
+  "changed_behavior": [
+    "WALK model identity and model log label only"
+  ],
+  "old_production_untouched": true
+}

@@ -1,9 +1,11 @@
-ctrboard-h7_all\rc_command.o: ../imcalib/task/rc_command.c
-ctrboard-h7_all\rc_command.o: ../imcalib/task/inc/rc_command.h
-ctrboard-h7_all\rc_command.o: ../imcalib/common/rc_types.h
+ctrboard-h7_all\rc_command.o: ../imcalib/task/service/rc_command.c
+ctrboard-h7_all\rc_command.o: ../imcalib/task/service/inc/rc_command.h
+ctrboard-h7_all\rc_command.o: ../imcalib/common/inc/rc_types.h
 ctrboard-h7_all\rc_command.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdint.h
+ctrboard-h7_all\rc_command.o: ../imcalib/config/machine_config.h
+ctrboard-h7_all\rc_command.o: ../imcalib/Algorithm/lqr/inc/motion_guard.h
 ctrboard-h7_all\rc_command.o: D:\keil\keil_core\ARM\armcc_5\Bin\..\include\stdbool.h
-ctrboard-h7_all\rc_command.o: ../imcalib/drivers/dr16.h
+ctrboard-h7_all\rc_command.o: ../imcalib/drivers/inc/dr16.h
 ctrboard-h7_all\rc_command.o: ../Core/Inc/main.h
 ctrboard-h7_all\rc_command.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal.h
 ctrboard-h7_all\rc_command.o: ../Core/Inc/stm32h7xx_hal_conf.h
@@ -46,4 +48,7 @@ ctrboard-h7_all\rc_command.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_
 ctrboard-h7_all\rc_command.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd.h
 ctrboard-h7_all\rc_command.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_ll_usb.h
 ctrboard-h7_all\rc_command.o: ../Drivers/STM32H7xx_HAL_Driver/Inc/stm32h7xx_hal_pcd_ex.h
-ctrboard-h7_all\rc_command.o: ../imcalib/config/machine_config.h
+ctrboard-h7_all\rc_command.o: ../imcalib/Algorithm/lqr/inc/lqr_gain_table.h
+ctrboard-h7_all\rc_command.o: ../imcalib/Algorithm/compensation/inc/gas_spring.h
+ctrboard-h7_all\rc_command.o: ../imcalib/Algorithm/estimation/inc/leg_solver.h
+ctrboard-h7_all\rc_command.o: ../imcalib/common/inc/math_utils.h

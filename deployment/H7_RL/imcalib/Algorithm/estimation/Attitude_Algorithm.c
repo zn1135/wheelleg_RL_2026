@@ -4,9 +4,35 @@
  */
 
 #include "Attitude_Algorithm.h"
+#include "pitch_world.h"
 #include "machine_config.h"
 #include <math.h>
 #include <string.h>
+
+void Attitude_From_Sensor(imu_state_t *state, const float quat[4],
+                          const float euler_deg[3], const float gyro_deg_s[3],
+                          const float acc_g[3], uint32_t timestamp_ms)
+{
+    if (!state->online) { Attitude_Init(state); }
+    const imu_cfg_t *cfg = &machine->imu;
+    state->quat[0] = quat[0];
+    for (uint8_t i = 0u; i < 3u; ++i)
+    {
+        state->quat[i + 1u] = (float)cfg->quat_sign[i] * quat[cfg->quat_src[i] + 1u];
+        state->euler_deg[i] = (float)cfg->eul_sign[i] * euler_deg[cfg->eul_src[i]];
+        state->gyro_rad_s[i] = (float)cfg->gyr_sign[i] * gyro_deg_s[cfg->gyr_src[i]] * 0.01745329251994f;
+        state->acc_g[i] = (float)cfg->acc_sign[i] * acc_g[cfg->acc_src[i]];
+    }
+    state->online = Attitude_Update(state) ? 1u : 0u;
+    state->pitch_world = 0.0f;
+    state->pitch_world_valid = 0u;
+    if (state->online)
+    {
+        state->pitch_world_valid = Pitch_World_Calc(
+            state->euler_rad[ATTITUDE_ROLL], state->quat, &state->pitch_world) ? 1u : 0u;
+    }
+    state->last_timestamp_ms = timestamp_ms;
+}
 
 #define ATTITUDE_DEG_TO_RAD  0.01745329251994f
 #define ATTITUDE_QUAT_NORM_MIN  0.001f

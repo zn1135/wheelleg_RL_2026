@@ -172,7 +172,7 @@ int main(int argc,char** argv) {
         std::string mode=argv[1];
         if(mode=="convert") jrl::Inference::convert(need(a,"--onnx"),need(a,"--engine"));
         else if(mode=="vectors"||mode=="replay") { jrl::Inference net(need(a,"--engine"));if(mode=="vectors") vectors(net,need(a,"--input"),need(a,"--output"));else replay(net,need(a,"--input"),need(a,"--output")); }
-        
+
         else if(mode=="shadow") shadow(a);
         else throw std::runtime_error("unknown command");
         return 0;

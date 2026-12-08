@@ -81,10 +81,10 @@ typedef struct {
     float support; /* 自起支撑前馈渐入系数，0至1。 */
     float length_target[2]; /* 左右腿长度指令m。 */
     float angle_target[2]; /* 左右腿摆角指令rad，连续/包角解释由阶段决定。 */
-    pid_t length_pid[2]; /* 左右自起长度控制器，与正常平衡历史分开。 */
+    robot_pid_t length_pid[2]; /* 左右自起长度控制器，与正常平衡历史分开。 */
     ramp_t length_ramp[2]; /* 腿长目标 */
-    pid_t angle_pos_pid[2]; /* 左右摆角外环，输出角速度目标。 */
-    pid_t angle_speed_pid[2]; /* 左右角速度内环，输出虚拟腿摆矩。 */
+    robot_pid_t angle_pos_pid[2]; /* 左右摆角外环，输出角速度目标。 */
+    robot_pid_t angle_speed_pid[2]; /* 左右角速度内环，输出虚拟腿摆矩。 */
     compensation_debug_t compensation;
 } fallen_process_actuator_t;
 

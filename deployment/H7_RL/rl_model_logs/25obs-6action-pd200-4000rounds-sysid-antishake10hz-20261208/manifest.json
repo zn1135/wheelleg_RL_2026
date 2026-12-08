@@ -1,0 +1,43 @@
+{
+  "model_file": "policy4000PD200.onnx",
+  "formal_model_bundle": "model/",
+  "model_tag": "sysid-antishake10hz-4000-5dd191a",
+  "training_delivery": "5dd191a",
+  "deployment_source": "c673414",
+  "policy_period_ms": 10,
+  "pd_period_ms": 5,
+  "pd_rate_hz": 200,
+  "source_boot": "67257c51-ce88-4609-898a-0338dcb77e01",
+  "trials": [
+    {
+      "number": 1,
+      "scenario": "行进",
+      "raw_records": [
+        "records-20261208-201131-511831-578601474000.bin"
+      ],
+      "analysis_directory": "第1段_行进",
+      "reported_video": "1分23秒",
+      "active_rl_s": 73.390007,
+      "actual_inferences": 7339,
+      "source_run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201131-32751532-5620-420c-b1cf-3f4592e4a86f",
+      "actual_model_id": 4000,
+      "model_tag": "sysid-antishake10hz-4000-5dd191a"
+    },
+    {
+      "number": 2,
+      "scenario": "外力扰动",
+      "raw_records": [
+        "records-20261208-201312-869038-679958704000.bin"
+      ],
+      "analysis_directory": "第2段_外力扰动",
+      "reported_video": "约53～54秒",
+      "active_rl_s": 47.575002,
+      "actual_inferences": 4758,
+      "source_run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201312-d5e62b9b-7625-4d60-9c7b-bdc118f7197d",
+      "actual_model_id": 4000,
+      "model_tag": "sysid-antishake10hz-4000-5dd191a"
+    }
+  ],
+  "verification": "copied verified archive, matched raw snapshot byte sizes; no extra SHA scans",
+  "scope": "latest SYSID anti-shake4000 only; video duration differs from active RL; force events not synchronized"
+}

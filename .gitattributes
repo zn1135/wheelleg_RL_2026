@@ -10,3 +10,5 @@ resources/robots/chuanliantui_new_1/urdf/chuanliantui.csv whitespace=-trailing-s
 
 # Preserve imported firmware bytes across platforms for source fingerprints.
 deployment/H7_RL/** -text
+# 固件导入保留CRLF原始字节；仍检查真实行尾空格、文件尾空行及缩进空格。
+deployment/H7_RL/** whitespace=blank-at-eol,blank-at-eof,space-before-tab,cr-at-eol

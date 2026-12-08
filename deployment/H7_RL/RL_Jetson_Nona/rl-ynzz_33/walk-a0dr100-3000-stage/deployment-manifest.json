@@ -1,0 +1,64 @@
+{
+  "training_repository": "https://github.com/zn1135/wheelleg_RL_2026.git",
+  "fetched_commit": "53c0bd5e1f77bc521023fe0f7f750e7798dae8f0",
+  "source_path": "exports/fudan_ppo_walk/20261205_a0_dr100_model3000_v3",
+  "checkpoint_sha256": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+  "onnx_sha256": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+  "files": {
+    "export-check.json": "628e6abaf1e6556a1e9d5ab04cb39b922c67eda31bfde241511b03c18c5cabc2",
+    "interface.json": "b9c6b07a6d8492652f00307cada2a0624ee850c92d258c8d42372e469e548831",
+    "policy.onnx": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+    "reference-vectors-256.npz": "93f095a4badb10740b320bef349f81aa9b88e802021ce985e32459e135266614"
+  },
+  "model_id_for_logs": 3000,
+  "deployment_status": "active on Jetson; operator test completed and model3000 logs verified",
+  "runtime_scope": "Replace WALK only; preserve current Jump5200 state machine, H7 calibration, PD, periods and final gates; do not add simulated training delays to hardware",
+  "local_training_worktree": "fetch completed; divergent dirty branch was not merged or reset",
+  "completed": [
+    "latest 39.880s log handoff exported and verified",
+    "origin/26_wheelleg fetched at 53c0bd5e1f77bc521023fe0f7f750e7798dae8f0; dirty divergent local branch preserved",
+    "model files extracted from Git blob and all four SHA256SUMS entries verified",
+    "256 reference input/action vectors prepared",
+    "candidate prepare/build/validation/preflight/activation script syntax checked"
+  ],
+  "pending": [],
+  "last_tried_addresses": [
+    "10.42.3.141",
+    "10.42.1.73"
+  ],
+  "jetson_address": "10.42.3.141",
+  "runtime_binary_sha256": "87cd205d994a35fad26679da0b9a1f947e29e037d66add78ab548cb2cfb40692",
+  "engine_meta": {
+    "checkpoint_sha256": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+    "contract": "1767902",
+    "onnx_sha256": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+    "engine_sha256": "9f6b71135d94ad3a9d7d6d7bca4763436ae480d3486ce7dc854d249053f17b41",
+    "precision": "FP32_no_TF32"
+  },
+  "numeric_validation": {
+    "samples": 256,
+    "max_abs_error": 2.86102294921875e-06,
+    "mean_abs_error": 3.506053568950544e-07,
+    "atol": 2e-05,
+    "rtol": 1e-05
+  },
+  "core_check": "passed",
+  "pseudo_serial_check": "22 replies; parser errors0; models3000 and5200",
+  "production_service": "jetson-rl-external-4000.service",
+  "systemd_drop_in": "/etc/systemd/system/jetson-rl-external-4000.service.d/zz-walk-a0dr100-model3000.conf",
+  "remote_stage": "/home/imca/rl-ynzz_33/walk-a0dr100-3000-stage",
+  "production_changed": true,
+  "jump_engine_warning": "Existing Jump5200 engine still emits device-model compatibility warning; Jump behavior unchanged and not physically retested",
+  "operator_test": {
+    "start_board_us": 1076244123,
+    "last_active_control_board_us": 1176549130,
+    "last_model_input_board_us": 1176550142,
+    "active_duration_s": 100.305007,
+    "model_id": 3000,
+    "recorded_faults": [
+      0
+    ],
+    "raw_log_sha256": "adea68a267c71fb2279e48039f80e9f846966e5e6f62ffb8c7ea06c7ca393d74",
+    "subjective_effect": "not rated by operator; logs are not a complete physical acceptance test"
+  }
+}

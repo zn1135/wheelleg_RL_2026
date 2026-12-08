@@ -1,0 +1,18 @@
+{
+  "training_commit": "5dd191adc45c852ec7299e766c893078259c6a93",
+  "export_path": "exports/fudan_ppo_walk/20261208_sysid_antishake10hz_model4000_v3",
+  "model_tag": "sysid-antishake10hz-4000-5dd191a",
+  "model_id": 4000,
+  "checkpoint_sha256": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+  "onnx_sha256": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+  "runtime_interface_changes": [],
+  "changed_top_level_fields": [
+    "checkpoint_iterations",
+    "checkpoint_sha256",
+    "control_timing",
+    "cpu_onnx_max_abs_error",
+    "onnx_sha256"
+  ],
+  "extra_digest_scan": false,
+  "deployment_status": "local preparation only"
+}

@@ -1,0 +1,173 @@
+{
+  "reason": "operator reported shaking/drift/instability during4000 trial",
+  "before": {
+    "service": "active",
+    "pid": 8748,
+    "args": [
+      "/home/imca/rl-ynzz_33/walk-hipspring-real-4000-stage/build/jetson_rl",
+      "shadow",
+      "--port",
+      "/dev/serial/by-id/usb-STMicroelectronics_STM32_Virtual_ComPort_386F33613134-if00",
+      "--engine",
+      "/home/imca/rl-ynzz_33/walk-hipspring-real-4000-stage/model/policy4000.engine",
+      "--jump-engine",
+      "/home/imca/rl-ynzz_33/jump5200/policy5200.engine",
+      "--log-dir",
+      "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023642-f7d473c6-c52d-4a7e-8f57-4c723a310651",
+      "--seconds",
+      "0"
+    ],
+    "log_dir": "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023642-f7d473c6-c52d-4a7e-8f57-4c723a310651",
+    "capture_boundaries": [
+      {
+        "file": "/home/imca/rl-ynzz_33/logs/external/hipspring-real-model4000-external-20261207-023642-f7d473c6-c52d-4a7e-8f57-4c723a310651/records-20261207-023642-928461-704378263000.partial",
+        "bytes": 7122160
+      }
+    ],
+    "now_monotonic_us": 763568170,
+    "binary_sha256": "6e19cedf928e8c0405f4081b2472c3e0e565e1ee997768d175c0f39a289fef8d",
+    "last8s_crc_errors": 0,
+    "last8s_rx_types": {
+      "5": 1597,
+      "14": 1597
+    },
+    "last8s_inference_models": {},
+    "last8s_pd_samples": 1597,
+    "last_packet_age_ms": 17.366,
+    "disabled_zero_confirmed": true,
+    "last_pd": {
+      "host_us": 763550683,
+      "h7_us": 442945108,
+      "sequence": 88589,
+      "reset": 6,
+      "flags": 784,
+      "fault": 0,
+      "drops": 1700,
+      "target": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "current": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "velocity": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "pd_nm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "request_nm": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "obs": [
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    "last8s_faults": {
+      "0": 1597
+    },
+    "reports": {
+      "vector-validation.json": {
+        "samples": 256,
+        "max_abs_error": 3.337860107421875e-06,
+        "mean_abs_error": 3.627865226007998e-07,
+        "atol": 2e-05,
+        "rtol": 1e-05,
+        "binary_sha256": "6e19cedf928e8c0405f4081b2472c3e0e565e1ee997768d175c0f39a289fef8d",
+        "engine_meta": {
+          "checkpoint_sha256": "02db3276742e1433101ed6798d19313e9d2e98166ba9523e8d1109ab688c6c71",
+          "contract": "1767902",
+          "onnx_sha256": "6ba381ee05e7e143d3ea2893d1e77cd47ac0048e11f8bf14922a18d9b61dbdc0",
+          "engine_sha256": "b272fd60c13ceba47d3fa1aa5745bc469857a1c487e0eaae99117554183cd886",
+          "precision": "FP32_no_TF32"
+        }
+      },
+      "activation.json": {
+        "service": "jetson-rl-external-4000.service",
+        "drop_in": "/etc/systemd/system/jetson-rl-external-4000.service.d/zzz-walk-hipspring-model4000.conf",
+        "new_binary_sha256": "6e19cedf928e8c0405f4081b2472c3e0e565e1ee997768d175c0f39a289fef8d",
+        "model": 4000,
+        "physical_test": "pending operator test",
+        "rollback": "remove only /etc/systemd/system/jetson-rl-external-4000.service.d/zzz-walk-hipspring-model4000.conf then daemon-reload and restart the same service"
+      },
+      "candidate-source.json": {
+        "baseline_source_hashes": {
+          "deployment/jetson_rl/CMakeLists.txt": "e0b0877907ba765a36f5794e93064430f93d87732ef0d9e7ad9dab12f51553e6",
+          "deployment/jetson_rl/src/inference.cpp": "168add21f9e6301aaaf1ef8bb2468216e2220d24ce2ce62d95d343a82e922925",
+          "deployment/jetson_rl/src/inference.hpp": "e4f5622c365ed0cef809016ea0176587efb77b86b6b0ecede8107590da635345",
+          "deployment/jetson_rl/src/jump_switch.hpp": "8cdd8cc55e3ce3b628e8044981377ad8df76ccebabec6fbca59b5a8fb55dcb42",
+          "deployment/jetson_rl/src/logger.hpp": "4a01bbf3757628c510ccbce0244d5d4fbac856e42164e391770e060553cd6786",
+          "deployment/jetson_rl/src/main.cpp": "b4e748916516b2703a87a27489f1c6535fab8ff4215897f804cfbbf9e0ac3f09",
+          "deployment/jetson_rl/src/model.hpp": "57d1b9210a7e7bba822cda6ce0986397ac1c15028107c2abea485aed61abbf09",
+          "deployment/jetson_rl/src/policy.hpp": "3ec2c93a77c794600395bd9a810ec4150ea28d436bec9d2435b330998821031f",
+          "deployment/jetson_rl/tools/report.py": "204939879d80bdd6ad075b1799b19ae58b0f318d8c7f7d959bbbd97284b473e1",
+          "deployment/H7_RL_ros/imcalib/common/jetson_protocol.h": "ebe98fc99b8967f432ad677b7af932144aa820fb39ffff82f98c547b14f71990",
+          "deployment/H7_RL_ros/imcalib/common/jetson_session.h": "24fda501e98395f8a37894ad8acd72f1604ed0e789e8c51356a619511d3d9e18",
+          "deployment/H7_RL_ros/imcalib/common/jetson_shadow_protocol.h": "8f40021fdef329fae6f0a9d2c2d72f4c140b335abce7df913c1d6a7854a2393e",
+          "scripts/activate_jump_dual.sh": "c2acce8a4e4dac212d74f0c0b00b4ac3cd2d2b39ffac6734d23afbaf2588a853",
+          "scripts/check_jump_switch.cpp": "c0126fa4916cddfade4b7fabaa702e2dc05948beaec21d4aedffb4463e660a4c",
+          "scripts/check_jump_usb.py": "9a3567f8c5899ecadb9555f9829e1a40c838d87beda962259f2078b2d480a86d",
+          "scripts/export_jump5200.py": "520385dbe6a2f92377f7cd52e8a053d6e2a6f46bce3c18ba3df0228977f90d35",
+          "scripts/export_jump_log.py": "95d893ae45e95e1b819880350242a220f72704b12357ef41544cc6407ad6a848",
+          "scripts/agent/jetson_rl/check_core.cpp": "6bff1aaf7f7e9ac5ace404fa53b61ce8956797247db78f71d1cade5ea61c025f"
+        },
+        "unchanged_jump_header_sha256": "8cdd8cc55e3ce3b628e8044981377ad8df76ccebabec6fbca59b5a8fb55dcb42",
+        "changed_behavior": [
+          "WALK model identity and model log label only"
+        ],
+        "old_production_untouched": true
+      }
+    }
+  },
+  "restored": "preserved A0DR100-model3000 configuration",
+  "removed_only": "/etc/systemd/system/jetson-rl-external-4000.service.d/zzz-walk-hipspring-model4000.conf",
+  "service": "ExecStart={ path=/bin/bash ; argv[]=/bin/bash /home/imca/rl-ynzz_33/walk-a0dr100-3000-stage/run-model3000.sh usb-STMicroelectronics_STM32_Virtual_ComPort_386F33613134-if00 ; ignore_errors=no ; start_time=[Mon 2026-12-07 02:37:43 CST] ; stop_time=[n/a] ; pid=8956 ; code=(null) ; status=0/0 }\nActiveState=active\n"
+}
