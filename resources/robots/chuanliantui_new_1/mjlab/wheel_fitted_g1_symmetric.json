@@ -1,0 +1,8 @@
+{
+  "armature": [0.003980074964029313, 0.003980074964029313],
+  "damping": [0.0015802708469258907, 0.0015802708469258907],
+  "frictionloss": [0.10129098634334328, 0.10129098634334328],
+  "request_delay_ms": 2.7132669228886384,
+  "positive_power_rolloff_rad_s": [55.76831959307347, 63.78698695311247],
+  "source": "20261205-unified-base-freeze-01/shared-base-freeze.json, A0 fitted_g1_symmetric"
+}

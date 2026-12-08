@@ -5,6 +5,7 @@ from __future__ import annotations
 import torch
 import torch.nn as nn
 import torch.optim as optim
+from ct_mjlab.rsl_rl.algorithms.symmetry import mirror_action, mirror_history, mirror_latent, mirror_obs
 from ct_mjlab.rsl_rl.modules.actor_critic_sequence import ActorCriticSequence as ActorCritic
 from ct_mjlab.rsl_rl.storage.fudan_rollout_storage import RolloutStorage
 
@@ -28,6 +29,7 @@ class PPO:
         schedule='fixed',
         desired_kl=0.01,
         kl_decay=0,
+        symmetry_loss_coef=0.0,
         device='cpu',
         optimizer_step=None
     ):
@@ -57,6 +59,9 @@ class PPO:
         self.lam = lam
         self.max_grad_norm = max_grad_norm
         self.use_clipped_value_loss = use_clipped_value_loss
+        self.symmetry_loss_coef = float(symmetry_loss_coef)
+        self.last_symmetry_loss = 0.0
+        self.last_encoder_symmetry_loss = 0.0
 
     def init_storage(
         self,
@@ -122,6 +127,8 @@ class PPO:
         mean_value_loss = 0
         mean_surrogate_loss = 0
         mean_kl = 0
+        mean_sym_loss = 0.0
+        mean_enc_sym_loss = 0.0
         if self.actor_critic.is_recurrent:
             generator = self.storage.reccurent_mini_batch_generator(self.num_mini_batches, self.num_learning_epochs)
         else:
@@ -161,6 +168,12 @@ class PPO:
             else:
                 value_loss = (returns_batch - value_batch).pow(2).mean()
             loss = surrogate_loss + self.value_loss_coef * value_loss - self.entropy_coef * entropy_batch.mean()
+            if self.symmetry_loss_coef > 0.0 and self.actor_critic.is_sequence:
+                latent_mirror = self.actor_critic.encoder(mirror_history(obs_history_batch)).detach()
+                mu_mirror = self.actor_critic.actor(torch.cat((mirror_obs(obs_batch), latent_mirror), dim=-1))
+                sym_loss = (mu_mirror - mirror_action(mu_batch)).pow(2).mean()
+                loss = loss + self.symmetry_loss_coef * sym_loss
+                mean_sym_loss += sym_loss.item()
             self.optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(self.actor_critic.parameters(), self.max_grad_norm)
@@ -185,6 +198,11 @@ class PPO:
                         extra_loss = vel_est_loss + obs_denoise_loss
                     else:
                         extra_loss = vel_est_loss
+                    if self.symmetry_loss_coef > 0.0:
+                        latent_mirror = self.actor_critic.encode(mirror_history(obs_history_batch))
+                        enc_sym_loss = (latent_mirror[:, :3] - mirror_latent(latent_batch[:, :3])).pow(2).mean()
+                        extra_loss = extra_loss + self.symmetry_loss_coef * enc_sym_loss
+                        mean_enc_sym_loss += enc_sym_loss.item()
                 self.extra_optimizer.zero_grad()
                 extra_loss.backward()
                 nn.utils.clip_grad_norm_(self.actor_critic.parameters(), 0.1)
@@ -197,7 +215,11 @@ class PPO:
         mean_value_loss /= num_updates
         mean_surrogate_loss /= num_updates
         mean_kl /= num_updates
+        mean_sym_loss /= num_updates
         if num_updates_extra > 0:
             mean_extra_loss /= num_updates_extra
+            mean_enc_sym_loss /= num_updates_extra
+        self.last_symmetry_loss = float(mean_sym_loss)
+        self.last_encoder_symmetry_loss = float(mean_enc_sym_loss)
         self.storage.clear()
         return (mean_value_loss, mean_surrogate_loss, mean_kl, mean_extra_loss)

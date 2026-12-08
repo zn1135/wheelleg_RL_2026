@@ -1,5 +1,6 @@
 """mjlab physics with a separate Fudan task loop, no legacy command or reward path."""
 from dataclasses import dataclass, field, replace
+from functools import partial
 import math
 import re
 import numpy as np
@@ -11,14 +12,19 @@ from mjlab.utils.lab_api.math import quat_apply_inverse
 from ct_mjlab.envs.chuanliantui.huananhu_env_cfg import make_huananhu_env_cfg
 from ct_mjlab.envs.chuanliantui.huananhu_action import HuananhuPdAction, HuananhuPdActionCfg
 from ct_mjlab.envs.chuanliantui.pd_action import ChuanliantuiPdAction
+from ct_mjlab.envs.chuanliantui.gas_spring import SPRING_FORCE_LIMIT
+from ct_mjlab.envs.chuanliantui.model import GAS_SPRING_ACTUATORS
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.reset_geometry import ResetGeometry, nominal_reset_pose
 from ct_mjlab.fudan_ppo_walk.contract import MOTORS, LEGS, RESET_CONTRACT, RESET_V2_CONTRACT
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfg, policy_dt, episode_steps
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import (
+    FudanWalkCfg, policy_dt, episode_steps, without_real_car_training_plant,
+)
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import DisturbanceConfig, DisturbanceState, SENSOR_SLOTS, from_task_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import commands as command_sampling
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import posture_reward
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_motor import WheelMotorResponse
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import wheel_physics
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.roll_antishake import RollGyroPerturbation
 
 @dataclass(kw_only=True)
 class PhysicalActionCfg(HuananhuPdActionCfg):
@@ -85,6 +91,9 @@ class PhysicalAction(HuananhuPdAction):
     def apply_actions(self):
         if self.cfg.disturbances.action_delay:
             self._control_actions.copy_(self.disturbances.action(self._raw_actions))
+            if self.hip_torque_response_enabled:
+                legs = self._leg_action_ids
+                self._control_actions[:, legs] = self._raw_actions[:, legs]
         super().apply_actions()
         if self.wheel_motor.enabled:
             wheels=self._wheel_action_ids
@@ -120,7 +129,9 @@ class PhysicalAction(HuananhuPdAction):
     def reset(self, env_ids=None):
         ChuanliantuiPdAction.reset(self, env_ids)
         ids = slice(None) if env_ids is None else env_ids
+        self._share_spring_force_bias(ids)
         self._motor_response_torque[ids] = 0.0
+        self._reset_hip_torque_response(ids)
         if hasattr(self,'wheel_motor'):self.wheel_motor.reset(ids)
         self.action_delay_steps[ids] = 0
         self.wheel_action_delay_steps[ids] = 0
@@ -169,6 +180,7 @@ def reset_pose(env, env_ids):
     'body_ipos',
     'geom_friction',
     'geom_solref',
+    'dof_frictionloss',
     recompute=RecomputeLevel.set_const
 )
 def randomize(env, env_ids):
@@ -181,17 +193,23 @@ def randomize(env, env_ids):
     base = int(ids[robot.body_names.index('base_link')])
     mass = env.sim.get_default_field('body_mass')[ids].expand(n, -1).clone()
     local = robot.body_names.index('base_link')
+    nominal_base_mass = mass[0, local].clone()
     add = torch.empty(n, device=device).uniform_(*domain.added_mass_range)
     mass[:, local] += add
     scale = torch.empty_like(mass).uniform_(*domain.mass_scale_range)
     com = torch.empty(n, 3, device=device).uniform_(*domain.com_range)
+    com += com.new_tensor(getattr(domain, 'com_offset', (0., 0., 0.)))
     ground_friction = getattr(domain, 'ground_friction_range', None)
     buckets = torch.empty(domain.friction_buckets, device=device).uniform_(
         *(domain.friction_range if ground_friction is None else ground_friction))
     friction = buckets[torch.randint(domain.friction_buckets, (n,), device=device)]
     restitution = torch.empty(n, device=device).uniform_(*domain.restitution_range)
     env.sim.model.body_mass[:, ids] = mass * scale
-    env.sim.model.body_inertia[:, ids] = env.sim.get_default_field('body_inertia')[ids] * scale[..., None]
+    inertia = env.sim.get_default_field('body_inertia')[ids]
+    if getattr(domain, 'scale_base_inertia_for_added_mass', False):
+        inertia = inertia.expand(n, -1, -1).clone()
+        inertia[:, local] *= (mass[:, local] / nominal_base_mass)[:, None]
+    env.sim.model.body_inertia[:, ids] = inertia * scale[..., None]
     env.sim.model.body_ipos[:, base] = env.sim.get_default_field('body_ipos')[base] + com
     geoms = torch.tensor(
         [i for i in range(model.ngeom) if int(model.geom_bodyid[i]) in set(ids.tolist())],
@@ -211,17 +229,40 @@ def randomize(env, env_ids):
     log_e = effective.log()
     zeta = -log_e / (math.pi ** 2 + log_e.square()).sqrt()
     env.sim.model.geom_solref[:, geoms] = torch.stack((torch.full_like(zeta, -10000.0), -200 * zeta), -1)[:, None, :]
+    hip_friction = getattr(domain, 'hip_friction_range', (0., 0.))
+    if any(hip_friction):
+        hip_dofs = [model.joint(f'robot/{MOTORS[i]}').dofadr[0] for i in LEGS]
+        env.sim.model.dof_frictionloss[:, hip_dofs] = torch.empty(n, 4, device=device).uniform_(*hip_friction)
     env._fudan_parameters = dict(base_mass=mass[:, local], com=com, friction=friction, restitution=restitution)
+
+
+def spring_force_spec(spec_fn, limit):
+    spec = spec_fn()
+    for name in GAS_SPRING_ACTUATORS:
+        actuator = spec.actuator(name)
+        actuator.ctrlrange[:] = (0., limit)
+        actuator.forcerange[:] = (0., limit)
+    return spec
+
 
 def make_env_cfg(*, play=False, disturbances=None, task_cfg=None):
     task = FudanWalkCfg() if task_cfg is None else task_cfg
+    if play:
+        task = without_real_car_training_plant(task)
     cfg = make_huananhu_env_cfg(play=True)
     wheel_physics.record(task.sim.wheel_model)
-    if task.sim.wheel_model=='mechanical':
-        if (task.sim.wheel_motor_gain!=1. or task.sim.wheel_motor_delay_ms!=0. or
-                task.sim.wheel_motor_torque_limit_nm is not None):
-            raise ValueError('Mechanical wheels require unit output gain, no pure wheel delay and no extra torque cap')
-        cfg.scene.entities['robot'].spec_fn=wheel_physics.mechanical_spec
+    if task.sim.wheel_model in wheel_physics.MECHANICAL_PROFILES:
+        if task.sim.wheel_motor_gain != 1. or task.sim.wheel_motor_torque_limit_nm is not None:
+            raise ValueError('Mechanical wheels require unit output gain and the existing torque cap')
+        cfg.scene.entities['robot'].spec_fn = (wheel_physics.mechanical_spec if task.sim.wheel_model == 'mechanical'
+                                               else partial(wheel_physics.mechanical_spec, task.sim.wheel_model))
+    spring_bias = (0., 0.) if play else tuple(getattr(task.domain_rand, 'spring_force_bias_range', (0., 0.)))
+    spring_diff = (0., 0.) if play else tuple(getattr(task.domain_rand, 'spring_force_bias_diff_range', (0., 0.)))
+    spring_limit = (getattr(task.domain_rand, 'spring_force_limit_n', SPRING_FORCE_LIMIT)
+                    if any(spring_bias + spring_diff) else SPRING_FORCE_LIMIT)
+    if spring_limit != SPRING_FORCE_LIMIT:
+        robot = cfg.scene.entities['robot']
+        robot.spec_fn = partial(spring_force_spec, robot.spec_fn, spring_limit)
     cfg.scene.num_envs = task.env.play_num_envs if play else task.env.num_envs
     cfg.sim.mujoco.timestep = task.sim.dt
     cfg.decimation = task.control.decimation
@@ -235,6 +276,7 @@ def make_env_cfg(*, play=False, disturbances=None, task_cfg=None):
     if not play:
         cfg.events['fudan_randomization'] = EventTermCfg(func=randomize, mode='startup')
     original = cfg.actions['pd']
+    zero_hip_response = ((0., 0.), (0., 0.))
     cfg.actions = {'pd': PhysicalActionCfg(
         entity_name='robot',
         nominal_leg_positions=task.control.nominal_leg_positions,
@@ -247,11 +289,15 @@ def make_env_cfg(*, play=False, disturbances=None, task_cfg=None):
         wheel_stiffness=task.control.wheel_stiffness,
         wheel_damping=task.control.wheel_damping,
         pd_decimation=getattr(task.control, 'pd_decimation', 1),
+        hip_torque_delay_ms=zero_hip_response if play else getattr(task.domain_rand, 'hip_torque_delay_ms', zero_hip_response),
+        hip_torque_tau_ms=zero_hip_response if play else getattr(task.domain_rand, 'hip_torque_tau_ms', zero_hip_response),
         motor_randomization=False,
         randomize_delays=False,
         action_delay_s=0.0,
         ground_start_hold_s=0.0,
-        spring_force_bias_range=(0.0, 0.0),
+        spring_force_bias_range=spring_bias,
+        spring_force_bias_diff_range=spring_diff,
+        spring_force_limit_n=spring_limit,
         standup_landing_gate=False,
         standup_pushes=False,
         reference_randomization=not play,
@@ -291,6 +337,8 @@ class FudanEnv:
         if reset_contract not in (RESET_CONTRACT, RESET_V2_CONTRACT):
             raise ValueError('Unsupported PD-centred reset/history contract')
         self.cfg = FudanWalkCfg() if cfg is None else cfg
+        if not randomized:
+            self.cfg = without_real_car_training_plant(self.cfg)
         self.posture_reward_profile = posture_reward.from_task_config(self.cfg)
         self.wheel_physics_profile = self.wheel_profile_factory(self.cfg.sim.wheel_model)
         self.dt = policy_dt(self.cfg)
@@ -321,6 +369,9 @@ class FudanEnv:
         self.speed_limit = self.cfg.commands.velocity_initial
         self.episode_steps = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.total_steps = 0
+        if (randomized and getattr(self, 'task_name', 'fudan_ppo_walk') == 'fudan_ppo_walk'
+                and getattr(self.cfg, 'walk_antishake_10hz', False) and getattr(self.cfg, 'dr_scale', 1.) != 0.):
+            self._roll_antishake = RollGyroPerturbation(self)
         command_sampling.initialize(self)
         ids, _ = self.robot.find_joints(('lf0', 'lf1', 'rf0', 'rf1'), preserve_order=True)
         self.front_q = self.robot.indexing.joint_q_adr[ids]
@@ -374,6 +425,8 @@ class FudanEnv:
         self.fail_ticks[ids] = 0
         self.sums[ids] = 0.0
         self.episode_steps[ids] = 0
+        if hasattr(self, '_roll_antishake'):
+            self._roll_antishake.reset(ids, self.total_steps)
         # fresh reset先刷新速度参考并清动作；其他环境的历史不动。
         self.previous_position[ids] = self.robot.data.root_link_pos_w[ids]
         self._update_state(ids)
@@ -472,6 +525,9 @@ class FudanEnv:
         obs = clean.clone()
         if getattr(self, 'disturbance_config', DisturbanceConfig()).sensor_delay:
             obs[:, SENSOR_SLOTS] = self.action.disturbances.observed()
+        if hasattr(self, '_roll_antishake'):
+            # Only the actor gyro channel is perturbed, after sensor transport.
+            obs[:, 0] += self._roll_antishake.value(self.total_steps, self.dt) * self.cfg.normalization.angular_velocity
         if self.randomized:
             scales = obs.new_tensor(self.cfg.normalization.noise_scales)
             noise = (torch.rand_like(obs) * 2 - 1) * scales

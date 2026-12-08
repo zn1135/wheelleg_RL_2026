@@ -7,7 +7,7 @@ import time
 import torch
 from torch.utils.tensorboard import SummaryWriter
 from ct_mjlab.fudan_ppo_walk.contract import CONTRACT, REFERENCE, PPO_CONFIG, make_network, RESET_CONTRACT, RESET_V2_CONTRACT, WEIGHTS, validate_network_contract
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfgPPO, section_dict, timing_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfgPPO, dr_record, section_dict, timing_record
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv
 from ct_mjlab.rsl_rl.algorithms.fudan_ppo import PPO
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import DisturbanceConfig, from_record
@@ -88,6 +88,8 @@ class FudanRunner:
         migration = migrate_history_v2 and source_contract == RESET_V2_CONTRACT and (target_contract == RESET_CONTRACT)
         if migrate_history_v2 and (not migration):
             raise ValueError('Explicit history migration only supports PD-centred v2 to noisy5/clipped v3')
+        source_ppo = {k: v for k, v in checkpoint['config'].items() if k != 'symmetry_loss_coef'}
+        target_ppo = {k: v for k, v in self.ppo_config.items() if k != 'symmetry_loss_coef'}
         if (
             checkpoint['contract'] != self.contract
             or (
@@ -95,7 +97,7 @@ class FudanRunner:
                 and not migration
             )
             or checkpoint['reference'] != REFERENCE
-            or checkpoint['config'] != self.ppo_config
+            or source_ppo != target_ppo
         ):
             raise ValueError('Checkpoint recipe or reset contract differs from this training task')
         if checkpoint['partial_update']:
@@ -169,8 +171,11 @@ class FudanRunner:
             height_reward=self.height_profile(),
             source_wheel_response=checkpoint.get('wheel_response'),
             wheel_response=response_record(self.env.cfg),
+            symmetry_loss_coef=float(self.ppo_config.get('symmetry_loss_coef', 0.0)),
             restoration='Learning state and RNG restored; physics/history/episode state restarts'
         )
+        if hasattr(self.env.cfg, 'dr_scale'):
+            restored.update(source_dr=checkpoint.get('dr'), dr=dr_record(self.env.cfg))
         (self.log_dir / 'restore_report.json').write_text(json.dumps(restored, indent=2) + '\n')
         return restored
 
@@ -179,7 +184,11 @@ class FudanRunner:
 
     def checkpoint_metadata(self):
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.terrain import record, critic_record
-        return dict(terrain=record(self.env.cfg), critic_observation=critic_record(self.env.cfg))
+        cfg = self.env.cfg
+        metadata = dict(terrain=record(cfg), critic_observation=critic_record(cfg))
+        if hasattr(cfg, 'dr_scale'):
+            metadata.update(dr_scale=cfg.dr_scale, dr=dr_record(cfg))
+        return metadata
 
     def save(self, name):
         from ct_mjlab.envs.chuanliantui.fitted_leg_load import parameter_record
@@ -267,6 +276,9 @@ class FudanRunner:
                 self.writer.add_scalar('Loss/value', losses[0], self.iteration)
                 self.writer.add_scalar('Loss/policy', losses[1], self.iteration)
                 self.writer.add_scalar('Loss/velocity_estimator', losses[3], self.iteration)
+                if getattr(self.alg, 'symmetry_loss_coef', 0.0) > 0.0:
+                    self.writer.add_scalar('Loss/symmetry', self.alg.last_symmetry_loss, self.iteration)
+                    self.writer.add_scalar('Loss/encoder_symmetry', self.alg.last_encoder_symmetry_loss, self.iteration)
                 mean_reward = (reward_sum / self.num_steps_per_env).item()
                 term_means = (term_sums / self.num_steps_per_env).tolist()
                 self.writer.add_scalar('Train/reward', mean_reward, self.iteration)
@@ -336,6 +348,8 @@ class FudanRunner:
             behavior_accepted=False,
             reward_logging=f'weighted_clipped_mean_over_{self.num_steps_per_env}_steps_and_all_environments'
         )
+        if hasattr(self.env.cfg, 'dr_scale'):
+            report.update(dr_scale=self.env.cfg.dr_scale, dr=dr_record(self.env.cfg))
         (self.log_dir / 'training_report.json').write_text(json.dumps(report, indent=2) + '\n')
         return report
 
@@ -350,5 +364,7 @@ def snapshot(output):
     target.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(parameters,target);paths.append(parameters)
     wheel_parameters=root/'resources/robots/chuanliantui_new_1/mjlab/wheel_mechanical.json'
     shutil.copy2(wheel_parameters,target.with_name('wheel_mechanical.json'));paths.append(wheel_parameters)
+    fitted_wheels = wheel_parameters.with_name('wheel_fitted_g1_symmetric.json')
+    shutil.copy2(fitted_wheels, target.with_name(fitted_wheels.name));paths.append(fitted_wheels)
     hashes = {str(p.relative_to(root)): sha(p) for p in paths}
     (output / 'source_sha256.json').write_text(json.dumps(hashes, indent=2) + '\n')

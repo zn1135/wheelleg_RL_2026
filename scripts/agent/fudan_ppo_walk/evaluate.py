@@ -9,7 +9,7 @@ from ct_mjlab.fudan_ppo_walk.protocol import samples,manifest
 from ct_mjlab.fudan_ppo_walk.policy import load_policy
 from ct_mjlab.fudan_ppo_walk.measurement import configure_samples,gpu_row,arrays,update_evaluation_commands
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT,RESET_V2_CONTRACT
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_sim2sim_config,from_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_sim2sim_config,from_record,from_task_config
 from ct_mjlab.fudan_ppo_walk.selected_policy import selection_record,reference_starts,policy_inputs,reference_angles
 
 
@@ -46,12 +46,15 @@ def gpu(args):
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfg,section_dict
     from ct_mjlab.envs.chuanliantui.fitted_leg_load import parameter_record
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import posture_reward, height_reward
-    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_motor import configure_response,response_record
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_motor import configure_checkpoint_response,response_record
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import FITTED_G1_SYMMETRIC, record as wheel_record
     from types import SimpleNamespace
     policy,metadata=load_policy(args.checkpoint,'cuda:0')
     posture=posture_reward.from_record(metadata.get('posture_reward'))
     height=height_reward.from_record(metadata.get('height_reward'))
-    disturbances=from_sim2sim_config()
+    response_cfg=FudanWalkCfg();configure_checkpoint_response(response_cfg,metadata)
+    disturbances=(from_task_config(response_cfg) if response_cfg.sim.wheel_model == FITTED_G1_SYMMETRIC
+                  else from_sim2sim_config())
     if metadata.get('reset_contract') not in (RESET_CONTRACT,RESET_V2_CONTRACT):
         raise ValueError('This GPU evaluator requires PD-centred reset v2/v3; use the preserved trial source for legacy models')
     items=evaluation_items(args.diagnostic,args.diagnostic_height)
@@ -60,11 +63,11 @@ def gpu(args):
     protocol.update(validation_engine='gpu',validation_backend='mujoco_warp_gpu',
         disturbances=disturbances.record(),training_disturbances=from_record(metadata.get('disturbances')).record(),
         posture_reward=posture,height_reward=height)
-    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import record as wheel_record
-    protocol['physical_wheel_model']=wheel_record(FudanWalkCfg.sim.wheel_model)
-    response_cfg=FudanWalkCfg();configure_response(response_cfg,metadata.get('wheel_response'))
+    protocol['physical_wheel_model']=wheel_record(response_cfg.sim.wheel_model)
     protocol['wheel_response']=response_record(response_cfg)
-    protocol['control']=metadata.get('control',section_dict(FudanWalkCfg().control))
+    legacy_control = dict(section_dict(FudanWalkCfg().control), decimation=5, pd_decimation=1,
+                          leg_stiffness=30., leg_damping=2.)
+    protocol['control']=metadata.get('control', legacy_control)
     protocol['control_timing']=metadata.get('control_timing',dict(physics_dt=.002,pd_dt=.002,policy_dt=.01))
     fitted = getattr(args,'leg_load_profile','legacy')=='fitted' and getattr(args,'response_parameters',None) is None
     protocol['physical_leg_load']=parameter_record(fitted)
@@ -84,8 +87,8 @@ def gpu(args):
         task=FudanWalkCfg();task.sim=SimpleNamespace(**section_dict(task.sim));task.sim.fitted_leg_load=fitted
         posture_reward.configure(task,posture)
         height_reward.configure(task,height)
-        configure_response(task,metadata.get('wheel_response'))
-        if 'control' in metadata:task.control=SimpleNamespace(**metadata['control'])
+        configure_checkpoint_response(task,metadata)
+        task.control=SimpleNamespace(**protocol['control'])
         task.sim.dt=protocol['control_timing']['physics_dt']
         env=FudanEnv(len(batch),seed=50001+offset,randomized=True,reset_contract=metadata['reset_contract'],disturbances=disturbances,cfg=task)
         obs,_=configure_samples(env,batch,fixture)

@@ -156,7 +156,7 @@ def reset_regions(env, env_ids):
 
 
 @requires_model_fields('body_mass', 'body_inertia', 'body_ipos', 'geom_friction',
-                       'geom_solref', recompute=RecomputeLevel.set_const)
+                       'geom_solref', 'dof_frictionloss', recompute=RecomputeLevel.set_const)
 def randomize_regions(env, env_ids):
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import randomize
     model = env.sim.mj_model

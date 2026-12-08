@@ -1,5 +1,43 @@
 """复旦行走任务配置：修改这里的开关和参数后再运行。"""
 
+from types import SimpleNamespace
+
+from ..gas_spring import SPRING_FORCE_LIMIT
+from .wheel_physics import FITTED_G1_SYMMETRIC
+
+
+DR_ZERO_CENTERED = ('added_mass_range', 'com_range', 'nominal_offset_range',
+                    'delay_ms_range', 'sensor_delay_ms_range')
+DR_ONE_CENTERED = ('mass_scale_range', 'kp_range', 'kd_range', 'motor_strength_range')
+WALK_TRAINING_DR = ('hip_friction_range', 'spring_force_bias_range', 'spring_force_bias_diff_range', 'spring_force_limit_n')
+REAL_CAR_TRAINING_PLANT = dict(
+    added_mass_range=(2.2, 5.2), scale_base_inertia_for_added_mass=True,
+    com_range=(-.03, .03), com_offset=(.021, 0., 0.),
+    hip_friction_range=(.2, 1.8), spring_force_bias_range=(100., 145.),
+    spring_force_bias_diff_range=(-10., 10.), spring_force_limit_n=250.,
+    randomize_action_delay=True, delay_ms_range=(10., 20.),
+    randomize_sensor_delay=True, sensor_delay_ms_range=(0., 5.),
+    hip_torque_delay_ms=((5., 9.5), (9., 14.)),
+    hip_torque_tau_ms=((10., 16.), (9., 14.)),
+)
+
+
+class DomainRandomization(SimpleNamespace):
+    # Class fallback keeps this default out of serialized historical recipes.
+    com_offset: tuple[float, float, float] = (0., 0., 0.)
+
+
+def real_car_training_plant(cfg):
+    from copy import deepcopy
+    domain = cfg.domain_rand
+    cfg._nominal_plant_dr = deepcopy({key: value for key, value in vars(domain).items()
+                                     if key in REAL_CAR_TRAINING_PLANT})
+    for key, value in REAL_CAR_TRAINING_PLANT.items():
+        if isinstance(value, tuple):
+            value = [list(part) if isinstance(part, tuple) else part for part in value]
+        setattr(domain, key, value)
+    return cfg
+
 
 class FudanWalkCfg:
     class observations:
@@ -58,7 +96,7 @@ class FudanWalkCfg:
         stop_speed_range = [.25,1.]  # m/s；前进/后退各半，之后保持零速至复位。
         parking_heights = [.22,.26,.30]  # 停车回合按三个高度均匀抽取。
 
-    class domain_rand:
+    class domain_rand(DomainRandomization):
         kp_range = [.85, 1.15]
         kd_range = [.85, 1.15]
         motor_strength_range = [.85, 1.15]
@@ -70,13 +108,13 @@ class FudanWalkCfg:
         ground_friction_range = [.8, .8]  # 相同上下限固定实际轮地滑动摩擦；None保留历史混合公式。
         restitution_range = [.4, 1.]
         friction_buckets = 64
-        # 下一阶段围绕10ms扩大范围；每环境初始化抽取，非逐拍抖动。
+        # 每环境初始化抽取动作延迟，独立于轮轴请求路径延迟。
         randomize_action_delay = True
-        delay_ms_range = [6., 14.]
+        delay_ms_range = [5., 15.]
 
-        # 板端接收后数据龄约1.3ms，按物理步长近似为2ms。
+        # 每环境初始化抽取观测延迟，非逐拍抖动。
         randomize_sensor_delay = True
-        sensor_delay_ms_range = [2., 2.]
+        sensor_delay_ms_range = [0., 5.]
 
         # 与复旦配置同名：主动推扰开关、间隔和冲量速度尺度。
         push_robots = False
@@ -96,20 +134,20 @@ class FudanWalkCfg:
         reset_velocity_range = [-.5, .5]
 
     class sim:
-        dt = .002
-        wheel_model = 'mechanical'  # 单位力矩驱动＋关节惯量/阻尼/摩擦；旧曲线须显式选legacy_curve。
+        dt = .001
+        wheel_model = FITTED_G1_SYMMETRIC
         fitted_leg_load = False  # Roll back to the original linear-spring plant.
         wheel_motor_gain = 1.  # 机械模式固定1；只有legacy_curve可使用旧输出倍率。
-        wheel_motor_delay_ms = 0.
+        wheel_motor_delay_ms = None  # None uses the selected plant's request delay.
         wheel_motor_time_constant_ms = 0.
         wheel_motor_time_constant_range_ms = None  # 可选回合随机范围；双轮共用，复位时重抽。
         wheel_motor_torque_limit_nm = None  # 额外轮轴输出上限；None沿用原模型。
 
     class control:
-        decimation = 5
-        pd_decimation = 1  # 默认逐物理步PD；独立低频实验通过启动器覆盖。
-        leg_stiffness = 30.
-        leg_damping = 2.
+        decimation = 10
+        pd_decimation = 5
+        leg_stiffness = 20.
+        leg_damping = 1.
         leg_position_scale = .5
         wheel_stiffness = .1
         wheel_damping = 0.
@@ -137,23 +175,27 @@ class FudanWalkCfg:
         height_sigma = .01  # 扩大高度奖励作用范围，低位抬升也能产生明显收益。
         soft_limit_half_span = .485
         scales = dict(tracking_lin_vel=1., tracking_lin_vel_enhance=1.,
-            tracking_ang_vel=1., tracking_ang_vel_enhance=1., base_height=5., nominal_state=-1.,
+            tracking_ang_vel=1., tracking_ang_vel_enhance=1., base_height=5., nominal_state=-5.,
             lin_vel_z=-1., ang_vel_xy=-.2, roll=-100., pitch=-100., dof_vel=-5e-5, dof_acc=-2.5e-7,
             torques=-.0001, action_rate=-.01, action_smooth=-.01, collision=-1., dof_pos_limits=-1.)
 
-    def __init__(self):
+    def __init__(self, *, hip_spring_dr=False):
         from copy import deepcopy
-        from types import SimpleNamespace
         for name, section in vars(type(self)).items():
             if isinstance(section, type):
+                namespace = DomainRandomization if name == 'domain_rand' else SimpleNamespace
                 setattr(
                     self,
                     name,
-                    SimpleNamespace(**{
+                    namespace(**{
                         key: deepcopy(value) for key,
                         value in vars(section).items() if not key.startswith('_')
                     })
                 )
+        if hip_spring_dr:
+            real_car_training_plant(self)
+            self._nominal_action_rewards = {key: self.rewards.scales[key] for key in ('action_rate', 'action_smooth')}
+            self.rewards.scales.update(action_rate=-.03, action_smooth=-.03)
 
 
 
@@ -188,6 +230,7 @@ class FudanWalkCfgPPO:
         use_clipped_value_loss = True
         schedule = 'adaptive'
         desired_kl = .005
+        symmetry_loss_coef = 1.0
 
     class runner:
         num_steps_per_env = 48
@@ -202,6 +245,63 @@ class FudanWalkCfgPPO:
 
 def section_dict(section):
     return {name: value for name, value in vars(section).items() if not name.startswith('_')}
+
+
+def without_real_car_training_plant(cfg):
+    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False):
+        return cfg
+    from copy import deepcopy
+    cfg = deepcopy(cfg)
+    if getattr(cfg, 'walk_antishake_10hz', False):
+        from .roll_antishake import configure
+        configure(cfg, False)
+    if not hasattr(cfg, '_nominal_plant_dr'):
+        return cfg
+    original = vars(cfg).pop('_nominal_plant_dr')
+    for field in REAL_CAR_TRAINING_PLANT:
+        vars(cfg.domain_rand).pop(field, None)
+    vars(cfg.domain_rand).update(original)
+    scale = getattr(cfg, 'dr_scale', 1.)
+    for field in ('delay_ms_range', 'sensor_delay_ms_range'):
+        setattr(cfg.domain_rand, field, [x * scale for x in getattr(cfg.domain_rand, field)])
+    cfg.rewards.scales.update(vars(cfg).pop('_nominal_action_rewards', {}))
+    return cfg
+
+
+def configure_dr_scale(cfg, scale):
+    if not 0. <= scale <= 1.:
+        raise ValueError('--dr-scale must be between 0 and 1')
+    cfg.dr_scale = scale
+    if scale == 0. and getattr(cfg, 'walk_antishake_10hz', False):
+        from .roll_antishake import configure
+        configure(cfg, False)
+    if scale == 1.:
+        return
+    for field in DR_ZERO_CENTERED:
+        setattr(cfg.domain_rand, field, [value * scale for value in getattr(cfg.domain_rand, field)])
+    for field in WALK_TRAINING_DR[:-1]:
+        if hasattr(cfg.domain_rand, field):
+            setattr(cfg.domain_rand, field, [value * scale for value in getattr(cfg.domain_rand, field)])
+    if 'com_offset' in vars(cfg.domain_rand):
+        cfg.domain_rand.com_offset = [value * scale for value in cfg.domain_rand.com_offset]
+    for field in ('hip_torque_delay_ms', 'hip_torque_tau_ms'):
+        if hasattr(cfg.domain_rand, field):
+            setattr(cfg.domain_rand, field, [[value * scale for value in pair]
+                                            for pair in getattr(cfg.domain_rand, field)])
+    if scale == 0. and hasattr(cfg.domain_rand, 'spring_force_limit_n'):
+        cfg.domain_rand.spring_force_limit_n = SPRING_FORCE_LIMIT
+    for field in DR_ONE_CENTERED:
+        setattr(cfg.domain_rand, field, [1. + (value - 1.) * scale for value in getattr(cfg.domain_rand, field)])
+    cfg.normalization.noise_scales = [value * scale for value in cfg.normalization.noise_scales]
+
+
+def dr_record(cfg):
+    result = dict(scale=getattr(cfg, 'dr_scale', 1.), domain_rand=section_dict(cfg.domain_rand),
+                  noise_scales=cfg.normalization.noise_scales)
+    if getattr(cfg, 'walk_antishake_10hz', False):
+        from .roll_antishake import record
+        result['walk_antishake_10hz'] = record(cfg)
+    return result
 
 
 def timing_record(cfg):

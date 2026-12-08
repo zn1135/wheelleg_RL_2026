@@ -31,8 +31,8 @@ def arrays(rows, qpos, terminated=None, numerical=None, physics_dt=.002, policy_
     result.update(time=np.arange(n) * physics_dt, qpos=np.asarray(qpos), qpos_time=np.arange(len(qpos)) * policy_dt, terminated=np.zeros(n, dtype=bool) if terminated is None else terminated, numerical_failure=np.zeros(n, dtype=bool) if numerical is None else numerical)
     return result
 
-def configure_samples(wrapper, samples, out):
-    """Independent seeded physical parameters; export exactly those inputs to CPU."""
+def configure_samples(wrapper, samples, out, *, task_domain=False):
+    """Export exact seeded inputs, optionally using the Walk task's own DR ranges."""
     import mujoco
     env = wrapper.env
     model = env.sim.mj_model
@@ -45,6 +45,9 @@ def configure_samples(wrapper, samples, out):
     ids = robot.indexing.body_ids.cpu().numpy()
     base = model.body('robot/base_link').id
     all_geoms = np.flatnonzero(np.isin(model.geom_bodyid, ids))
+    domain = wrapper.cfg.domain_rand if task_domain else None
+    if domain is not None and domain.ground_friction_range is None:
+        raise ValueError('Task-domain fixtures require an explicit wheel/ground friction range')
     snapshots = {field: np.repeat(np.asarray(getattr(model, field))[None], len(samples), axis=0) for field in FIELDS}
     kp = np.ones((len(samples), 6))
     kd = kp.copy()
@@ -57,12 +60,44 @@ def configure_samples(wrapper, samples, out):
     com = np.zeros((len(samples), 3))
     friction = np.full(len(samples), 0.5)
     restitution = np.full(len(samples), 0.5)
+    domain_inputs = {}
+    if domain is not None:
+        terrain = model.geom('terrain').id
+        domain_inputs = dict(added_mass_kg=np.zeros(len(samples)), body_mass_scale=np.ones((len(samples),len(ids))))
     for i, sample in enumerate(samples):
         case_hash = int(hashlib.sha256(sample['case']['id'].encode()).hexdigest()[:8], 16)
         rng = np.random.default_rng(np.random.SeedSequence([sample['seed'], case_hash]))
         qvel[i] = 0.0
         qvel[i, :6] = rng.uniform(-0.5, 0.5, 6)
-        if sample['randomized']:
+        if domain is not None:
+            if sample['randomized']:
+                added = rng.uniform(*domain.added_mass_range)
+                scale = rng.uniform(*domain.mass_scale_range, len(ids))
+                com[i] = rng.uniform(*domain.com_range,3)
+                buckets = rng.uniform(*domain.ground_friction_range,domain.friction_buckets)
+                friction[i] = buckets[rng.integers(len(buckets))]
+                restitution[i] = rng.uniform(*domain.restitution_range)
+                kp[i] = rng.uniform(*domain.kp_range,6)
+                kd[i] = rng.uniform(*domain.kd_range,6)
+                strength[i] = rng.uniform(*domain.motor_strength_range,6)
+                offset[i] = rng.uniform(*domain.nominal_offset_range,6)
+                domain_inputs['added_mass_kg'][i] = added
+                domain_inputs['body_mass_scale'][i] = scale
+                snapshots['body_mass'][i,base] += added
+                base_mass[i] = snapshots['body_mass'][i,base]
+                snapshots['body_mass'][i,ids] *= scale
+                snapshots['body_inertia'][i,ids] *= scale[:,None]
+                snapshots['body_ipos'][i,base] += com[i]
+            else:
+                base_mass[i] = model.body_mass[base]
+                friction[i] = np.mean(domain.ground_friction_range)
+                restitution[i] = np.mean(domain.restitution_range)
+            snapshots['geom_friction'][i,all_geoms,0] = friction[i]
+            snapshots['geom_friction'][i,terrain,0] = friction[i]
+            log = np.log((restitution[i] + 0.5) * 0.5)
+            zeta = -log / np.sqrt(np.pi**2 + log**2)
+            snapshots['geom_solref'][i,all_geoms] = [-10000.,-200*zeta]
+        elif sample['randomized']:
             added = rng.uniform(-1.0, 2.0)
             scale = rng.uniform(0.9, 1.1, len(ids))
             com[i] = rng.uniform(-0.02, 0.02, 3)
@@ -84,6 +119,9 @@ def configure_samples(wrapper, samples, out):
             offset[i] = rng.uniform(-0.03, 0.03, 6)
         else:
             base_mass[i] = model.body_mass[base]
+    if domain is not None:
+        domain_inputs.update(com_delta_m=com,ground_friction=friction,restitution_dr_value=restitution,
+                             nominal_offset_rad=offset)
     for key, value in snapshots.items():
         getattr(env.sim.model, key).copy_(torch.as_tensor(value, device=env.device))
     env.sim.recompute_constants(RecomputeLevel.set_const)
@@ -159,7 +197,7 @@ def configure_samples(wrapper, samples, out):
         disturbance_initial = {}
         if hasattr(action, 'disturbances'):
             disturbance_initial = dict(action_delay_steps=int(state.action_steps[i]), sensor_delay_steps=int(state.sensor_steps[i]), push_seed=int(state.push_seeds[i]), push_force_scale=float(action.push_force_scale[i]), episode_wrench_body=state.episode_wrench[i].cpu().numpy())
-        np.savez_compressed(out / (sample['id'] + '_initial.npz'), qpos=pose, qvel=qvel[i], nominal=action.nominal_positions[i].cpu().numpy(), kp=kp[i], kd=kd[i], strength=strength[i], dof_armature=armature[i % len(armature)], **disturbance_initial, **{k:v[i] for k,v in wheel_motor.items()}, **{k:v[i] for k,v in mechanical.items()}, **{k: v[i] for k, v in snapshots.items()})
+        np.savez_compressed(out / (sample['id'] + '_initial.npz'), qpos=pose, qvel=qvel[i], nominal=action.nominal_positions[i].cpu().numpy(), kp=kp[i], kd=kd[i], strength=strength[i], dof_armature=armature[i % len(armature)], **disturbance_initial, **{k:v[i] for k,v in wheel_motor.items()}, **{k:v[i] for k,v in mechanical.items()}, **{k: v[i] for k, v in snapshots.items()}, **{k:v[i] for k,v in domain_inputs.items()})
     return (obs, critic)
 
 def update_evaluation_commands(wrapper, commands, obs):

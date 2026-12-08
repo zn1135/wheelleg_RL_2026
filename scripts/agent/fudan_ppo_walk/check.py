@@ -30,7 +30,8 @@ def main():
     cfg=make_env_cfg()
     assert not cfg.commands and not cfg.rewards and not cfg.terminations
     assert set(cfg.events)=={'reset_pose','fudan_randomization'}
-    assert cfg.decimation==5 and cfg.sim.mujoco.timestep==.002
+    assert cfg.decimation==10 and cfg.sim.mujoco.timestep==.001
+    assert cfg.actions['pd'].pd_decimation==5
     assert cfg.actions['pd'].action_delay_s==0. and not cfg.actions['pd'].randomize_delays
     protocol=manifest();assert len(protocol['samples'])==987
     (args.output/'protocol.json').write_text(json.dumps(protocol,indent=2)+'\n')

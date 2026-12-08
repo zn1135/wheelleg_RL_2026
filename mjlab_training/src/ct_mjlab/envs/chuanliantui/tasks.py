@@ -11,7 +11,7 @@ task_registry.register('supermimic', env_cfg=make_walk_env_cfg,
     train_cfg=make_walk_ppo_cfg, runner_class=SplitOnPolicyRunner)
 from .fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfg, FudanWalkCfgPPO
 
-task_registry.register('fudan_ppo_walk', env_cfg=lambda play=False: FudanWalkCfg(),
+task_registry.register('fudan_ppo_walk', env_cfg=lambda play=False: FudanWalkCfg(hip_spring_dr=not play),
     train_cfg=FudanWalkCfgPPO,
     task_class='ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk.FudanEnv',
     runner_class='ct_mjlab.rsl_rl.runners.fudan_on_policy_runner.FudanRunner')

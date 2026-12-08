@@ -15,6 +15,8 @@ def main():
     p=argparse.ArgumentParser(__doc__);p.add_argument('--output',type=Path,required=True);args=p.parse_args()
     args.output.mkdir(parents=True,exist_ok=False);torch.set_num_threads(1)
     cfg=FudanWalkCfg();cfg.control.leg_stiffness=60.;cfg.sim.wheel_motor_time_constant_range_ms=[25.,35.]
+    cfg.sim.wheel_model='mechanical';cfg.sim.dt=.002
+    cfg.control.decimation=5;cfg.control.pd_decimation=1
     record=response_record(cfg);restored=FudanWalkCfg();configure_response(restored,record)
     assert response_record(restored)==record
     configure_response(restored,None);assert restored.sim.wheel_motor_time_constant_range_ms is None
@@ -41,7 +43,7 @@ def main():
         check('reset_only_selected_tau',torch.equal(tau[other],motor.tau_s[other]) and not torch.equal(tau[ids],motor.tau_s[ids]))
         check('reset_only_selected_state',motor.state[ids].eq(0).all() and torch.equal(keep[other],motor.state[other]))
         check('resampled_bounds',((motor.tau_s>=.025)&(motor.tau_s<=.035)).all())
-        for options in (dict(gain=.45),dict(delay_ms=30.),dict(torque_limit_nm=1.)):
+        for options in (dict(gain=.45),dict(torque_limit_nm=1.)):
             try:motor.configure(**options)
             except ValueError:pass
             else:raise AssertionError('Mechanical restriction removed: '+str(options))

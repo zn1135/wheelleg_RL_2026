@@ -16,7 +16,7 @@ from .gas_spring import (
     SPRING_REFERENCE_STROKE,
 )
 from .pd_action import ChuanliantuiPdAction, ChuanliantuiPdActionCfg
-from .model import wheel_response_parameters
+from .model import ACTUATED_JOINTS, wheel_response_parameters
 
 
 def wheel_response_input(command: torch.Tensor, velocity: torch.Tensor,
@@ -45,9 +45,14 @@ class HuananhuPdActionCfg(ChuanliantuiPdActionCfg):
     action_delay_choices_s: tuple[float, ...] = (.005, .010)
     action_delay_s: float | None = None  # Fixed measured delay overrides episode randomization.
     motor_response_time_constant_s: float = 0.  # Unmeasured first-order response; zero bypasses it.
+    # Bounds by group: (front hips, rear hips), in milliseconds.
+    hip_torque_delay_ms: tuple[tuple[float, float], tuple[float, float]] = ((0., 0.), (0., 0.))
+    hip_torque_tau_ms: tuple[tuple[float, float], tuple[float, float]] = ((0., 0.), (0., 0.))
     pd_decimation: int = 1  # 两次PD更新之间保持已限幅力矩，弹簧仍逐物理步更新。
     ground_start_hold_s: float = .2
     parameter_reset_interval_steps: int = 720
+    spring_force_limit_n: float = SPRING_FORCE_LIMIT
+    spring_force_bias_diff_range: tuple[float, float] = (0., 0.)
 
     def build(self, env) -> HuananhuPdAction:
         return self.class_type(self, env)
@@ -75,6 +80,29 @@ class HuananhuPdAction(ChuanliantuiPdAction):
             raise ValueError("Motor response time constant must be finite and nonnegative")
         self._motor_response_alpha = -math.expm1(-env.physics_dt / tau) if tau else 1.
         self._motor_response_torque = torch.zeros_like(self._torques)
+        if any(cfg.spring_force_bias_diff_range):
+            self._spring_force_common_bias = torch.zeros_like(self._spring_force_bias[:, :1])
+        for limits in (cfg.hip_torque_delay_ms, cfg.hip_torque_tau_ms):
+            if len(limits) != 2 or any(not (0. <= low <= high and math.isfinite(high)) for low, high in limits):
+                raise ValueError("Hip torque response requires finite ordered front/rear ranges")
+        self.hip_torque_response_enabled = any(high > 0. for _, high in (*cfg.hip_torque_delay_ms, *cfg.hip_torque_tau_ms))
+        if self.hip_torque_response_enabled:
+            if tau:
+                raise ValueError("Per-hip response cannot be combined with the all-motor time constant")
+            hip_group = {'lf0': 0, 'rf0': 0, 'lf00': 1, 'rf00': 1}
+            self._hip_response_groups = torch.tensor(
+                [hip_group[ACTUATED_JOINTS[i]] for i in self._leg_action_ids.tolist()], device=self.device)
+            max_delay_ms = max(high for _, high in cfg.hip_torque_delay_ms)
+            self._hip_torque_fifo = self._torques.new_zeros(
+                (math.ceil(max_delay_ms * .001 / env.physics_dt) + 2, self.num_envs, 4))
+            self._hip_torque_head = 0
+            self.hip_torque_delays_ms = self._torques.new_zeros((self.num_envs, 4))
+            self.hip_torque_time_constants_ms = torch.zeros_like(self.hip_torque_delays_ms)
+            self._hip_torque_ticks = self.hip_torque_delays_ms.long()
+            self._hip_torque_fraction = torch.zeros_like(self.hip_torque_delays_ms)
+            self._hip_torque_alpha = torch.ones_like(self.hip_torque_delays_ms)
+            self.action_delay_steps.zero_()
+            self._reset_hip_torque_response(slice(None))
         self._wheel_response = torch.as_tensor(
             wheel_response_parameters(env.sim.mj_model),
             dtype=self._torques.dtype, device=self.device)
@@ -110,10 +138,50 @@ class HuananhuPdAction(ChuanliantuiPdAction):
         if hasattr(command, "policy_active"):
             command.policy_active.copy_(~self._ground_hold())
 
+    def _reset_hip_torque_response(self, ids):
+        if not self.hip_torque_response_enabled:
+            return
+        self._hip_torque_fifo[:, ids] = 0.
+        count = self.hip_torque_delays_ms[ids].shape[0]
+        delay = self._torques.new_empty((count, 2))
+        tau = torch.empty_like(delay)
+        for group in (0, 1):
+            delay[:, group].uniform_(*self.cfg.hip_torque_delay_ms[group])
+            tau[:, group].uniform_(*self.cfg.hip_torque_tau_ms[group])
+        delay, tau = delay[:, self._hip_response_groups], tau[:, self._hip_response_groups]
+        self.hip_torque_delays_ms[ids] = delay
+        self.hip_torque_time_constants_ms[ids] = tau
+        ticks = delay * (.001 / self._env.physics_dt)
+        self._hip_torque_ticks[ids] = ticks.long()
+        self._hip_torque_fraction[ids] = ticks - ticks.floor()
+        # A zero time constant yields exp(-inf) = 0 and therefore exact passthrough.
+        self._hip_torque_alpha[ids] = -torch.expm1((-1000. * self._env.physics_dt) / tau)
+
+    def _apply_hip_torque_response(self, legs, hold):
+        fifo = self._hip_torque_fifo
+        head = self._hip_torque_head
+        fifo[head].copy_(self._torques[:, legs])
+        if self._ground_hold_steps:
+            fifo.masked_fill_(hold[None, :, None], 0.)
+        slot = (head - self._hip_torque_ticks) % len(fifo)
+        newer = fifo.gather(0, slot.unsqueeze(0)).squeeze(0)
+        older = fifo.gather(0, ((slot - 1) % len(fifo)).unsqueeze(0)).squeeze(0)
+        delayed = torch.lerp(newer, older, self._hip_torque_fraction)
+        self._motor_response_torque[:, legs] = torch.lerp(
+            self._motor_response_torque[:, legs], delayed, self._hip_torque_alpha)
+        self._hip_torque_head = (head + 1) % len(fifo)
+
+    def _share_spring_force_bias(self, ids):
+        if any(self.cfg.spring_force_bias_diff_range):
+            # Reuse one of the base reset's uniform draws as the shared bias.
+            self._spring_force_common_bias[ids] = self._spring_force_bias[ids, :1]
+            diff = torch.empty_like(self._spring_force_bias[ids]).uniform_(*self.cfg.spring_force_bias_diff_range)
+            self._spring_force_bias[ids] = self._spring_force_common_bias[ids] + diff
+
     def apply_actions(self) -> None:
         self._history_head = (self._history_head + 1) % len(self._action_history)
         self._action_history[self._history_head].copy_(self._control_actions)
-        leg_delayed = self._action_history[
+        leg_delayed = self._control_actions if self.hip_torque_response_enabled else self._action_history[
             (self._history_head - self.action_delay_steps) % len(self._action_history), self._env_ids]
         wheel_delayed = self._action_history[
             (self._history_head - self.wheel_action_delay_steps) % len(self._action_history), self._env_ids]
@@ -140,7 +208,10 @@ class HuananhuPdAction(ChuanliantuiPdAction):
         hold = self._ground_hold()
         self._torques[hold] = 0.
         # Candidate drive response after PD/limits, separate from the action FIFO.
-        if self.cfg.motor_response_time_constant_s:
+        if self.hip_torque_response_enabled:
+            self._motor_response_torque[:, wheels] = self._torques[:, wheels]
+            self._apply_hip_torque_response(legs, hold)
+        elif self.cfg.motor_response_time_constant_s:
             self._motor_response_torque.add_(
                 self._motor_response_alpha * (self._torques - self._motor_response_torque))
         else:
@@ -160,7 +231,7 @@ class HuananhuPdAction(ChuanliantuiPdAction):
         elastic = (SPRING_FORCE_MIN + stiffness * compression).clamp(0., SPRING_FORCE_LIMIT)
         spring_force = (elastic + self._spring_force_bias
                         - self.spring_damping * self._env.sim.data.qvel[:, self._spring_v_adr])
-        self._env.sim.data.ctrl[:, self._spring_ids] = spring_force.clamp(0., SPRING_FORCE_LIMIT)
+        self._env.sim.data.ctrl[:, self._spring_ids] = spring_force.clamp(0., self.cfg.spring_force_limit_n)
         state = getattr(self._env, "_huananhu_randomization", None)
         if state is not None:
             state.apply_local_wrench()
@@ -171,6 +242,7 @@ class HuananhuPdAction(ChuanliantuiPdAction):
         super().reset(env_ids)
         ids = self._env_ids if env_ids is None else self._env_ids[env_ids]
         self._motor_response_torque[ids] = 0.
+        self._share_spring_force_bias(ids)
         if self.cfg.action_delay_s is not None:
             self.action_delay_steps[ids] = self._delay_choices[0]
             self.wheel_action_delay_steps[ids] = self._delay_choices[0]
@@ -178,6 +250,9 @@ class HuananhuPdAction(ChuanliantuiPdAction):
             choices = torch.randint(len(self._delay_choices), (len(ids), 2), device=self.device)
             self.action_delay_steps[ids] = self._delay_choices[choices[:, 0]]
             self.wheel_action_delay_steps[ids] = self._delay_choices[choices[:, 1]]
+        if self.hip_torque_response_enabled:
+            self.action_delay_steps[ids] = 0
+            self._reset_hip_torque_response(ids)
         if self.cfg.motor_randomization:
             step = self._env.common_step_counter
             eligible = ids[(step - self._last_parameter_reset[ids])
