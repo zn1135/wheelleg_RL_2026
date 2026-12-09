@@ -20,8 +20,7 @@ typedef enum {
     CTRL_STRATEGY_RL = 0,       /* RL 推理 */
     CTRL_STRATEGY_LQR,          /* LQR 平衡 */
     CTRL_STRATEGY_DISABLE,      /* 左下 / 离线 */
-    CTRL_STRATEGY_COMPENSATION = 4, /* 补偿台架 */
-    CTRL_STRATEGY_JOINT_SYSID = 5, /* 左上右上，关节辨识台架 */
+    CTRL_STRATEGY_PACE2 = 6, /* 左中右上：悬空P20/D1四髋位置扫频。 */
 } ctrl_strategy_t;
 
 typedef struct {
@@ -59,7 +58,9 @@ typedef struct {
     uint8_t s1;         /* 左拨杆 */
     uint8_t s2;         /* 右拨杆 */
     uint8_t online;
+    uint8_t jump_sticks_active;
     rc_control_mode_t mode; /* 模式请求 */
+    uint8_t pace2_forward_active; /* 仅PACE2消费：左杆前推确认，解码仍只在rc_command。 */
 } rc_command_t;
 
 #endif

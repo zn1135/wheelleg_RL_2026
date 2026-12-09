@@ -1,0 +1,1 @@
+PASS static boundary chain; raw safe range0..4095 decodes -40..40Nm. Executed on sibling newcar project; no changes.

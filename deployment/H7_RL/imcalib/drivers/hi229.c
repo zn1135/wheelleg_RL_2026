@@ -67,7 +67,9 @@ void HI229_Process(void)
     }
     if (raw == NULL) return;
 
-    /* 解析 payload，直接写入 hi229_data */
+    /* USB任务也读取快照，完整发布后才允许更高优先级任务运行。 */
+    const uint32_t mask = __get_PRIMASK();
+    __disable_irq();
 
     hi229_data.eul[HI229_ROLL]  = raw->eul[HI229_ROLL];
     hi229_data.eul[HI229_PITCH] = raw->eul[HI229_PITCH];
@@ -90,6 +92,7 @@ void HI229_Process(void)
     hi229_data.online       = true;
     hi229_data.last_rx_tick = HAL_GetTick();
     hi229_data.received_ns = received_ns;
+    __set_PRIMASK(mask);
 }
 
 /* ============================================================================
@@ -99,8 +102,11 @@ bool HI229_Online(void)
 {
     if (hi229_data.online && HAL_GetTick() - hi229_data.last_rx_tick > HI229_OFFLINE_MS)
     {
+        const uint32_t mask = __get_PRIMASK();
+        __disable_irq();
         hi229_data.online = false;
         memset(&hi229_data, 0, sizeof(hi229_data));
+        __set_PRIMASK(mask);
     }
     return hi229_data.online;
 }

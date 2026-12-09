@@ -15,7 +15,7 @@
 
 
 #define DJI_ANGLE_CPR          8192L
-#define DJI_OFFLINE_MS         10u
+#define DJI_OFFLINE_MS         100u
 
 /* 电机固有参数 (按型号, 与机器无关) */
 #define DJI_CURRENT_MAX_M3508  16384

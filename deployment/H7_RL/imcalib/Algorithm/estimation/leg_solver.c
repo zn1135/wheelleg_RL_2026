@@ -329,6 +329,28 @@ void Leg_Init(leg_state_t *leg)
     memset(leg, 0, sizeof(*leg));
 }
 
+/* 逆解与正解集中在同一几何模块，不使用控制目标上限或XML关节range。 */
+uint8_t Leg_Target_Solve(const leg_state_t *reference, const float pose[2], leg_input_t *target)
+{
+    const float length=pose[0], angle=pose[1];
+    const float lu=reference->config.lu, lg=reference->config.lg;
+    float cosine, beta, absolute;
+    leg_state_t checked=*reference;
+    if(!isfinite(length) || !isfinite(angle) || length<LEG_MIN_LENGTH) return 0u;
+    cosine=(lu*lu+length*length-lg*lg)/(2.0f*lu*length);
+    if(!isfinite(cosine) || cosine<-1.0f || cosine>1.0f) return 0u;
+    beta=acosf(cosine);
+    absolute=LEG_HALF_PI+reference->config.offset_phi0-angle;
+    target->hip_f=reference->input.hip_f+Angle_Wrap_Pi(absolute+beta-reference->input.hip_f);
+    target->hip_b=reference->input.hip_b+Angle_Wrap_Pi(absolute-beta-reference->input.hip_b);
+    target->d_hip_f=0.0f; target->d_hip_b=0.0f;
+    checked.input=*target;
+    /* 反代现有正解，仅作数值/分支一致性检查，不把误差容差当作实物限位。 */
+    if(!Leg_Solve(&checked) || fabsf(checked.output.virtual_leg_length-length)>1.0e-4f ||
+       fabsf(Angle_Wrap_Pi(checked.output.virtual_leg_angle-angle))>1.0e-3f) return 0u;
+    return 1u;
+}
+
 /* 校验输入后求几何、速度和力映射矩阵；失败清输出，成功分别保留valid/force_valid。 */
 uint8_t Leg_Solve(leg_state_t *leg)
 {

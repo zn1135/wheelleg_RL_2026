@@ -1,0 +1,696 @@
+{
+  "samples": 256,
+  "max_abs_error": 4.76837158203125e-06,
+  "mean_abs_error": 5.714100552722812e-07,
+  "tolerance": 0.0001,
+  "nonfinite_input_vectors": 0,
+  "pytorch_nonfinite_output_values": 0,
+  "onnxruntime_nonfinite_output_values": 0,
+  "nonfinite_counts": {
+    "obs": {
+      "nan": 0,
+      "inf": 0
+    },
+    "obs_history": {
+      "nan": 0,
+      "inf": 0
+    },
+    "pytorch_actions": {
+      "nan": 0,
+      "inf": 0
+    },
+    "onnxruntime_actions": {
+      "nan": 0,
+      "inf": 0
+    }
+  },
+  "max_abs_error_by_action": [
+    2.5033950805664062e-06,
+    1.3113021850585938e-06,
+    3.814697265625e-06,
+    2.1457672119140625e-06,
+    1.6689300537109375e-06,
+    4.76837158203125e-06
+  ],
+  "worst_vector_and_action_zero_based": [
+    94,
+    5
+  ],
+  "onnxruntime": "1.26.0",
+  "provider": "CPUExecutionProvider",
+  "torch": "2.14.0+cu130",
+  "onnx": "1.22.0",
+  "numpy": "2.5.3",
+  "python": "3.12.3",
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "checkpoint_sha256": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+  "onnx_sha256": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+  "checkpoint_iterations": 4000,
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0
+  },
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "onnx_full_checker_passed": true,
+  "graph_signature": {
+    "input": [
+      {
+        "name": "obs",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          25
+        ]
+      },
+      {
+        "name": "obs_history",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          125
+        ]
+      }
+    ],
+    "output": [
+      {
+        "name": "actions",
+        "dtype": "FLOAT",
+        "shape": [
+          1,
+          6
+        ]
+      }
+    ],
+    "opset": {
+      "ai.onnx": 17
+    },
+    "ir_version": 8
+  },
+  "graph_operator_counts": {
+    "Gemm": 7,
+    "Elu": 5,
+    "Concat": 1
+  },
+  "baseline_reference_vectors": "exports/fudan_ppo_walk/20261205_a0_dr100_model3000_v3/reference-vectors-256.npz",
+  "baseline_reference_vectors_sha256": "93f095a4badb10740b320bef349f81aa9b88e802021ce985e32459e135266614",
+  "legacy_exporter_raw_pd_dt_s": 0.002,
+  "packaged_timing_and_control_source": "source checkpoint control_timing and control",
+  "deterministic_export": {
+    "command": "scripts/mjlab.sh fudan-ppo-walk export",
+    "byte_identical": true,
+    "onnx_sha256": [
+      "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+      "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+    ],
+    "exporter_source_sha256": "c958fc347c81574efde2b9f4b1293d4ca62180b80eb9d8d2609707813863a1c8"
+  },
+  "baseline_comparisons": {
+    "sysid_3000": {
+      "baseline_interface": "exports/fudan_ppo_walk/20261207_sysid_com_lag_model3000_v3/interface.json",
+      "baseline_interface_sha256": "0aa9253e383a9d2d2848407a6fb1c492f2db86d1a4de0c635677cd9771a7c69b",
+      "contract_and_configuration_fields_compared": 17,
+      "baseline_interface_field_count": 21,
+      "candidate_interface_field_count": 22,
+      "graph_signature_equal": true,
+      "graph_nodes_equal": true,
+      "identical_interface_fields": [
+        "contract",
+        "reset_contract",
+        "history_preprocessing",
+        "input",
+        "output",
+        "policy_dt_s",
+        "pd_dt_s",
+        "additional_action_delay_s",
+        "additional_sensor_delay_s",
+        "training_disturbances",
+        "training_command_sampling",
+        "training_posture_reward",
+        "runtime_disturbances",
+        "h7",
+        "training_control",
+        "physical_wheel_model",
+        "wheel_response"
+      ],
+      "runtime_interface_diff": {},
+      "runtime_interface_difference_count": 0,
+      "training_metadata_diff": {},
+      "timing_metadata_only_diff": {
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        }
+      },
+      "baseline_effective_policy_pd_timing": {
+        "policy_dt_s": 0.01,
+        "pd_dt_s": 0.005
+      },
+      "baseline_report_full_training_timing": {
+        "physics_dt_s": 0.001,
+        "pd_dt_s": 0.005,
+        "policy_dt_s": 0.01
+      },
+      "model_fingerprint_and_validation_diff": {
+        "checkpoint_iterations": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 3000,
+          "candidate": 4000
+        },
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 6.154179573059082e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "8ea72335630eedfae9bac2c8c2fb95af6e72bf834435fc5ba39252e06f2669c5",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        }
+      },
+      "full_top_level_field_diff": {
+        "checkpoint_iterations": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 3000,
+          "candidate": 4000
+        },
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 6.154179573059082e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "8ea72335630eedfae9bac2c8c2fb95af6e72bf834435fc5ba39252e06f2669c5",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        }
+      }
+    },
+    "a0_3000": {
+      "baseline_interface": "exports/fudan_ppo_walk/20261205_a0_dr100_model3000_v3/interface.json",
+      "baseline_interface_sha256": "b9c6b07a6d8492652f00307cada2a0624ee850c92d258c8d42372e469e548831",
+      "contract_and_configuration_fields_compared": 17,
+      "baseline_interface_field_count": 21,
+      "candidate_interface_field_count": 22,
+      "graph_signature_equal": true,
+      "graph_nodes_equal": true,
+      "identical_interface_fields": [
+        "contract",
+        "reset_contract",
+        "history_preprocessing",
+        "input",
+        "output",
+        "policy_dt_s",
+        "pd_dt_s",
+        "additional_action_delay_s",
+        "additional_sensor_delay_s",
+        "training_command_sampling",
+        "training_posture_reward",
+        "runtime_disturbances",
+        "h7",
+        "training_control",
+        "physical_wheel_model",
+        "wheel_response"
+      ],
+      "runtime_interface_diff": {},
+      "runtime_interface_difference_count": 0,
+      "training_metadata_diff": {
+        "training_disturbances.action_delay_ms": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": [
+            5.0,
+            15.0
+          ],
+          "candidate": [
+            10.0,
+            20.0
+          ]
+        }
+      },
+      "timing_metadata_only_diff": {
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        }
+      },
+      "baseline_effective_policy_pd_timing": {
+        "policy_dt_s": 0.01,
+        "pd_dt_s": 0.005
+      },
+      "baseline_report_full_training_timing": null,
+      "model_fingerprint_and_validation_diff": {
+        "checkpoint_iterations": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 3000,
+          "candidate": 4000
+        },
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 1.9073486328125e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        }
+      },
+      "full_top_level_field_diff": {
+        "checkpoint_iterations": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 3000,
+          "candidate": 4000
+        },
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 1.9073486328125e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        },
+        "training_disturbances": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": {
+            "version": "fudan-optional-disturbances-v1",
+            "action_delay": true,
+            "sensor_delay": true,
+            "pushes": false,
+            "action_delay_ms": [
+              5.0,
+              15.0
+            ],
+            "sensor_delay_ms": [
+              0.0,
+              5.0
+            ],
+            "push_interval_s": 7.0,
+            "max_push_vel": 0.3,
+            "external_force_range": [
+              0.0,
+              0.0
+            ],
+            "external_torque_range": [
+              0.0,
+              0.0
+            ]
+          },
+          "candidate": {
+            "version": "fudan-optional-disturbances-v1",
+            "action_delay": true,
+            "sensor_delay": true,
+            "pushes": false,
+            "action_delay_ms": [
+              10.0,
+              20.0
+            ],
+            "sensor_delay_ms": [
+              0.0,
+              5.0
+            ],
+            "push_interval_s": 7.0,
+            "max_push_vel": 0.3,
+            "external_force_range": [
+              0.0,
+              0.0
+            ],
+            "external_torque_range": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    },
+    "walk_4000": {
+      "baseline_interface": "exports/fudan_ppo_walk/20261207_a0_hip_spring_real_dr_sym_model4000_v3/interface.json",
+      "baseline_interface_sha256": "e9bb20d550c26666f932603619260e0ac2522802d01d027e432454224cc08c71",
+      "contract_and_configuration_fields_compared": 17,
+      "baseline_interface_field_count": 21,
+      "candidate_interface_field_count": 22,
+      "graph_signature_equal": true,
+      "graph_nodes_equal": true,
+      "identical_interface_fields": [
+        "contract",
+        "reset_contract",
+        "history_preprocessing",
+        "input",
+        "output",
+        "policy_dt_s",
+        "pd_dt_s",
+        "additional_action_delay_s",
+        "additional_sensor_delay_s",
+        "training_command_sampling",
+        "training_posture_reward",
+        "runtime_disturbances",
+        "h7",
+        "training_control",
+        "physical_wheel_model",
+        "wheel_response"
+      ],
+      "runtime_interface_diff": {},
+      "runtime_interface_difference_count": 0,
+      "training_metadata_diff": {
+        "training_disturbances.action_delay_ms": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": [
+            5.0,
+            15.0
+          ],
+          "candidate": [
+            10.0,
+            20.0
+          ]
+        }
+      },
+      "timing_metadata_only_diff": {
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        }
+      },
+      "baseline_effective_policy_pd_timing": {
+        "policy_dt_s": 0.01,
+        "pd_dt_s": 0.005
+      },
+      "baseline_report_full_training_timing": null,
+      "model_fingerprint_and_validation_diff": {
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "02db3276742e1433101ed6798d19313e9d2e98166ba9523e8d1109ab688c6c71",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 5.7220458984375e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "6ba381ee05e7e143d3ea2893d1e77cd47ac0048e11f8bf14922a18d9b61dbdc0",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        }
+      },
+      "full_top_level_field_diff": {
+        "checkpoint_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "02db3276742e1433101ed6798d19313e9d2e98166ba9523e8d1109ab688c6c71",
+          "candidate": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269"
+        },
+        "control_timing": {
+          "baseline_present": false,
+          "candidate_present": true,
+          "baseline": null,
+          "candidate": {
+            "physics_dt_s": 0.001,
+            "pd_dt_s": 0.005,
+            "policy_dt_s": 0.01
+          }
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": 5.7220458984375e-06,
+          "candidate": 4.76837158203125e-06
+        },
+        "onnx_sha256": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": "6ba381ee05e7e143d3ea2893d1e77cd47ac0048e11f8bf14922a18d9b61dbdc0",
+          "candidate": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb"
+        },
+        "training_disturbances": {
+          "baseline_present": true,
+          "candidate_present": true,
+          "baseline": {
+            "version": "fudan-optional-disturbances-v1",
+            "action_delay": true,
+            "sensor_delay": true,
+            "pushes": false,
+            "action_delay_ms": [
+              5.0,
+              15.0
+            ],
+            "sensor_delay_ms": [
+              0.0,
+              5.0
+            ],
+            "push_interval_s": 7.0,
+            "max_push_vel": 0.3,
+            "external_force_range": [
+              0.0,
+              0.0
+            ],
+            "external_torque_range": [
+              0.0,
+              0.0
+            ]
+          },
+          "candidate": {
+            "version": "fudan-optional-disturbances-v1",
+            "action_delay": true,
+            "sensor_delay": true,
+            "pushes": false,
+            "action_delay_ms": [
+              10.0,
+              20.0
+            ],
+            "sensor_delay_ms": [
+              0.0,
+              5.0
+            ],
+            "push_interval_s": 7.0,
+            "max_push_vel": 0.3,
+            "external_force_range": [
+              0.0,
+              0.0
+            ],
+            "external_torque_range": [
+              0.0,
+              0.0
+            ]
+          }
+        }
+      }
+    }
+  },
+  "runtime_interface_difference_count": 0,
+  "gyro_x_contract": {
+    "unchanged_training_sensor_frame_ast": true,
+    "gyro_x_direct": true,
+    "gyro_x_lowpass_hz": null,
+    "source_snapshots": {
+      "sysid_3000": {
+        "source": "logs/mjlab/fudan_ppo_walk/20261207_sysid_com_lag_resume1000_to3000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "sha256": "c4791523823b4428a782899731c5af19574ffc384cc3c6d634b0381a9bbd86ab",
+        "line": 79
+      },
+      "a0_3000": {
+        "source": "logs/mjlab/fudan_ppo_walk/20261205_a0_dr100_resume1000_to3000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "sha256": "50d943c78451c4373703e123cfe08240cb043cfbd92d24336dae917d64724784",
+        "line": 72
+      },
+      "walk_4000": {
+        "source": "logs/mjlab/fudan_ppo_walk/20261207_a0_hip_spring_real_dr_sym_resume3000_to4000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "sha256": "15b5fa973d1d7bf2c55f10932dfefb87937117faeedd6084840fbbe8db1d0207",
+        "line": 74
+      },
+      "candidate": {
+        "source": "logs/mjlab/fudan_ppo_walk/20261208_sysid_antishake10hz_resume3000_to4000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "sha256": "04d56a45b4b21bab23f6a462570eea7b87ab46e80ff831c39a8a2b28f5b93b68",
+        "line": 77
+      }
+    },
+    "training_antishake_recipe": {
+      "frequency_hz": [
+        8.0,
+        12.0
+      ],
+      "amplitude_rad_s": [
+        0.0,
+        1.8
+      ],
+      "enabled_probability": 0.7,
+      "random_phase_rad": [
+        0.0,
+        6.283185307179586
+      ],
+      "reward_multiplier": 1.5,
+      "reward_weights": {
+        "action_rate": -0.045,
+        "action_smooth": -0.045
+      }
+    },
+    "training_gpu_receipt": "artifacts/fudan_ppo_walk/20261208-sysid-antishake10hz-resume3000-to4000-01/local-selfcheck.json",
+    "training_gpu_receipt_sha256": "fc2ed253ab8798692045cb0c1d06b6c05bd7652c445a42c6e79fae8721f19deb",
+    "antishake_in_onnx_graph": false,
+    "confirmed_on_hardware": false
+  },
+  "jetson_snapshot": {
+    "source": "deployment/rl-ynzz_33/shadow-policy3000PD200/deployment/jetson_rl/src/inference.cpp",
+    "source_sha256": "3e19e4ea6f3101014991cd9cab53f119cd5efce6264f1a3a79fe8463937acb08",
+    "model_header": "deployment/rl-ynzz_33/shadow-policy3000PD200/deployment/jetson_rl/src/model.hpp",
+    "model_header_sha256": "90a1c5ff285598063ffe6194a3a1199f375aec943afc8bd4b218aa9b92044f3f",
+    "pinned_onnx_sha256": "212b7e9829d97efe36046fb59ac8022bcd0ed6ac7af1e508641ce571f32d75d1",
+    "direct_onnx_replacement_supported": false,
+    "device_execution_verified": false
+  },
+  "jetson_4000_snapshot": {
+    "source": "deployment/rl-ynzz_33/shadow-policy4000PD200/deployment/jetson_rl/src/inference.cpp",
+    "source_sha256": "593c932ff6cee590fc8e077b897a07a3292c37acf1c8cccb1257eeb0b978f46e",
+    "model_header": "deployment/rl-ynzz_33/shadow-policy4000PD200/deployment/jetson_rl/src/model.hpp",
+    "model_header_sha256": "87277c8ee76450417712ebe707fb4c5e763131d08356f069f72dfec9763ac163",
+    "pinned_onnx_sha256": "3be34e5244eb729df25ad51ea570ed03c86fa3691d02e3051f506d371311aefa",
+    "direct_onnx_replacement_supported": false,
+    "device_execution_verified": false
+  },
+  "source_checkpoint": "logs/mjlab/fudan_ppo_walk/20261208_sysid_antishake10hz_resume3000_to4000_01/model_final.pt",
+  "resume_checkpoint": "logs/mjlab/fudan_ppo_walk/20261207_sysid_com_lag_resume1000_to3000_01/model_final.pt",
+  "resume_checkpoint_sha256": "be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc",
+  "git_branch": "26_wheelleg",
+  "git_head": "eeab5fe72d47d29871c60cd26e736d3ce7e06cd3",
+  "runtime_dependency_source": "repo venv with temporary local cache overlay; no install; CPU inference"
+}

@@ -4,46 +4,32 @@
  */
 #include "machine_config.h"
 fallen_process_param_t fallen_process_param = {
-    /* 普通起立腿长 */
-    .length_rate             = 0.4f,                            /* 腿长 m/s */
+    .recovery_settle_time    = 0.05f,                            /* 缓冲 s */
+    .recovery_len            = 0.28f,                           /* 扫腿长 m */
+    .recovery_front_angle    = 1.45f,                           /* 作者确认的倒置前点 rad */
     .angle_rate              = 10.0f,                            /* 普通自起准备位及摆正 rad/s */
     .recovery_angle_rate     = 2.0f,                            /* 倒置前点对齐及翻身 rad/s */
-    .length_tol              = 0.02f,                           /* 伸/收腿到位容差 m */
-    .angle_tol               = 0.2f,                            /* 准备位/摆正及倒置前点共用容差 rad */
-
+    .recovery_pitch_tol      = 0.6f,                            /* 回正窗口 rad */
+    .recovery_stall_time     = 0.3f,                            /* 卡住 s */
+    .recovery_retry_max      = 5u,                              /* 重试次数 */
+    .retry_wait              = 0.3f,                            /* 撤力等待 s */
+    .length_rate             = 0.4f,                            /* 腿长 m/s */
     .extend_len              = 0.28f,                           /* 目标 m */
+    .length_tol              = 0.02f,                           /* 伸/收腿到位容差 m */
     .length_timeout          = 1.5f,                            /* 伸/收腿超时 s */
-
-    /* 普通起立摆角 */
     .front_angle             = 1.20f,                           /* 普通前侧，CSV初姿约1.73~1.76 rad */
     .normal_swing_window     = 1.0f,                            /* 普通身下入口，不绕前/后准备位 rad */
     .rear_angle              = -1.42f,                          /* 后点 rad */
+    .angle_tol               = 0.2f,                            /* 准备位/摆正及倒置前点共用容差 rad */
     .angle_timeout           = 1.5f,                            /* 后摆/摆正超时 s */
-
-    /* 收腿与站立 */
     .retract_len             = 0.15f,                           /* 目标 m */
-
-    /* 摆角串级PD */
     .angle_pos_kp            = 45.0f,                           /* 位置 P */
     .angle_pos_kd            = 15.0f,                           /* 位置 D */
     .angle_speed_kp          = 5.0f,                            /* 速度 P */
     .angle_speed_kd          = 5.0f,                            /* 速度 D */
     .angle_speed_max         = 10.0f,                           /* 目标 rad/s */
-
-    /* 翻倒恢复 */
-    .recovery_settle_time    = 0.05f,                            /* 缓冲 s */
-    .recovery_len            = 0.28f,                           /* 扫腿长 m */
-    .recovery_front_angle    = 1.45f,                           /* 作者确认的倒置前点 rad */
-    .recovery_pitch_tol      = 0.6f,                            /* 回正窗口 rad */
-    .recovery_stall_time     = 0.3f,                            /* 卡住 s */
-
-    /* 持稳与交接 */
     .stable_time             = 0.05f,                           /* 持稳 s */
     .support_time            = 0.4f,                            /* 支撑渐入 s */
-
-    /* 失败重试 */
-    .retry_wait              = 0.3f,                            /* 撤力等待 s */
-    .recovery_retry_max      = 5u,                              /* 重试次数 */
 };
 
 /* Leg3 原模型常量 */
@@ -80,41 +66,6 @@ static const machine_gravity_cfg_t gravity_big = {
 /* 固定大机配置，所有控制模块共用machine接口。 */
 static const machine_cfg_t machine_big = {
     .name = "big_wheelleg",
-    /* 作者批准AUTO首轮：LHX目标，控制参数与自起同源，实机越阶待验证。 */
-    .stair = {
-        .mode = STAIR_MODE_AUTO,
-        .detection = {
-            .confirmed = 1u,
-            .minimum_length = 0.3f, .minimum_forward_speed = 0.0f,
-            .angle_threshold = -0.01f, .acceleration_threshold = -60.0f,
-            .acceleration_tau = 0.01f, .confirm_time = 0.005f,
-        },
-        .process = {
-            .confirmed = 1u,
-            .angle_rate = 4.0f,
-            .stall_angle_progress = 0.01f,
-            .angle_tolerance = 0.1f, .confirm_time = 0.05f,
-            .swing_timeout_ms = 1500u,
-            .total_timeout_ms = 3000u, .stall_timeout_ms = 300u, .wait_ms = 300u,
-        },
-    },
-    /* 跳跃：全部为待台架试用值，未接入控制流程；confirmed=0拒绝启动。 */
-    .jump = {
-        .process = {
-            .confirmed = 0u,
-            .crouch_len = 0.15f, .crouch_tol = 0.01f, .crouch_hold = 0.03f,
-            .thrust_force = 100.0f, .thrust_ramp = 25.0f, .thrust_len = 0.30f,
-            .liftoff_ratio = 0.3f, .liftoff_speed = 0.3f, .liftoff_time = 0.01f,
-            .retract_len = 0.27f, .retract_rate = 3.0f, .flight_kp = 3000.0f, .flight_kd = 60.0f,
-            .touchdown_ratio = 0.3f, .touchdown_compression = 0.015f, .touchdown_speed = 0.5f, .touchdown_time = 0.005f,
-            .land_len = 0.20f, .land_rate = 0.3f, .land_time = 0.15f, .land_kp = 800.0f, .land_kd = 150.0f,
-            .angle_kp = 20.0f, .angle_kd = 1.5f, .angle_torque_max = 10.0f,
-            .pitch_max = 0.5f, .roll_max = 0.4f, .angle_max = 0.8f,
-            .crouch_timeout_ms = 1500u, .thrust_timeout_ms = 350u, .flight_timeout_ms = 600u,
-            .handoff_timeout_ms = 300u, .total_timeout_ms = 3000u, .wait_ms = 300u,
-        },
-    },
-    /* 遥控：死区为DR16计数，速度m/s、偏航rad/s、腿长m */
     .rc = {
         .deadband_vel = 10u,
         .deadband_yaw = 20u,
@@ -126,17 +77,6 @@ static const machine_cfg_t machine_big = {
         .len_rate = 1.3f,
     },
     /* IMU安装映射；只迁移，不改标定 */
-    .imu = {
-        .eul_src   = {0,1, 2},
-        .eul_sign  = {-1, 1, 1},
-        .gyr_src   = {1,0, 2},
-        .gyr_sign  = {-1, 1, 1},
-        .acc_src   = {1,0, 2},
-        .acc_sign  = {-1, -1, -1},
-        .quat_src  = {1, 0, 2},
-        .quat_sign = {-1, 1, 1},
-    },
-    /* 十态平衡及腿长/roll控制 */
     .lqr = {
         /* 向心前馈：mass kg、track/height_offset m、gain倍率 */
         .turn_comp = {25.544f, 0.42551f , 0.07113f, 0.2f},
@@ -183,6 +123,52 @@ static const machine_cfg_t machine_big = {
         }, /* 十态输出通道选择 */
     }, /* lqr */
     /* RL观测、动作、恢复及新鲜度 */
+    /* 作者批准AUTO首轮：LHX目标，控制参数与自起同源，实机越阶待验证。 */
+    .stair = {
+        .mode = STAIR_MODE_AUTO,
+        .detection = {
+            .confirmed = 1u,
+            .minimum_length = 0.3f, .minimum_forward_speed = 0.0f,
+            .angle_threshold = -0.01f, .acceleration_threshold = -60.0f,
+            .acceleration_tau = 0.01f, .confirm_time = 0.005f,
+        },
+        .process = {
+            .confirmed = 1u,
+            .angle_rate = 4.0f,
+            .angle_tolerance = 0.1f, .confirm_time = 0.05f,
+            .stall_angle_progress = 0.01f,
+            .swing_timeout_ms = 1500u,
+            .total_timeout_ms = 3000u, .stall_timeout_ms = 300u, .wait_ms = 300u,
+        },
+    },
+    /* 跳跃：全部为待台架试用值，未接入控制流程；confirmed=0拒绝启动。 */
+    .jump = {
+        .process = {
+            .confirmed = 0u,
+            .crouch_len = 0.15f, .crouch_tol = 0.01f, .crouch_hold = 0.03f,
+            .thrust_force = 100.0f, .thrust_ramp = 25.0f, .thrust_len = 0.30f,
+            .liftoff_ratio = 0.3f, .liftoff_speed = 0.3f, .liftoff_time = 0.01f,
+            .retract_len = 0.27f, .retract_rate = 3.0f, .flight_kp = 3000.0f, .flight_kd = 60.0f,
+            .touchdown_ratio = 0.3f, .touchdown_compression = 0.015f, .touchdown_speed = 0.5f, .touchdown_time = 0.005f,
+            .land_len = 0.20f, .land_rate = 0.3f, .land_time = 0.15f, .land_kp = 800.0f, .land_kd = 150.0f,
+            .angle_kp = 20.0f, .angle_kd = 1.5f, .angle_torque_max = 10.0f,
+            .pitch_max = 0.5f, .roll_max = 0.4f, .angle_max = 0.8f,
+            .crouch_timeout_ms = 1500u, .thrust_timeout_ms = 350u, .flight_timeout_ms = 600u,
+            .handoff_timeout_ms = 300u, .total_timeout_ms = 3000u, .wait_ms = 300u,
+        },
+    },
+    /* 遥控：死区为DR16计数，速度m/s、偏航rad/s、腿长m */
+    .imu = {
+        .eul_src   = {0,1, 2},
+        .eul_sign  = {-1, 1, 1},
+        .gyr_src   = {1,0, 2},
+        .gyr_sign  = {-1, 1, 1},
+        .acc_src   = {1,0, 2},
+        .acc_sign  = {-1, -1, -1},
+        .quat_src  = {1, 0, 2},
+        .quat_sign = {-1, 1, 1},
+    },
+    /* 十态平衡及腿长/roll控制 */
     .rl = {
         .motor_sign = {1, 1, -1, -1, 1, -1},
         .motor_zero = {0.0f, 0.0f, 0.0f, 0.0f},
@@ -194,7 +180,7 @@ static const machine_cfg_t machine_big = {
             .pitch_target_deg = -2.0f,
             .velocity_command_limit = 3.0f,
             .yaw_rate_command_limit = 2.0f,
-            .height_command_min = 0.22f,
+            .height_command_min = 0.17f,
             .height_command_max = 0.30f,
         },
         .torque = {
@@ -205,7 +191,7 @@ static const machine_cfg_t machine_big = {
             .wheel_gain = {0.1f, 0.1f},
             .position_limit = 3.14f,
             .wheel_speed_limit = 150.0f,
-            .leg_torque_limit = 40.0f,
+            .leg_torque_limit = MACHINE_DM_OUTPUT_LIMIT_NM,
             .wheel_torque_limit = 3.9f,
         },
         /* 8000行走终止判据；不使用高度代理或旧趴地恢复。 */
@@ -213,7 +199,7 @@ static const machine_cfg_t machine_big = {
             .terminal_gravity_z = -0.1f,
             .terminal_ms = 1010u,
         }, /* 公共起立/恢复过程 */
-        /* RL动作新鲜度/就绪期限，ms */
+         /* RL动作新鲜度/就绪期限，ms */
         .timing = {
             .action_timeout_ms = 100u,
             .ready_timeout_ms = 100u,
@@ -231,8 +217,8 @@ static const machine_cfg_t machine_big = {
     .hip = {
         .dm_pos_max = 3.14159f,
         .dm_vel_max = 45.0f,
-        .dm_trq_max = 54.0f,
-        .dm_trq_clamp = 54.0f,
+        .dm_trq_max = MACHINE_DM_OUTPUT_LIMIT_NM,
+        .dm_trq_clamp = MACHINE_DM_OUTPUT_LIMIT_NM,
         .dm_sign = {{1, 1}, {1, 1}, {-1, -1}, {-1, -1}},
         .dm_bus = {1, 1, 1, 1},
         .dm_zero = {0.476998f, 1.974491f,0.476998f, 1.974491f },

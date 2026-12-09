@@ -16,13 +16,15 @@
 #include "control_compute.h"
 #include "control_output.h"
 #include "jetson_usb.h"
+#include "control_fault.h"
+#include "pace2_suspended.h"
 
 static control_frame_t control_frame;
 static uint8_t rl_restart_armed; /* 一次RL投入只在随后选择LQR时发起一次冷启动。 */
 volatile float output_dm_torque_nm[DM_MOTOR_NUM];
 volatile float output_wheel_torque_nm[DJI_MOTOR_NUM];
 
-/* 返回通信任务能否请求电机使能：遥控使能/在线、无故障且满足当前策略限制。
+/* 返回通信任务能否请求电机使能：遥控在线及许可有效；CAN恢复告警经统一判断。
  * LQR保留进入倒地检测/自起的入口；RL失败禁止使能，实际力矩还需最终输出检查。 */
 uint8_t Robot_Control_Enable_Allowed(void)
 {
@@ -31,9 +33,10 @@ uint8_t Robot_Control_Enable_Allowed(void)
     if (rc_command.mode.strategy == CTRL_STRATEGY_RL && rl_control.recovery.phase == RL_RECOVERY_FAILED) { return 0u; }
     recovery = (uint8_t)(fallen_process_control.lifecycle.enabled && fallen_process_control.lifecycle.recovery_enabled && rc_command.mode.strategy == CTRL_STRATEGY_LQR && rc_command.mode.engage);
     recovery |= (uint8_t)(rc_command.mode.strategy == CTRL_STRATEGY_RL && rc_command.mode.engage);
-    return (uint8_t)(rc_command.mode.rc_enable && rc_command.online && ctrl_fault == FAULT_NONE &&
+    return (uint8_t)(rc_command.mode.rc_enable && rc_command.online &&
+        Control_Qualified_Fault(ctrl_fault, rc_command.mode.strategy) == FAULT_NONE &&
         (rc_command.mode.strategy == CTRL_STRATEGY_LQR ||
-         rc_command.mode.strategy == CTRL_STRATEGY_JOINT_SYSID || !robot_state.fallen || recovery));
+         rc_command.mode.strategy == CTRL_STRATEGY_PACE2 || !robot_state.fallen || recovery));
 }
 
 /* 复制最新反馈到本拍control_frame，计算基础、非倒地和自起三种出力许可。
@@ -46,6 +49,7 @@ static void Control_Frame_Read(void)
     uint64_t snapshot_ns=Mono_Ns_Get();
 #endif
     Robot_Feedback_Read(&feedback);
+    control_frame.now_ms = HAL_GetTick();
     control_frame.landed = 0u;
 
     taskENTER_CRITICAL();
@@ -87,6 +91,7 @@ static void Control_Frame_Read(void)
         control_frame.motor_vel[i] = feedback.motor.dm.vel_rad_s[i];
         control_frame.joint_torque[i] = feedback.motor.dm.trq_nm[i];
         control_frame.joint_rx_ns[i] = feedback.motor.dm.parsed_rx_ns[i];
+        control_frame.joint_error[i] = feedback.motor.dm.error[i];
         control_frame.joint_ready &= (uint8_t)(feedback.motor.dm.online[i] && Dm_Is_Enabled(i));
     }
 #if MACHINE_LATENCY_CAPTURE_ENABLE
@@ -166,6 +171,8 @@ void output_task_body(void)
         Control_Output_Apply(&control_frame, strategy, &torque);
     }
 #if !MACHINE_LATENCY_CAPTURE_ENABLE
+    /* PACE2有独立500Hz目标/反馈/时序帧，不再叠加普通200Hz遥测。 */
+    if (strategy == CTRL_STRATEGY_PACE2 || Pace2_Record_Pending()) { return; }
     static uint8_t telemetry_divider;
     if (strategy == CTRL_STRATEGY_RL && output_task_rl_engaged() && action_state.rl_ready && control_frame.rl_motor.valid)
     {

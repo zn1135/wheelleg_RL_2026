@@ -48,7 +48,7 @@ typedef struct {
     ramp_t angle_ramp[2]; /* 公共斜坡实例，out为几何角指令rad */
     float length_target[2]; /* 腿长指令m */
     float swing_length[2]; /* 进入时锁定的实测腿长m，仅摆腿阶段保持 */
-    pid_t length_pid[2], angle_pos_pid[2], angle_speed_pid[2]; /* 台阶独立历史 */
+    robot_pid_t length_pid[2], angle_pos_pid[2], angle_speed_pid[2]; /* 台阶独立历史 */
     ramp_t length_ramp[2]; /* 与自起同一斜坡算法，实例独立 */
     uint8_t controllers_ready;
     float support; /* 支撑渐入0～1 */

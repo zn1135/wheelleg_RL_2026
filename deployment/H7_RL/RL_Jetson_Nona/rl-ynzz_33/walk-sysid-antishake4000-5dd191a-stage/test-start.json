@@ -1,0 +1,12 @@
+{
+  "model_id": 4000,
+  "model_tag": "sysid-antishake10hz-4000-5dd191a",
+  "jetson_boot_id": "67257c51-ce88-4609-898a-0338dcb77e01",
+  "log_dir_at_start": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-200846-c766287b-2c83-4862-b498-ad869c8b1af5",
+  "start_host_monotonic_us": 421606515,
+  "start_h7_us": 186489109,
+  "start_board_drops": 421,
+  "host": "10.42.1.75",
+  "operator_feedback": "pending",
+  "selection": "current boot, this delivery prefix and actual model4000 inference; do not confuse prior4000 or latest idle session"
+}

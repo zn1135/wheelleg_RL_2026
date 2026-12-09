@@ -1,0 +1,91 @@
+{
+  "source_repository": "C:\\Users\\ynz\\Desktop\\wheelleg_rl_2026\\wheelleg_RL_2026-26_wheelleg",
+  "source_remote": "https://github.com/zn1135/wheelleg_RL_2026.git",
+  "training_commit": "eeab5fe72d47d29871c60cd26e736d3ce7e06cd3",
+  "export_path": "exports/fudan_ppo_walk/20261207_sysid_com_lag_model3000_v3",
+  "model_tag": "sysid-com-lag-3000-eeab5fe",
+  "model_id": 3000,
+  "checkpoint_sha256": "be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc",
+  "onnx_sha256": "8ea72335630eedfae9bac2c8c2fb95af6e72bf834435fc5ba39252e06f2669c5",
+  "payload_sha256": {
+    "policy.onnx": "8ea72335630eedfae9bac2c8c2fb95af6e72bf834435fc5ba39252e06f2669c5",
+    "interface.json": "0aa9253e383a9d2d2848407a6fb1c492f2db86d1a4de0c635677cd9771a7c69b",
+    "export-check.json": "6bbb359a5954d596b36ab91aeff392606b6672ef08697a55bd17473c284521ea",
+    "reference-vectors-256.npz": "04e5cc24844a43f21df586abe488e7ceb48e8dcdbabfdf28b691861285ddc2cf"
+  },
+  "interface_diff": {
+    "training_disturbances": {
+      "baseline": {
+        "version": "fudan-optional-disturbances-v1",
+        "action_delay": true,
+        "sensor_delay": true,
+        "pushes": false,
+        "action_delay_ms": [
+          5.0,
+          15.0
+        ],
+        "sensor_delay_ms": [
+          0.0,
+          5.0
+        ],
+        "push_interval_s": 7.0,
+        "max_push_vel": 0.3,
+        "external_force_range": [
+          0.0,
+          0.0
+        ],
+        "external_torque_range": [
+          0.0,
+          0.0
+        ]
+      },
+      "candidate": {
+        "version": "fudan-optional-disturbances-v1",
+        "action_delay": true,
+        "sensor_delay": true,
+        "pushes": false,
+        "action_delay_ms": [
+          10.0,
+          20.0
+        ],
+        "sensor_delay_ms": [
+          0.0,
+          5.0
+        ],
+        "push_interval_s": 7.0,
+        "max_push_vel": 0.3,
+        "external_force_range": [
+          0.0,
+          0.0
+        ],
+        "external_torque_range": [
+          0.0,
+          0.0
+        ]
+      }
+    },
+    "cpu_onnx_max_abs_error": {
+      "baseline": 5.7220458984375e-06,
+      "candidate": 6.154179573059082e-06
+    },
+    "checkpoint_iterations": {
+      "baseline": 4000,
+      "candidate": 3000
+    },
+    "checkpoint_sha256": {
+      "baseline": "02db3276742e1433101ed6798d19313e9d2e98166ba9523e8d1109ab688c6c71",
+      "candidate": "be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc"
+    },
+    "onnx_sha256": {
+      "baseline": "6ba381ee05e7e143d3ea2893d1e77cd47ac0048e11f8bf14922a18d9b61dbdc0",
+      "candidate": "8ea72335630eedfae9bac2c8c2fb95af6e72bf834435fc5ba39252e06f2669c5"
+    }
+  },
+  "runtime_interface_changes": [],
+  "runtime_interface_unchanged": true,
+  "verification": "immutable Git blob SHA256 and declared model identity passed; no device inference tested",
+  "model_id_is_not_unique_identity": true,
+  "device_stage": "pending",
+  "flash": "pending",
+  "physical_test": "pending"
+}

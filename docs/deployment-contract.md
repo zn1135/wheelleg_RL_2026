@@ -1,5 +1,7 @@
 # 训练与部署接口约定
 
+2026-12-08：内置旧车主工程同步独立部署仓c673414，采用Jetson推理/H7观测与PD执行链。训练ONNX25/125→6及history-v3契约保持，训练仓旧H7主工程的35维板载策略实现由本次部署代码替代；不是把旧版本重标为已通过。普通RL策略10ms、PD5ms、gyro_x直通、髋20/1与轮0.1/0；PACE2为独立2ms辨识路径。目录沿用deployment/H7_RL，H7_RL_ros和独立Jetson旧快照保持。详见[同步与验证边界](interfaces/20261208-oldcar-h7-jetson-deployment-sync.md)及[本轮实测反馈](model-deliveries/20261208-model4000-sysid-antishake10hz-physical-feedback.md)。以下历史记录按各自日期和版本解释。
+
 复旦三任务的训练与 GPU 默认底座、执行顺序及历史兼容性见 [A0 接口记录](interfaces/20261205-fudan-shared-base-a0.md)。H7 时序、物理实现及真机行为待负责人核对。
 
 2026-11-13原机械轮3000→3500的P20/D1续训对照已启动：仅本次进程四实体腿PD改变，轮P0.1、原模型接口/物理/其余配方保持；新PT附带`control`，标准GPU评估按该字段恢复实际PD，旧PT缺字段仍按原配置入口处理。预检/恢复通过不代表行为通过，无H7修改或新模型部署。[接口记录](interfaces/20261113-fudan-reference-leg-pd20d1.md)。

@@ -1,0 +1,13 @@
+{
+  "log_dir": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201312-d5e62b9b-7625-4d60-9c7b-bdc118f7197d",
+  "start_host_monotonic_us": 679958704,
+  "start_board_drops": null,
+  "selection": {
+    "trial": 2,
+    "run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201312-d5e62b9b-7625-4d60-9c7b-bdc118f7197d",
+    "video_duration_reported_s": 54,
+    "model_id": 4000,
+    "model_tag": "sysid-antishake10hz-4000-5dd191a",
+    "boot_id": "67257c51-ce88-4609-898a-0338dcb77e01"
+  }
+}

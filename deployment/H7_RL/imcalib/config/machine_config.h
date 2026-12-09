@@ -8,6 +8,12 @@
 
 #include "motion_guard.h"
 #include <stdint.h>
+/* 作者固定红线：四髋所有策略的指令上限严格±40Nm，禁止调大或另设较小同义上限。 */
+#define MACHINE_DM_OUTPUT_LIMIT_NM 40
+#if MACHINE_DM_OUTPUT_LIMIT_NM != 40
+#error DM_output_limit_must_remain_40Nm
+#endif
+
 #define MACHINE_LATENCY_CAPTURE_ENABLE              0u /* 旧完整时序采集占用USB；Jetson实控用JRL2遥测。 */
 #define MACHINE_MOTION_GUARD_ENABLE                 1u /* 0：原偏航参考；1：大机NORMAL防翻参考约束，改后重新编译烧录 */
 #define MACHINE_NORMAL_LEG_CONTROL                  1u  /* 0：原PD；1：NORMAL四态LQR，控制腿长和roll */
@@ -22,7 +28,7 @@
 
 /* 大机机械腿长范围，单位m。 */
 #define MACHINE_BIG_LEG_LEN_MIN   0.14f
-#define MACHINE_BIG_LEG_LEN_MAX   0.33f
+#define MACHINE_BIG_LEG_LEN_MAX   0.33f  /* 控制目标上限；禁止用于否定/截断实测几何。 */
 
 /* 电机数量 (须与 dm.c / dji.c 的枚举一致) */
 #define MACHINE_LEG_NUM           4u
@@ -33,7 +39,7 @@
 #define MACHINE_TICK_DT           0.001f
 #define MACHINE_RL_CTRL_DIV       5u      /* 1ms基准拍，RL实体PD/反馈采样/正常下发：200Hz */
 #define MACHINE_POLICY_DIV        10u     /* 100Hz策略，每个策略周期对应两个RL控制子步 */
-#define MACHINE_DM_OFFLINE_MS     50u
+#define MACHINE_DM_OFFLINE_MS     200u    /* 达妙髋反馈离线门槛；驱动故障确认期限单独定义。 */
 #define MACHINE_FDCAN13_DATA_PRESCALER  1u
 #define MACHINE_FDCAN13_DATA_SEG1       4u
 #define MACHINE_FDCAN13_DATA_SEG2       1u

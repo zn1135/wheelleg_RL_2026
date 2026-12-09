@@ -10,6 +10,7 @@
 #include "dji.h"
 #include "can_bus.h"
 #include "machine_config.h"
+#include "leg_feedback.h"
 
 #include <math.h>
 #include <string.h>
@@ -29,6 +30,7 @@ static void Motor_State_Update(motor_state_t *next)
         next->dm.trq_nm[i] = feedback->trq_nm;
         next->dm.parsed_rx_ns[i] = feedback->parsed_rx_ns;
         next->dm.online[i] = (uint8_t)Dm_Is_Online(i);
+        next->dm.error[i] = feedback->err_raw;
         next->valid &= (uint8_t)(next->dm.online[i] && !Dm_Has_Fault(i));
     }
     for (uint8_t i = 0u; i < DJI_MOTOR_NUM; i++)
@@ -45,30 +47,11 @@ static void Motor_State_Update(motor_state_t *next)
     }
 }
 
-/* 把绑定的前后髋反馈角rad和速度rad/s送入五连杆求解；任一离线则清输出有效性。 */
-static void Leg_Side_Update(const motor_state_t *motor, const leg_map_t *map, leg_state_t *leg)
-{
-    /* 前后电机下标由初始化固定绑定，这里只判断两路反馈是否在线。 */
-    if (motor->dm.online[map->dm_front] && motor->dm.online[map->dm_rear])
-    {
-        //杆长向后为零点
-        leg->input.hip_f = motor->dm.pos_zero_rad[map->dm_front] + LEG_PI;
-        leg->input.hip_b = motor->dm.pos_zero_rad[map->dm_rear];
-        leg->input.d_hip_f = motor->dm.vel_rad_s[map->dm_front];
-        leg->input.d_hip_b = motor->dm.vel_rad_s[map->dm_rear];
-        (void)Leg_Solve(leg);
-    }
-    else
-    {
-        memset(&leg->output, 0, sizeof(leg->output));
-    }
-}
-
 /* 用同一批电机状态分别解算左右腿，写入待发布的双腿几何和映射结果。 */
 static void Leg_State_Update(const motor_state_t *motor, leg_state_t *left, leg_state_t *right)
 {
-    Leg_Side_Update(motor, &leg_map_l, left);
-    Leg_Side_Update(motor, &leg_map_r, right);
+    Leg_Feedback_Update(&motor->dm, leg_map_l.dm_front, leg_map_l.dm_rear, left);
+    Leg_Feedback_Update(&motor->dm, leg_map_r.dm_front, leg_map_r.dm_rear, right);
 }
 
 /* 解析并刷新一次DR16在线状态；遥控目标读改写与落地回置互斥，再通过快照接口发布。 */

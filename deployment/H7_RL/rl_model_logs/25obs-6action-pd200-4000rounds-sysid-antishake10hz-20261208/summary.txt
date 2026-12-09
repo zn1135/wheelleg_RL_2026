@@ -1,0 +1,5 @@
+SYSID anti-shake4000; model+two complete raw log files.
+PD200Hz; policy100Hz.
+Trial1 walking: active73.390007s; video83s.
+Trial2 external disturbance: active47.575002s; video53-54s.
+See README.md and manifest.json.

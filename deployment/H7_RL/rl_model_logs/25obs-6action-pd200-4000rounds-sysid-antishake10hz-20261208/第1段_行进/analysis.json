@@ -1,0 +1,386 @@
+{
+  "model_id": 4000,
+  "source_run": "/home/imca/rl-ynzz_33/logs/external/sysid-antishake10hz-model4000-5dd191a-external-20261208-201131-32751532-5620-420c-b1cf-3f4592e4a86f",
+  "capture_start_host_us": 576601474,
+  "active_h7_us": [
+    368384128,
+    441774135
+  ],
+  "active_span_s": 73.390007,
+  "active_valid_pd_samples": 14679,
+  "policy_inferences": 7339,
+  "inference_model_counts": {
+    "4000": 7339
+  },
+  "faults_in_valid_active_pd": {
+    "0": 14679
+  },
+  "faults_in_selected_rl": {
+    "0": 14679
+  },
+  "board_drops_start": 984,
+  "board_drops_max": 1518,
+  "board_drops_increase": 534,
+  "board_drops_during_rl_min_max": [
+    1518,
+    1518
+  ],
+  "missing_pd_samples_inside_rl": 0,
+  "rl_sequence_gaps": [],
+  "drop_events": [
+    {
+      "h7_us": 343542152,
+      "from": 984,
+      "to": 1518,
+      "rl_engaged": 0,
+      "pd_valid": 0
+    }
+  ],
+  "pd_sequence_gaps_in_selected_window": 534,
+  "geometry_sequence_gaps_in_selected_window": 534,
+  "pd_interval_us_min_median_max": [
+    4993.0,
+    5000.0,
+    5007.0
+  ],
+  "inference_request_interval_us_min_median_max": [
+    9977.0,
+    10000.0,
+    10022.0
+  ],
+  "command_vx_m_s_min_max": [
+    -3.0,
+    2.9954545497894287
+  ],
+  "wheel_forward_speed_estimate_m_s_peak": 3.129794797897339,
+  "wheel_speed_scope": "wheel kinematic estimate, not independent ground speed; slip and body motion unmeasured",
+  "peak_requested_nm_hips_and_wheels": [
+    20.970874786376953,
+    18.3872013092041,
+    17.48008918762207,
+    15.420495986938477,
+    3.9000000953674316,
+    3.9000000953674316
+  ],
+  "parking_windows": [
+    {
+      "start_h7_us": 368384128,
+      "duration_s": 0.41500500000000784,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 369154131,
+      "duration_s": 0.4350019999999972,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 369854131,
+      "duration_s": 0.04499900000001844,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 372884131,
+      "duration_s": 0.004998000000000502,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 375124131,
+      "duration_s": 0.004998000000000502,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 377034132,
+      "duration_s": 0.014998999999988882,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 380534130,
+      "duration_s": 0.024998999999979787,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 384694131,
+      "duration_s": 0.014998999999988882,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 387284131,
+      "duration_s": 0.20499799999998913,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 387764131,
+      "duration_s": 0.2549980000000005,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 388404131,
+      "duration_s": 0.5249989999999798,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 389234135,
+      "duration_s": 0.004998000000000502,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 389264131,
+      "duration_s": 0.15499799999997776,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 389764130,
+      "duration_s": 0.2349999999999568,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 401534134,
+      "duration_s": 0.014995999999996457,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 404544135,
+      "duration_s": 0.044994000000031065,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 407934131,
+      "duration_s": 0.2649990000000457,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 411074131,
+      "duration_s": 0.6949979999999982,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 428344131,
+      "duration_s": 0.9649989999999775,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 435654131,
+      "duration_s": 0.5849989999999821,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 436584131,
+      "duration_s": 0.8749990000000025,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 438494131,
+      "duration_s": 0.044998000000020966,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 439794131,
+      "duration_s": 0.024997999999982312,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    },
+    {
+      "start_h7_us": 440514131,
+      "duration_s": 1.2600039999999808,
+      "settled_after_2s_samples": 0,
+      "settled_wheel_speed_peak_m_s": null,
+      "settled_wheel_speed_rms_m_s": null
+    }
+  ],
+  "action_finite": true,
+  "input_finite": true,
+  "raw_stats": {
+    "crc_errors": 0,
+    "bad_headers": 0,
+    "outer_incomplete": 0,
+    "kind_counts": {
+      "2": 9294,
+      "1": 139143,
+      "15": 7339,
+      "4": 1
+    }
+  },
+  "raw_trailing_inner_bytes": 0,
+  "last_pd": {
+    "h7_us": 441774135,
+    "sequence": 88355,
+    "reset_count": 6,
+    "flags": 959,
+    "fault": 0,
+    "board_drops": 1518,
+    "obs_sequence": 9733,
+    "obs_publish_ms": 441771,
+    "rl_selected": 1,
+    "rl_engaged": 1,
+    "action_ready": 1,
+    "pd_valid": 1,
+    "dispatched": 1,
+    "obs_valid": 1,
+    "warmup": 0,
+    "drive_permit": 1,
+    "dm_submitted": 1,
+    "wheel_submitted": 1,
+    "obs_0": 0.003073757980018854,
+    "obs_1": 0.14424467086791992,
+    "obs_2": 0.0011754268780350685,
+    "obs_3": 0.030635539442300797,
+    "obs_4": 0.017380986362695694,
+    "obs_5": -0.9993795156478882,
+    "obs_6": 0.0,
+    "obs_7": -0.0,
+    "obs_8": 0.9844425320625305,
+    "obs_9": 0.6010483503341675,
+    "obs_10": -0.3526355028152466,
+    "obs_11": -0.5870505571365356,
+    "obs_12": 0.36663341522216797,
+    "obs_13": 0.009340668097138405,
+    "obs_14": 0.0016483307117596269,
+    "obs_15": -0.3250865638256073,
+    "obs_16": -0.012637329287827015,
+    "obs_17": -0.01923084259033203,
+    "obs_18": 0.3360138535499573,
+    "obs_19": 0.7526969909667969,
+    "obs_20": -0.14162009954452515,
+    "obs_21": 0.014199480414390564,
+    "obs_22": -0.8403849601745605,
+    "obs_23": 0.2173052430152893,
+    "obs_24": 0.0668468177318573,
+    "target_lf": -0.23487257957458496,
+    "target_lr": 0.5344155430793762,
+    "target_rf": 0.18316084146499634,
+    "target_rr": -0.5012032985687256,
+    "target_lw": 1.2132607698440552,
+    "target_rw": -1.0897037982940674,
+    "current_lf": -0.003001302480697632,
+    "current_lr": 0.25597620010375977,
+    "current_rf": 0.017286628484725952,
+    "current_rr": -0.2430330514907837,
+    "current_lw": -5.5251054763793945,
+    "current_rw": 6.194401264190674,
+    "velocity_rad_s_lf": 0.16483688354492188,
+    "velocity_rad_s_lr": -0.010990142822265625,
+    "velocity_rad_s_rf": -0.010990142822265625,
+    "velocity_rad_s_rr": -0.27472686767578125,
+    "velocity_rad_s_lw": -5.5251054763793945,
+    "velocity_rad_s_rw": 6.194401264190674,
+    "pd_model_nm_lf": -4.802262306213379,
+    "pd_model_nm_lr": 5.579776763916016,
+    "pd_model_nm_rf": 3.328474521636963,
+    "pd_model_nm_rr": -4.888678073883057,
+    "pd_model_nm_lw": 0.6738366484642029,
+    "pd_model_nm_rw": -0.728410542011261,
+    "request_firmware_nm_lf": -4.802262306213379,
+    "request_firmware_nm_lr": 5.579776763916016,
+    "request_firmware_nm_rf": -3.328474521636963,
+    "request_firmware_nm_rr": 4.888678073883057,
+    "request_firmware_nm_lw": 0.6738366484642029,
+    "request_firmware_nm_rw": 0.728410542011261,
+    "host_us": 676843021
+  },
+  "operator_effect": "用户确认本段为行进测试；效果评价未补充",
+  "behavior_acceptance": "用户指定视频约1分23秒和54秒；视频时长、完整源录制跨度与有效RL分别报告，不宣称严格逐帧同步或行为验收通过",
+  "geometry": {
+    "pitch_rad": [
+      -0.4038681983947754,
+      0.18636566400527954
+    ],
+    "roll_rad": [
+      -0.2607712149620056,
+      0.3797013461589813
+    ],
+    "left_length_m": [
+      0.14718377590179443,
+      0.27851447463035583
+    ],
+    "right_length_m": [
+      0.14418891072273254,
+      0.28529223799705505
+    ],
+    "hip_to_wheel_height_m": [
+      0.14504852890968323,
+      0.27221691608428955
+    ],
+    "cmd_leg_length_m": [
+      0.14000000059604645,
+      0.33000001311302185
+    ]
+  },
+  "runtime_identity": {
+    "model_id": 4000,
+    "model_tag": "sysid-antishake10hz-4000-5dd191a",
+    "training_commit": "5dd191a",
+    "export_path": "exports/fudan_ppo_walk/20261208_sysid_antishake10hz_model4000_v3",
+    "stage": "walk-sysid-antishake4000-5dd191a-stage",
+    "firmware": "normal CAN; gyro_x8Hz software LPF removed",
+    "identity_basis": "captured running stage, current-boot unique log prefix and actual kind15 numeric model records"
+  },
+  "model_identity_scope": "actual numeric log ID plus supplied runtime identity",
+  "parking_selection": "both forward and yaw commands abs<0.01; wheel-speed evaluation only after2s continuously neutral",
+  "command_yaw_rad_s_min_max": [
+    -2.0,
+    15.0
+  ],
+  "yaw15_rad_s_sample_count": 1418,
+  "physical_condition": "本轮地面、接地及保护绳情况未说明，不沿用历史标签",
+  "first_observed_events_s": {
+    "forward_command_abs_over0.05": 1.520003000000031,
+    "yaw_command_abs_over0.05": 0.42000300000000834,
+    "wheel_speed_abs_over0.05": 0.45500400000003083,
+    "wheel_speed_abs_over0.2": 0.5100030000000402,
+    "wheel_speed_abs_over1": 52.950004000000035
+  },
+  "longest_both_neutral_command_window_s": 1.2600039999999808,
+  "trial_number": 1,
+  "reported_video_s": 83,
+  "complete_source_record_span_s": 98.245195,
+  "source_inference_span_s": 73.380004,
+  "selection_scope": "entire selected source run, no inference-tail clipping",
+  "video_alignment_limit": "video not provided; no frame-exact start/end alignment",
+  "operator_reported_scenario": "行进测试",
+  "video_duration_note": "用户确认为1分23秒"
+}

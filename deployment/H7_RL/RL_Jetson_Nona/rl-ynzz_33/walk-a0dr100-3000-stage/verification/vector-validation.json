@@ -1,0 +1,15 @@
+{
+  "samples": 256,
+  "max_abs_error": 2.86102294921875e-06,
+  "mean_abs_error": 3.506053568950544e-07,
+  "atol": 2e-05,
+  "rtol": 1e-05,
+  "binary_sha256": "87cd205d994a35fad26679da0b9a1f947e29e037d66add78ab548cb2cfb40692",
+  "engine_meta": {
+    "checkpoint_sha256": "b96304ec2ee8e7f24cb85af3d75d42f3e021a9bc95c782f74cab75246b327bb6",
+    "contract": "1767902",
+    "onnx_sha256": "5ec19942a4aaf8231ac62a0ab88abd9f44ad333a9c7f333969f643040a7ed2ea",
+    "engine_sha256": "9f6b71135d94ad3a9d7d6d7bca4763436ae480d3486ce7dc854d249053f17b41",
+    "precision": "FP32_no_TF32"
+  }
+}

@@ -23,7 +23,7 @@
 ```text
 mjlab_training/：仿真反馈 → 39维策略观测 → 6维动作 → 控制器 → 仿真机器人
 sim2sim/：相同接口的策略 → 独立CPU MuJoCo → 数值与运动对照
-deployment/H7_RL/：实机反馈 → 板端策略 → 电机控制 → DM/DJI驱动
+deployment/H7_RL/：实机反馈与观测 → Jetson策略推理 → H7 PD与出力许可 → DM/DJI驱动
 ```
 
 “39维”表示每次输入策略的39个数；82维critic观测只供训练时评价动作使用，不是实机推理输入。当前接口为 `chuanliantui-huananhu-multimode-39-82-v1`，默认大机策略50Hz、电机控制500Hz。六个动作中，四个控制腿的位置目标、两个控制轮速目标，不能把网络输出直接当作力矩。

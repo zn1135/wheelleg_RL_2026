@@ -4,6 +4,9 @@
  */
 
 #include "can_bus.h"
+#include "dm.h"
+#include "jetson_protocol.h"
+#include "jetson_raw_io.h"
 #include "FreeRTOS.h"
 #include "task.h"
 #include "latency_capture.h"
@@ -15,7 +18,44 @@
 static can_bus_t can_bus[CAN_BUS_NUM];
 
 static FDCAN_HandleTypeDef *handles[CAN_BUS_NUM] = { &hfdcan1, &hfdcan2, &hfdcan3 };
-static uint32_t last_hard_reset_tick;
+volatile can_bus_diagnostics_t can_bus_diagnostics[CAN_BUS_NUM] __attribute__((aligned(32)));
+
+/* 主控启用DCache，错误快照清理到RAM后才可由命令行调试器可靠读取。 */
+static void Can_Bus_Diagnostics_Flush(void)
+{
+    SCB_CleanDCache_by_Addr((uint32_t *)(void *)can_bus_diagnostics, (int32_t)sizeof(can_bus_diagnostics));
+}
+
+void Can_Bus_Diagnostics_Reset(uint32_t tag)
+{
+    taskENTER_CRITICAL();
+    memset((void *)can_bus_diagnostics, 0, sizeof(can_bus_diagnostics));
+    for (uint32_t i = 0u; i < CAN_BUS_NUM; ++i) { can_bus_diagnostics[i].tag = tag; }
+    Can_Bus_Diagnostics_Flush();
+    taskEXIT_CRITICAL();
+}
+
+/* 调用方已保护发送临界区；只在首次失败读取寄存器，避免后续重试覆盖源头。 */
+static void Can_Bus_Record_Tx_Failure(uint32_t idx, uint32_t can_id,
+                                      HAL_StatusTypeDef status, uint32_t stage)
+{
+    volatile can_bus_diagnostics_t *d = &can_bus_diagnostics[idx];
+    ++d->tx_failure_count;
+    if (d->tx_snapshot_valid) { Can_Bus_Diagnostics_Flush(); return; }
+    FDCAN_HandleTypeDef *h = handles[idx];
+    d->first_tx_tick_ms = HAL_GetTick();
+    d->first_tx_status = (uint32_t)status;
+    d->first_tx_stage = stage;
+    d->first_tx_can_id = can_id;
+    d->first_tx_psr = h->Instance->PSR;
+    d->first_tx_ecr = h->Instance->ECR;
+    d->first_tx_txfqs = h->Instance->TXFQS;
+    d->first_tx_cccr = h->Instance->CCCR;
+    d->first_tx_hal_state = (uint32_t)h->State;
+    d->first_tx_hal_error = HAL_FDCAN_GetError(h);
+    d->tx_snapshot_valid = 1u;
+    Can_Bus_Diagnostics_Flush();
+}
 #if MACHINE_LATENCY_CAPTURE_ENABLE
 /* 每个硬件TX buffer独立保存原提交信息；不能用最新全局命令配完成IRQ。 */
 static latency_record_t latency_tx[CAN_BUS_NUM][32];
@@ -104,6 +144,20 @@ static bool Can_Bus_Start(uint32_t idx)
     {
         return false;
     }
+    /* FD+BRS在每次启动/恢复时重设TDC，使用当前数据段采样时序。 */
+    if (hfdcan->Init.FrameFormat == FDCAN_FRAME_FD_BRS)
+    {
+        bus->failed_step = 6u;
+        if (HAL_FDCAN_ConfigTxDelayCompensation(hfdcan, hfdcan->Init.DataTimeSeg1, 0u) != HAL_OK)
+        {
+            return false;
+        }
+        bus->failed_step = 7u;
+        if (HAL_FDCAN_EnableTxDelayCompensation(hfdcan) != HAL_OK)
+        {
+            return false;
+        }
+    }
     bus->failed_step = 4u;
     if (HAL_FDCAN_Start(hfdcan) != HAL_OK)
     {
@@ -159,43 +213,26 @@ failed:
     bus->last_error = HAL_FDCAN_GetError(hfdcan);
 }
 
-/* 所有已登记总线均无新反馈才升级复位，保留路由和当前Init参数。 */
-static void Can_Bus_Hard_Recover(uint32_t now)
+/* CKP运行期恢复：只Abort/Stop/Start对应控制器，不重建三路共享外设。 */
+static void Can_Bus_BusOff_Recover(uint32_t idx, uint32_t now)
 {
-    taskENTER_CRITICAL();
-    for (uint32_t i = 0u; i < CAN_BUS_NUM; i++)
+    FDCAN_HandleTypeDef *h = handles[idx];
+    can_bus_t *bus = &can_bus[idx];
+    HAL_StatusTypeDef abort_status = HAL_FDCAN_AbortTxRequest(h, 0xffffffffu);
+    HAL_StatusTypeDef stop_status = HAL_FDCAN_Stop(h);
+    HAL_StatusTypeDef start_status = HAL_FDCAN_Start(h);
+    if (abort_status != HAL_OK || stop_status != HAL_OK || start_status != HAL_OK)
     {
-        if (can_bus[i].route_cnt != 0u && (can_bus[i].state == CAN_BUS_STATE_ACTIVE || can_bus[i].alive_cnt != can_bus[i].alive_prev || now - can_bus[i].dead_since < CAN_BUS_HARD_RESET_MS))
-        {
-            taskEXIT_CRITICAL();
-            return;
-        }
+        bus->last_error = HAL_FDCAN_GetError(h);
     }
-    for (uint32_t i = 0u; i < CAN_BUS_NUM; i++)
-    {
-        can_bus[i].state = CAN_BUS_STATE_DEAD;
-        WRITE_REG(handles[i]->Instance->IE, 0u);
-        WRITE_REG(handles[i]->Instance->ILE, 0u);
-    }
-    taskEXIT_CRITICAL();
-
-    last_hard_reset_tick = now;
-    for (uint32_t i = 0u; i < CAN_BUS_NUM; i++)
-    {
-        (void)HAL_FDCAN_DeInit(handles[i]);
-    }
-    Can_Bus_Reset_Hardware();
-    for (uint32_t i = 0u; i < CAN_BUS_NUM; i++)
-    {
-        can_bus[i].hardware_resets++;
-        Can_Bus_Recover(i, HAL_GetTick());
-    }
+    ++bus->recover_attempts;
+    ++bus->bus_off_retry_count;
+    bus->reinit_tick = now;
 }
 
 /* 初始化 */
 void Can_Bus_Init(void)
 {
-    last_hard_reset_tick = HAL_GetTick();
     for (uint32_t i = 0; i < CAN_BUS_NUM; i++)
     {
         can_bus_t *bus = &can_bus[i];
@@ -205,8 +242,8 @@ void Can_Bus_Init(void)
         bus->tx_template.TxFrameType         = FDCAN_DATA_FRAME;
         bus->tx_template.DataLength          = FDCAN_DLC_BYTES_8;
         bus->tx_template.ErrorStateIndicator = FDCAN_ESI_ACTIVE;
-        bus->tx_template.BitRateSwitch       = FDCAN_BRS_OFF;
-        bus->tx_template.FDFormat            = FDCAN_CLASSIC_CAN;
+        bus->tx_template.BitRateSwitch       = handles[i]->Init.FrameFormat == FDCAN_FRAME_FD_BRS ? FDCAN_BRS_ON : FDCAN_BRS_OFF;
+        bus->tx_template.FDFormat            = handles[i]->Init.FrameFormat == FDCAN_FRAME_CLASSIC ? FDCAN_CLASSIC_CAN : FDCAN_FD_CAN;
         bus->tx_template.TxEventFifoControl  = FDCAN_NO_TX_EVENTS;
         bus->tx_template.MessageMarker       = 0;
 
@@ -216,6 +253,9 @@ void Can_Bus_Init(void)
         bus->alive_prev   = 0;
         bus->dead_since   = HAL_GetTick();
         bus->reinit_tick  = HAL_GetTick();
+        bus->tx_feed_tick = HAL_GetTick();
+        bus->bus_off_recovering = 0u;
+        bus->bus_off_retry_count = 0u;
         bus->recover_attempts = 0u;
         bus->hardware_resets = 0u;
         bus->last_error = 0u;
@@ -267,6 +307,7 @@ HAL_StatusTypeDef Can_Bus_Transmit(FDCAN_HandleTypeDef *hfdcan, uint32_t can_id,
     {
         return HAL_ERROR;
     }
+    if (!Dm_Torque_Frame_Allowed(hfdcan,can_id,data,len)) { return HAL_ERROR; }
 #if MACHINE_LATENCY_CAPTURE_ENABLE
     trace.kind=LATENCY_CAN;trace.source=(uint8_t)(idx+1);trace.value[0]=can_id;
     memcpy(&trace.value[4],data,len);Latency_Can_Context(&trace);
@@ -276,16 +317,9 @@ HAL_StatusTypeDef Can_Bus_Transmit(FDCAN_HandleTypeDef *hfdcan, uint32_t can_id,
 #if MACHINE_LATENCY_CAPTURE_ENABLE
     trace.correlation=++latency_tx_sequence;
 #endif
-    if (can_bus[idx].state == CAN_BUS_STATE_DEAD)
-    {
-#if MACHINE_LATENCY_CAPTURE_ENABLE
-        trace.end_ns=Mono_Ns_Get();trace.value[2]=(uint32_t)trace.end_ns;trace.value[3]=(uint32_t)(trace.end_ns>>32);trace.value[1]=HAL_BUSY;trace.flags|=3u;if(latency_recording) { Latency_Capture_Push(&trace); }
-#endif
-        taskEXIT_CRITICAL();
-        return HAL_BUSY;
-    }
     if (HAL_FDCAN_GetTxFifoFreeLevel(hfdcan) == 0u)
     {
+        Can_Bus_Record_Tx_Failure((uint32_t)idx, can_id, HAL_ERROR, 2u);
 #if MACHINE_LATENCY_CAPTURE_ENABLE
         trace.end_ns=Mono_Ns_Get();trace.value[2]=(uint32_t)trace.end_ns;trace.value[3]=(uint32_t)(trace.end_ns>>32);trace.value[1]=HAL_ERROR;trace.flags|=3u;if(latency_recording) { Latency_Capture_Push(&trace); }
 #endif
@@ -300,6 +334,8 @@ HAL_StatusTypeDef Can_Bus_Transmit(FDCAN_HandleTypeDef *hfdcan, uint32_t can_id,
     if(latency_tx_active[idx][slot]) { uint32_t bit=1u<<slot;Can_Latency_Finish(idx,slot,Mono_Ns_Get(),((hfdcan->Instance->TXBTO & bit) && !(hfdcan->Instance->TXBRP & bit)) ? 2u:4u); }
 #endif
     status = HAL_FDCAN_AddMessageToTxFifoQ(hfdcan, &tx_header, (uint8_t *)data);
+    if (status == HAL_OK) { can_bus[idx].tx_feed_tick = HAL_GetTick(); }
+    if (status != HAL_OK) { Can_Bus_Record_Tx_Failure((uint32_t)idx, can_id, status, 3u); }
 #if MACHINE_LATENCY_CAPTURE_ENABLE
     returned_ns=Mono_Ns_Get();trace.value[2]=(uint32_t)returned_ns;trace.value[3]=(uint32_t)(returned_ns>>32);
     if(status==HAL_OK && latency_recording) { trace.value[1]=slot;latency_tx[idx][slot]=trace;latency_tx_active[idx][slot]=1u;Latency_Can_Pending(1u); }
@@ -351,6 +387,8 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
         {
             continue;
         }
+        Jetson_Raw_Rx_From_ISR(JRL_RAW_SOURCE_CAN, (uint8_t)(idx + 1), rx_header.Identifier,
+                               data, 8u, 0u);
 
         for (uint32_t i = 0; i < bus->route_cnt; i++)
         {
@@ -368,17 +406,39 @@ void HAL_FDCAN_RxFifo0Callback(FDCAN_HandleTypeDef *hfdcan, uint32_t RxFifo0ITs)
 /* bus-off中断只记录真正进入故障，退出通知不停止控制器；重启交给通信任务。 */
 void HAL_FDCAN_ErrorStatusCallback(FDCAN_HandleTypeDef *hfdcan, uint32_t ErrorStatusITs)
 {
-    if (!(ErrorStatusITs & FDCAN_IT_BUS_OFF) || !(hfdcan->Instance->PSR & FDCAN_PSR_BO))
+    if (!(ErrorStatusITs & FDCAN_IT_BUS_OFF))
     {
         return;
     }
+    const uint32_t psr = hfdcan->Instance->PSR;
+    if (!(psr & FDCAN_PSR_BO)) { return; }
 
     int32_t idx = Can_Bus_Hw_Index(hfdcan);
     if (idx < 0) return;
 
-    can_bus[idx].alive_prev = can_bus[idx].alive_cnt;
-    can_bus[idx].reinit_tick = HAL_GetTick();
-    can_bus[idx].state = CAN_BUS_STATE_DEAD;
+    volatile can_bus_diagnostics_t *d = &can_bus_diagnostics[idx];
+    ++d->bus_off_count;
+    if (d->bus_off_count == 1u)
+    {
+        d->first_bus_off_tick_ms = HAL_GetTick();
+        d->first_bus_off_psr = psr;
+        d->first_bus_off_ecr = hfdcan->Instance->ECR;
+    }
+    Can_Bus_Diagnostics_Flush();
+
+    if (can_bus[idx].state == CAN_BUS_STATE_ACTIVE || !can_bus[idx].bus_off_recovering)
+    {
+        can_bus[idx].alive_prev = can_bus[idx].alive_cnt;
+        can_bus[idx].reinit_tick = HAL_GetTick();
+        can_bus[idx].bus_off_retry_count = 0u;
+        can_bus[idx].bus_off_recovering = 1u;
+        can_bus[idx].state = CAN_BUS_STATE_RECOVERING;
+    }
+}
+
+can_bus_state_t Can_Bus_State(uint8_t bus)
+{
+    return bus >= 1u && bus <= CAN_BUS_NUM ? can_bus[bus - 1u].state : CAN_BUS_STATE_DEAD;
 }
 
 
@@ -405,18 +465,35 @@ bool Can_Bus_Online(bool expect_traffic)
 
         if (bus->state == CAN_BUS_STATE_ACTIVE && !running)
         {
-            bus->state = CAN_BUS_STATE_DEAD;
+            bus->state = CAN_BUS_STATE_RECOVERING;
+            bus->bus_off_recovering = 1u;
+            bus->bus_off_retry_count = 0u;
             bus->alive_prev = bus->alive_cnt;
             bus->reinit_tick = now;
         }
         /* 只有本轮启动通过、硬件运行且收到新帧，才解除CAN故障。 */
-        if (bus->state == CAN_BUS_STATE_RECOVERING && running && alive_changed)
+        if (bus->state != CAN_BUS_STATE_ACTIVE && running && alive_changed)
         {
             bus->state = CAN_BUS_STATE_ACTIVE;
+            bus->bus_off_recovering = 0u;
+            bus->bus_off_retry_count = 0u;
         }
 
-        /* 失败或启动后无反馈，均保持100ms间隔继续尝试。 */
-        if (bus->state != CAN_BUS_STATE_ACTIVE && now - bus->reinit_tick >= CAN_BUS_REINIT_MS)
+        /* 运行期按CKP的10/20/40/...ms退避，启动初始化失败仍沿用原重试。 */
+        if (bus->bus_off_recovering)
+        {
+            if (bus->bus_off_retry_count >= CAN_BUS_BO_RETRY_MAX)
+            {
+                bus->state = CAN_BUS_STATE_DEAD;
+            }
+            else
+            {
+                uint32_t delay = CAN_BUS_BO_BASE_MS << bus->bus_off_retry_count;
+                if (delay > CAN_BUS_BO_MAX_MS) { delay = CAN_BUS_BO_MAX_MS; }
+                if (now - bus->reinit_tick >= delay) { Can_Bus_BusOff_Recover(i, now); }
+            }
+        }
+        else if (bus->failed_step != 0u && bus->state != CAN_BUS_STATE_ACTIVE && now - bus->reinit_tick >= CAN_BUS_REINIT_MS)
         {
             Can_Bus_Recover(i, now);
             all_ok = false;
@@ -425,12 +502,9 @@ bool Can_Bus_Online(bool expect_traffic)
 
         if (!expect_traffic)
         {
-            if (bus->state == CAN_BUS_STATE_ACTIVE)
-            {
-                bus->alive_prev = bus->alive_cnt;
-            }
+            bus->alive_prev = bus->alive_cnt;
             bus->dead_since = now;
-            if (bus->state != CAN_BUS_STATE_ACTIVE)
+            if (bus->state == CAN_BUS_STATE_DEAD)
             {
                 all_ok = false;
             }
@@ -438,13 +512,14 @@ bool Can_Bus_Online(bool expect_traffic)
         }
 
         /* RX 看门狗 */
-        if (alive_changed && bus->state == CAN_BUS_STATE_ACTIVE)
+        if (alive_changed)
         {
             bus->alive_prev = bus->alive_cnt;
             bus->dead_since = now;
         }
         else if (now - bus->dead_since > CAN_BUS_DEAD_MS)
         {
+            all_ok = false;
             if (bus->state == CAN_BUS_STATE_ACTIVE)
             {
                 bus->state = CAN_BUS_STATE_DEAD;
@@ -453,14 +528,11 @@ bool Can_Bus_Online(bool expect_traffic)
             }
         }
 
-        if (bus->state != CAN_BUS_STATE_ACTIVE)
+        if (now - bus->tx_feed_tick > CAN_BUS_TX_DEAD_MS) { all_ok = false; }
+        if (bus->state == CAN_BUS_STATE_DEAD)
         {
             all_ok = false;
         }
-    }
-    if (!all_ok && now - last_hard_reset_tick >= CAN_BUS_HARD_RESET_MS)
-    {
-        Can_Bus_Hard_Recover(now);
     }
     return all_ok;
 }
