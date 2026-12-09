@@ -64,7 +64,12 @@ def penalties(env):
     excess = pitch - pitch.clamp(low, high)
     ratio = profile['pitch_inner_ratio']
     # 区间内弱罚真实pitch；越界部分二次增长，边界处不跳变。
-    return dict(roll=roll.square(), pitch=ratio * pitch.square() + (1. - ratio) * excess.square())
+    pitch_sq = pitch.square()
+    penalty = ratio * pitch_sq + (1. - ratio) * excess.square()
+    if getattr(getattr(env, 'cfg', None), 'walk_parking_fix', False):
+        from .parking_fix import zero_command
+        penalty = torch.where(zero_command(env.commands), pitch_sq, penalty)
+    return dict(roll=roll.square(), pitch=penalty)
 
 
 def reward_names(record):

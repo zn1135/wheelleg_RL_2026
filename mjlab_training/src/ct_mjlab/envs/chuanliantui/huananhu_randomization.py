@@ -17,6 +17,7 @@ import torch
 from mjlab.managers.event_manager import EventTermCfg, RecomputeLevel, requires_model_fields
 
 from .model import ACTUATED_JOINTS, GAS_SPRING_JOINTS
+from .real_car_manager_plant import randomize_shared_base
 
 
 class HuananhuRandomization:
@@ -73,17 +74,20 @@ def _material(env, state, name, geom_ids, static_range, dynamic_range):
 @requires_model_fields(
     "body_mass", "body_inertia", "body_ipos", "geom_friction", "geom_solref",
     "dof_frictionloss", "dof_damping", recompute=RecomputeLevel.set_const)
-def randomize_at_startup(env, env_ids):
+def randomize_at_startup(env, env_ids, real_car_plant=False):
     state = HuananhuRandomization(env)
     env._huananhu_randomization = state
     ids = state.body_ids
-    env.sim.model.body_mass[:, ids] = env.sim.get_default_field("body_mass")[ids] * state.mass_scales
-    # Scaling mass recomputes inertia at fixed density shape in the source. Its
-    # additional independent base/wheel inertia events are explicitly disabled.
-    env.sim.model.body_inertia[:, ids] = (
-        env.sim.get_default_field("body_inertia")[ids] * state.mass_scales[..., None])
-    env.sim.model.body_ipos[:, state.base_id] = (
-        env.sim.get_default_field("body_ipos")[state.base_id] + state.com_offset)
+    if real_car_plant:
+        # Keep the previous relative spread and centre the base density scale on 1.
+        state.mass_scales[:, state.base_local_id] /= (.9 + 1.3) / 2
+        randomize_shared_base(env, state, state.mass_scales)
+    else:
+        env.sim.model.body_mass[:, ids] = env.sim.get_default_field("body_mass")[ids] * state.mass_scales
+        env.sim.model.body_inertia[:, ids] = (
+            env.sim.get_default_field("body_inertia")[ids] * state.mass_scales[..., None])
+        env.sim.model.body_ipos[:, state.base_id] = (
+            env.sim.get_default_field("body_ipos")[state.base_id] + state.com_offset)
     _material(env, state, "base", state.base_geom_ids, (.01, .1), (.01, .1))
     _material(env, state, "wheel", state.wheel_geom_ids, (.5, 1.2), (.4, 1.))
 
@@ -106,9 +110,9 @@ def randomize_at_startup(env, env_ids):
             motor = 0 if name in ('lf0','rf0') else 1
             nominal_dry = load.p['static_nm'][motor]
             nominal_viscous = load.p['damping_nms_rad'][motor]
-        env.sim.model.dof_frictionloss[:, dof] = (
-            nominal_dry
-            + torch.empty(env.num_envs, device=env.device).uniform_(*dry))
+        if not (real_car_plant and name in ('lf0','lf00','rf0','rf00')):
+            env.sim.model.dof_frictionloss[:, dof] = (
+                nominal_dry + torch.empty(env.num_envs, device=env.device).uniform_(*dry))
         env.sim.model.dof_damping[:, dof] = (
             nominal_viscous
             + torch.empty(env.num_envs, device=env.device).uniform_(*viscous))

@@ -23,7 +23,7 @@ def source_fingerprint():
     paths += sorted((ROOT/'scripts/agent/fudan_ppo_step').glob('*.py'))
     paths += sorted((ROOT/'resources/robots/chuanliantui_new_1/mjlab').glob('*'))
     paths += sorted((ROOT/'resources/robots/chuanliantui_new_1/meshes').glob('*'))
-    paths += [ROOT/'sim2sim/rmuc2027_arena.py', ROOT/'scripts/agent/motion/acceptance.py',
+    paths += [ROOT/'sim2sim/rmuc2027_arena.py', ROOT/'sim2sim/step_playground.py', ROOT/'scripts/agent/motion/acceptance.py',
               ROOT/'scripts/agent/motion/assess.py']
     return hashlib.sha256(b''.join(str(p.relative_to(ROOT)).encode()+p.read_bytes()
                           for p in paths if p.is_file())).hexdigest()
@@ -43,7 +43,7 @@ def static_checks(output):
     assert cfg.rewards.scales is not old.rewards.scales
     assert hashlib.sha256((ROOT/SOURCE).read_bytes()).hexdigest() == SOURCE_SHA
     policy = make_network()
-    report = initialize_policy(policy, ROOT/SOURCE, cfg)
+    report = initialize_policy(policy, ROOT/SOURCE, FudanStepCfg(real_plant_training=True))
     reference, _ = load_policy(ROOT/SOURCE)
     torch.manual_seed(31001)
     obs, history = torch.randn(100, 25), torch.randn(100, 125)
@@ -278,7 +278,7 @@ def logging_checks(output):
                 scope='Synthetic logger fixture; no training update')
 
 
-def contact_friction(env):
+def contact_friction(env, *, include_range=False):
     sim=env.env.sim;model=sim.mj_model
     terrain=model.body('terrain').id
     count=int(sim.wp_data.nacon.numpy()[0])
@@ -289,7 +289,11 @@ def contact_friction(env):
     expected=env.env._fudan_parameters['friction'].cpu().numpy()[worlds[mask],None]
     err=float(np.max(np.abs(actual-expected))) if len(actual) else 0.
     assert err<1e-6
-    return dict(contacts=int(mask.sum()),max_error=err)
+    result = dict(contacts=int(mask.sum()),max_error=err)
+    if include_range:
+        result['contact_range'] = [float(actual.min()),float(actual.max())] if len(actual) else None
+        result['contact_worlds'] = np.unique(worlds[mask]).tolist()
+    return result
 
 
 def gpu_checks(args, report):
@@ -298,7 +302,9 @@ def gpu_checks(args, report):
         return check_exploration(args,report)
     from ct_mjlab.envs.chuanliantui.fudan_ppo_step.env import StepEnv
     from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import StepRunner
-    cfg=FudanStepCfg();env=None;runner=None;viewer=None
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
+    cfg=FudanStepCfg(real_plant_training=True);env=None;runner=None;viewer=None
+    configure_dr_scale(cfg,args.dr_scale)
     if args.friction is not None:
         cfg.domain_rand.ground_friction_range=[args.friction,args.friction]
     torch.set_num_threads(1)
@@ -525,11 +531,15 @@ def main():
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--gpu',action='store_true')
     parser.add_argument('--num-envs',type=int,default=20)
+    parser.add_argument('--dr-scale',type=float,default=1.)
     parser.add_argument('--steps',type=int,default=200)
     parser.add_argument('--deadline',type=float)
     parser.add_argument('--friction',type=float,choices=(.4,1.2))
     parser.add_argument('--viewer',action='store_true',help='Show the actual GPU states in Viser')
-    parser.add_argument('--timed-restart', action='store_true', help='Check the v12 timed-restart recipe')
+    recipes = parser.add_mutually_exclusive_group()
+    recipes.add_argument('--symmetric-wait-turn', action='store_true', help='Check the v13 symmetric-wait and flat-turn recipe')
+    recipes.add_argument('--turn-friction', action='store_true', help='Check the v14 normal-turn and wide-friction recipe')
+    recipes.add_argument('--timed-restart', action='store_true', help='Check the v12 timed-restart recipe')
     parser.add_argument('--port',type=int,default=8791)
     args=parser.parse_args()
     if args.gpu and args.deadline is None:parser.error('--gpu requires --deadline')

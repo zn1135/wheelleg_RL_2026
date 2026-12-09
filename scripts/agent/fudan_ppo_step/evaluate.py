@@ -8,7 +8,8 @@ import time
 from unittest.mock import patch
 import numpy as np
 import torch
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, FudanStepCfg, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, RECIPE, FudanStepCfg, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_motor import configure_checkpoint_response
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.env import StepEnv
 from ct_mjlab.fudan_ppo_walk.policy import load_policy
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import validate_source
@@ -125,16 +126,24 @@ def main():
     a=p.parse_args()
     if a.batch_size<1 or a.seconds<=0 or a.limit is not None and a.limit<1:p.error('Positive bounds required')
     a.output.mkdir(parents=True,exist_ok=False);(a.output/'traces').mkdir()
-    cases=samples()[:a.limit];cfg=FudanStepCfg();cfg.step.curriculum=False
+    cases=samples()[:a.limit]
+    torch.set_num_threads(1)
+    policy,saved=load_policy(a.checkpoint,device='cuda:0')
+    saved_recipe=saved.get('training_recipe',{})
+    cfg=FudanStepCfg(saved_recipe.get('step',{}).get('version',RECIPE))
+    for key in ('sim','control','domain_rand'):
+        for field,value in saved_recipe.get(key,{}).items():
+            setattr(getattr(cfg,key),field,value)
+    configure_checkpoint_response(cfg,saved)
+    cfg.step.curriculum=False
+    validate_source(saved,cfg)
     report=dict(task=TASK,backend='mujoco_warp_gpu',samples=cases,duration_s=a.seconds,dt=.01,
         recipe=recipe_record(cfg),checkpoint_sha256=hashlib.sha256(a.checkpoint.read_bytes()).hexdigest(),
         optimizer_updates=0,physics_steps=0,world_physics_transitions=0,policy_batch_calls=0,
         trace_sha256={},source_fingerprint=source_fingerprint())
-    cohort=hashlib.sha256();env=None;torch.set_num_threads(1)
+    cohort=hashlib.sha256();env=None
     try:
         with patch('torch.optim.Adam.step',side_effect=AssertionError('Evaluation cannot train')):
-            policy,saved=load_policy(a.checkpoint,device='cuda:0')
-            validate_source(saved,cfg)
             for start in range(0,len(cases),a.batch_size):
                 if time.time()>=a.deadline:raise TimeoutError('Evaluation budget expired')
                 batch=cases[start:start+a.batch_size];n=len(batch)

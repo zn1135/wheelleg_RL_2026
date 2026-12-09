@@ -1,0 +1,25 @@
+{
+  "geometry_source": "positive_x/center",
+  "measurement_sha256": "7576ba57b3b877f1041e5f7c652546117e939dbd7d936fe9bad74868410798bf",
+  "approach_length_m": 1.7174843749999997,
+  "lip_thickness_m": 0.1549999999999998,
+  "lip_rise_m": 0.05250649464643109,
+  "drop_m": 0.15005132285346945,
+  "low_platform_m": 0.20244945492280508,
+  "width_m": 3.002,
+  "landing_depth_m": 0.8000000000000007,
+  "upper_crown_grade": 0.026182122764117466,
+  "floor_crown_grade": 0.021203993666637055,
+  "apron_taper": {
+    "left": [
+      0.3504408122305325,
+      -0.8592188324315435
+    ],
+    "right": [
+      0.39368800334675225,
+      0.5656433023999359
+    ]
+  },
+  "outer_contact": "vertical_drop",
+  "measured_center_flat_length_m": 1.4775390905777979
+}

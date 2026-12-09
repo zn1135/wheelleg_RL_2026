@@ -11,6 +11,7 @@ import torch
 from mjlab.managers.event_manager import RecomputeLevel, requires_model_fields
 
 from .standup_mdp import STABLE_DURATION_S
+from .real_car_manager_plant import randomize_shared_base
 
 
 def restitution_to_solref(restitution: torch.Tensor) -> torch.Tensor:
@@ -109,20 +110,23 @@ def get_state(env) -> StandupRandomization:
 
 
 @requires_model_fields("body_mass", "body_inertia", "body_ipos", "geom_friction",
-                       "geom_solref", recompute=RecomputeLevel.set_const)
-def randomize_at_startup(env, env_ids):
+                       "geom_solref", "dof_frictionloss", recompute=RecomputeLevel.set_const)
+def randomize_at_startup(env, env_ids, real_car_plant=False):
     state = StandupRandomization(env)
     env._standup_randomization = state
     ids = state.body_ids
-    mass = env.sim.get_default_field("body_mass")[ids].expand(env.num_envs, -1).clone()
-    mass[:, state.base_local_id] += state.added_base_mass
-    env.sim.model.body_mass[:, ids] = mass * state.density_scales
-    env.sim.model.body_inertia[:, ids] = (
-        env.sim.get_default_field("body_inertia")[ids] * state.density_scales[..., None]
-    )
-    env.sim.model.body_ipos[:, state.base_id] = (
-        env.sim.get_default_field("body_ipos")[state.base_id] + state.com_offset
-    )
+    if real_car_plant:
+        randomize_shared_base(env, state, state.density_scales)
+    else:
+        mass = env.sim.get_default_field("body_mass")[ids].expand(env.num_envs, -1).clone()
+        mass[:, state.base_local_id] += state.added_base_mass
+        env.sim.model.body_mass[:, ids] = mass * state.density_scales
+        env.sim.model.body_inertia[:, ids] = (
+            env.sim.get_default_field("body_inertia")[ids] * state.density_scales[..., None]
+        )
+        env.sim.model.body_ipos[:, state.base_id] = (
+            env.sim.get_default_field("body_ipos")[state.base_id] + state.com_offset
+        )
     geoms = state.collision_geom_ids
     # Priority=1 is set by the standup EntityCfg. It prevents MuJoCo's max rule
     # from suppressing the low-friction branch against the 0.4 floor.

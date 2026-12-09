@@ -3,6 +3,23 @@ import numpy as np
 import torch
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import LANDING
 
+REAL_HANDOFF_MS = (80,120,150)
+
+
+def summarize_switch(states, modes, touchdown, dt_ms=10):
+    """Measure the actual first WALK policy tick and its following half second."""
+    jump = np.flatnonzero(modes)
+    if not len(jump) or touchdown < 0 or jump[-1]+1 >= len(states):
+        return None
+    tick = int(jump[-1]+1)
+    count = 500//dt_ms
+    post = states[tick+1:tick+count+1]
+    return dict(switch_policy_tick=tick, since_contact_tick_ms=(tick-touchdown-1)*dt_ms,
+        min_leg_m=float(states[tick,0]), abs_pitch_rad=float(abs(states[tick,1])),
+        abs_gyro_y_rad_s=float(abs(states[tick,2])),
+        post_500ms_abs_pitch_rad=float(abs(post[:,1]).max()) if len(post)==count else None,
+        post_500ms_abs_roll_rad=float(abs(post[:,3]).max()) if len(post)==count else None)
+
 
 class LandingHandoff:
     def __init__(self, started, buffer_ticks=None):

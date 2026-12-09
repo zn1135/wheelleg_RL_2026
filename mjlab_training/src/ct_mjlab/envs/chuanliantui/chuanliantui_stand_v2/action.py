@@ -33,6 +33,8 @@ class StandV2PdAction(HuananhuPdAction):
             self.action_delay_steps.copy_(torch.empty(self.num_envs, device=self.device)
                 .uniform_(0., .010 / env.physics_dt).round().long())
         self.wheel_action_delay_steps.copy_(self.action_delay_steps)
+        if self.hip_torque_response_enabled:
+            self.action_delay_steps.zero_()
 
     def process_actions(self, actions):
         # Latch before physics increments episode_length_buf (avoid a boundary leak).
@@ -46,3 +48,5 @@ class StandV2PdAction(HuananhuPdAction):
         ChuanliantuiPdAction.reset(self, env_ids)
         ids = slice(None) if env_ids is None else env_ids
         self._motor_response_torque[ids] = 0.
+        self._share_spring_force_bias(ids)
+        self._reset_hip_torque_response(ids)

@@ -126,6 +126,10 @@ def capacity(args):
             except AssertionError as exc:assert str(exc)=='Remote capacity must not update'
             else:raise AssertionError('Expected Adam boundary interception')
             assert all(torch.equal(value,frozen[name]) for name,value in runner.policy.state_dict().items())
+            if hasattr(env, 'align_totals'):
+                # 该值只在实际平地教师损失 backward 完成后更新。
+                assert torch.isfinite(torch.tensor(runner.flat_preservation_last)) and runner.flat_preservation_last > 0
+                result['flat_anchor_backward_loss'] = runner.flat_preservation_last
             learning_rates=[]
             for before,opt in zip(optimizer_before,(runner.alg.optimizer,runner.alg.extra_optimizer)):
                 after=opt.state_dict()

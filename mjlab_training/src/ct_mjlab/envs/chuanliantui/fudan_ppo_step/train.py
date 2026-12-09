@@ -4,7 +4,10 @@ import time
 import torch
 from ct_mjlab.envs import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot, sha
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, SOURCE, SOURCE_SHA, TIMED_RECIPE, FudanStepCfg, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import (
+    TASK, SOURCE, SOURCE_SHA, TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, FudanStepCfg, recipe_record,
+)
 
 
 def train(args):
@@ -27,8 +30,10 @@ def train(args):
     if args.seed is not None:
         train_cfg.seed = args.seed
     proof = json.loads(args.precheck.read_text())
-    if proof.get('recipe', {}).get('step', {}).get('version') == TIMED_RECIPE:
-        cfg = FudanStepCfg(TIMED_RECIPE)
+    version = proof.get('recipe', {}).get('step', {}).get('version')
+    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE):
+        cfg = FudanStepCfg(version, real_plant_training=True)
+    configure_dr_scale(cfg, args.dr_scale)
     if (not proof.get('passed') or proof.get('kind') != 'step_gpu_precheck' or
             proof.get('recipe') != recipe_record(cfg) or proof.get('num_envs') != 20 or
             proof.get('physics_steps', 0) < 2000 or proof.get('optimizer_updates') != 0):
@@ -38,7 +43,7 @@ def train(args):
         raise ValueError('Step precheck source differs from the current implementation')
     source = args.ppo_init or SOURCE
     if not args.resume and not args.ppo_init and sha(source) != SOURCE_SHA:
-        raise ValueError('Default3000 initialization SHA differs')
+        raise ValueError('Default SYSID-3000 initialization SHA differs')
     args.log_dir.mkdir(parents=True, exist_ok=False)
     snapshot(args.log_dir)
     torch.set_num_threads(1)

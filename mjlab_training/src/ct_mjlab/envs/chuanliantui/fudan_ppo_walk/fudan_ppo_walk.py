@@ -234,6 +234,10 @@ def randomize(env, env_ids):
         hip_dofs = [model.joint(f'robot/{MOTORS[i]}').dofadr[0] for i in LEGS]
         env.sim.model.dof_frictionloss[:, hip_dofs] = torch.empty(n, 4, device=device).uniform_(*hip_friction)
     env._fudan_parameters = dict(base_mass=mass[:, local], com=com, friction=friction, restitution=restitution)
+    if getattr(env.cfg._fudan_task_cfg, 'walk_parking_fix', False):
+        pitch_scale = torch.empty(n, device=device).uniform_(*domain.base_pitch_inertia_scale_range)
+        env.sim.model.body_inertia[:, base, 1] *= pitch_scale
+        env._fudan_parameters['base_pitch_inertia_scale'] = pitch_scale
 
 
 def spring_force_spec(spec_fn, limit):
@@ -566,6 +570,9 @@ class FudanEnv:
             collision=torch.zeros_like(error),
             dof_pos_limits=limit
         )
+        if getattr(self.cfg, 'walk_parking_fix', False):
+            from .parking_fix import rewards
+            raw.update(rewards(self, action))
         # 高度项的上限随权重增加，其余奖励仍保持原来的±dt限幅。
         terms = {k: (v * self.cfg.rewards.scales[k] * self.dt).clamp(
             -self.dt, self.dt * self.cfg.rewards.scales[k] if k=='base_height' else self.dt) for k, v in raw.items()}

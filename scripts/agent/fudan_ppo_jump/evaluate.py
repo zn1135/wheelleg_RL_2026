@@ -9,7 +9,7 @@ import numpy as np
 import torch
 
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import (BAR_DEPTH, BAR_HALF_WIDTH, BAR_X,
-    HEIGHTS, JUMP_TICKS, LANDING, LANDING_RECIPES, TASK, TRIGGER, jump_config)
+    HEIGHTS, JUMP_TICKS, LANDING, LANDING_RECIPES, REAL_HANDOFF_RECIPE, TASK, TRIGGER, jump_config)
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.env import JumpEnv
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.train import load_jump_policy
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
@@ -17,7 +17,7 @@ from ct_mjlab.fudan_ppo_walk.policy import load_policy
 from ct_mjlab.utils.task_registry import ROOT
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha
 from scripts.agent.motion.acceptance import envelope
-from .handoff import LandingHandoff
+from .handoff import LandingHandoff, REAL_HANDOFF_MS, expected_landing_mode, summarize_switch
 from .media import render
 from .scoring import score
 
@@ -32,6 +32,10 @@ PROTOCOL = dict(distance_model='horizontal_forward_ray_to_front_face', version='
 LANDING_PROTOCOL = dict(PROTOCOL, version='jump-bar-gpu-landing-v2',
     jump_policy_steps=None, air_ticks=LANDING['air_ticks'], buffer_ticks=LANDING['buffer_ticks'],
     max_jump_ticks=LANDING['max_jump_ticks'])
+REAL_HANDOFF_PROTOCOLS = {
+    ms:dict(LANDING_PROTOCOL,version='jump-bar-gpu-real-handoff-v7',buffer_ticks=ms//10)
+    for ms in REAL_HANDOFF_MS
+}
 
 
 def case_id(height, idx):
@@ -47,9 +51,9 @@ def digest_arrays(*arrays):
 
 
 def policies(checkpoint, device):
-    jump, jump_saved = load_jump_policy(checkpoint, device)
     if sha(WALK) != WALK_SHA:
         raise ValueError('Default 6838 walking model checksum differs')
+    jump, jump_saved = load_jump_policy(checkpoint, device)
     walk, walk_saved = load_policy(WALK,device=device)
     if walk_saved['iterations'] != 6838 or walk_saved.get('reset_contract') != RESET_CONTRACT:
         raise ValueError('Unexpected walking baseline')
@@ -72,8 +76,8 @@ def bar_distance(env):
 
 
 @torch.inference_mode()
-def collect_height(output, height, walk, jump, device, *, landing_handoff=False):
-    cfg = jump_config()
+def collect_height(output, height, walk, jump, device, *, landing_handoff=False, handoff_ms=None, legacy_plant=False):
+    cfg = jump_config(real_handoff=handoff_ms is not None, legacy_plant=legacy_plant)
     env = JumpEnv(WORLDS,SEED,device,False,cfg=cfg,bar_height=height)
     try:
         model = env.env.sim.mj_model
@@ -90,10 +94,12 @@ def collect_height(output, height, walk, jump, device, *, landing_handoff=False)
         env._history_needs_fill.zero_()
         initial = [a.cpu().numpy().copy() for a in (env.env.sim.data.qpos,env.env.sim.data.qvel,history)]
         tick_started = torch.full((WORLDS,),-1,device=device)
-        handoff = LandingHandoff(tick_started) if landing_handoff else None
+        buffer_ticks = None if handoff_ms is None else handoff_ms//10
+        handoff = LandingHandoff(tick_started,buffer_ticks) if landing_handoff else None
         alive = torch.ones(WORLDS,dtype=torch.bool,device=device)
         counts = np.zeros(WORLDS,dtype=int)
         frames, traces, distances, modes, commands = [], [], [], [], []
+        switch_states = []
         for tick in range(STEPS):
             distance = bar_distance(env)
             activate = alive & (tick_started < 0) & (distance > 0) & (distance < TRIGGER)
@@ -107,6 +113,8 @@ def collect_height(output, height, walk, jump, device, *, landing_handoff=False)
             jump_action, _ = jump.act_inference(obs,history)
             if tick%4 == 0:
                 frames.append(env.env.sim.data.qpos.cpu().numpy().copy())
+            if handoff_ms is not None:
+                switch_states.append(env.handoff_state().cpu().numpy())
             counts += alive.cpu().numpy()
             distances.append(distance.cpu().numpy())
             modes.append(active.cpu().numpy())
@@ -130,6 +138,7 @@ def collect_height(output, height, walk, jump, device, *, landing_handoff=False)
                 env.commands[:] = env.commands.new_tensor(COMMAND)
         trace = np.concatenate(traces)
         modes, distances, commands, frames = map(np.asarray,(modes,distances,commands,frames))
+        switch_states = np.asarray(switch_states)
         reports, initial_ids = {}, []
         videos = {}
         examples = set()
@@ -140,9 +149,10 @@ def collect_height(output, height, walk, jump, device, *, landing_handoff=False)
             path = output/(key+'.npz')
             state, mode, distance = trace[:count*10,idx], modes[:count,idx], distances[:count,idx]
             poses = frames[:(count+3)//4,idx]
+            extra = {} if handoff_ms is None else dict(handoff_states=switch_states[:count,idx])
             np.savez_compressed(path,trace=state,mode=mode,distance=distance,
-                command=commands[:count,idx],qpos0=qpos,qvel0=qvel,history0=hist,poses_25fps=poses)
-            outcome = score(state,mode,distance,height,landing_handoff=landing_handoff)
+                command=commands[:count,idx],qpos0=qpos,qvel0=qvel,history0=hist,poses_25fps=poses,**extra)
+            outcome = score(state,mode,distance,height,landing_handoff=landing_handoff,buffer_ticks=buffer_ticks)
             reason = outcome['reason']
             video = None
             if reason not in examples:
@@ -151,21 +161,27 @@ def collect_height(output, height, walk, jump, device, *, landing_handoff=False)
                 examples.add(reason)
                 videos[reason] = video
             reports[key] = dict(sha256=sha(path), initial_sha256=initial_ids[-1], video=videos[reason])
+            if handoff_ms is not None:
+                reports[key]['handoff'] = summarize_switch(extra['handoff_states'],mode,int(handoff.touchdown[idx]))
         return reports, initial_ids
     finally:
         env.close()
 
 
-def collect(checkpoint, output, device, *, landing_handoff=False):
+def collect(checkpoint, output, device, *, landing_handoff=False, handoff_ms=None):
     if not device.startswith('cuda'):
         raise ValueError('Use the MuJoCo Warp CUDA backend')
     walk,jump,saved = policies(checkpoint,device)
     output.mkdir(parents=True, exist_ok=False)
-    landing_handoff = landing_handoff or saved['jump_recipe'] in LANDING_RECIPES
-    protocol = LANDING_PROTOCOL if landing_handoff else PROTOCOL
+    if handoff_ms is None and saved['jump_recipe'] == REAL_HANDOFF_RECIPE:
+        handoff_ms = 80
+    landing_handoff = landing_handoff or handoff_ms is not None or saved['jump_recipe'] in LANDING_RECIPES
+    protocol = REAL_HANDOFF_PROTOCOLS[handoff_ms] if handoff_ms is not None else (
+        LANDING_PROTOCOL if landing_handoff else PROTOCOL)
     record = dict(task=TASK, protocol=protocol, backend='mujoco_warp_gpu', device=device,
         gpu=torch.cuda.get_device_name(device), walk_sha256=sha(WALK), jump_sha256=sha(checkpoint),
-        jump_iterations=saved['iterations'], optimizer_updates=0, cases={})
+        jump_iterations=saved['iterations'], optimizer_updates=0, cases={},
+        physical_wheel_model=saved.get('physical_wheel_model'))
     record['source_sha256'] = {str(p.relative_to(ROOT)): sha(p) for p in (
         Path(__file__).resolve(), Path(__file__).with_name('scoring.py').resolve(),
         Path(__file__).with_name('handoff.py').resolve(),
@@ -175,7 +191,8 @@ def collect(checkpoint, output, device, *, landing_handoff=False):
     manifest = output/'protocol.json'
     manifest.write_text(json.dumps(record,indent=2))
     for height in HEIGHTS:
-        cases,starts = collect_height(output,height,walk,jump,device,landing_handoff=landing_handoff)
+        cases,starts = collect_height(output,height,walk,jump,device,landing_handoff=landing_handoff,handoff_ms=handoff_ms,
+                                      legacy_plant=saved['jump_config']['sim']['wheel_model']=='mechanical')
         if 'initial_ids' in record and starts != record['initial_ids']:
             raise ValueError('Initial states differ between bar heights')
         record.update(initial_ids=starts)
@@ -186,7 +203,7 @@ def collect(checkpoint, output, device, *, landing_handoff=False):
 def assess_recording(directory):
     data = json.loads((directory/'protocol.json').read_text())
     protocol=data['protocol']
-    landing_protocols=(LANDING_PROTOCOL,dict(LANDING_PROTOCOL,buffer_ticks=8))
+    landing_protocols=(LANDING_PROTOCOL,dict(LANDING_PROTOCOL,buffer_ticks=8),*REAL_HANDOFF_PROTOCOLS.values())
     landing_handoff=protocol in landing_protocols
     if (protocol not in (PROTOCOL,*landing_protocols) or data['backend'] != 'mujoco_warp_gpu' or data['task'] != TASK
             or not data['device'].startswith('cuda') or data['walk_sha256'] != WALK_SHA):
@@ -212,6 +229,13 @@ def assess_recording(directory):
                     else:
                         verdict = score(t['trace'],t['mode'],t['distance'],height,landing_handoff=landing_handoff,
                                         buffer_ticks=protocol.get('buffer_ticks'))
+                    if protocol in REAL_HANDOFF_PROTOCOLS.values():
+                        triggers = np.flatnonzero(t['mode'])
+                        if len(triggers):
+                            _, contact = expected_landing_mode(t['trace'],int(triggers[0]),protocol['buffer_ticks'])
+                        else:
+                            contact = -1
+                        verdict['handoff'] = summarize_switch(t['handoff_states'],t['mode'],contact)
             crossed = verdict['passed']
             passed = crossed and verdict['post_landing_motion']['passed']
             if crossed and not passed:
@@ -238,5 +262,6 @@ if __name__ == '__main__':
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--device',default='cuda:0')
     parser.add_argument('--landing-handoff',action='store_true',help='Replay an older Jump with touchdown handoff')
+    parser.add_argument('--handoff-ms',type=int,choices=REAL_HANDOFF_MS,help='Diagnostic interval after confirmed wheel touchdown')
     args=parser.parse_args()
-    collect(args.checkpoint,args.output,args.device,landing_handoff=args.landing_handoff)
+    collect(args.checkpoint,args.output,args.device,landing_handoff=args.landing_handoff,handoff_ms=args.handoff_ms)

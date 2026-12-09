@@ -23,6 +23,7 @@ from . import huananhu_randomization, multimode_mdp, multimode_observations, mul
 from .huananhu_env_cfg import make_huananhu_env_cfg, make_huananhu_ppo_cfg
 from .v14_observations import V14ObservationCfg
 from .model import MODEL_XML
+from .real_car_manager_plant import configure_manager_real_car_plant
 
 
 # Explicit play/check knockdowns only; training does not register this event.
@@ -76,6 +77,7 @@ def make_multimode_env_cfg(*, play=False):
         func=multimode_mdp.reset_pose, mode="reset",
         params={"ground_probability": standup_cfg.ground_start_probability})
     if not play:
+        configure_manager_real_car_plant(cfg, 'huananhu_domain_randomization')
         # Keep ordinary training disturbances; recovery handles naturally occurring falls.
         cfg.events["huananhu_velocity_push"] = EventTermCfg(
             func=huananhu_randomization.push_root_velocity, mode="interval",

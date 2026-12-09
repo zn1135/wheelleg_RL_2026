@@ -1,16 +1,22 @@
 """Flat-ground Jump policy and physical instrumentation for the obstacle replay."""
+from dataclasses import replace
 import mujoco
 import numpy as np
 import torch
 from scipy.spatial import ConvexHull
 from mjlab.envs import ManagerBasedRlEnv
+from mjlab.managers.event_manager import RecomputeLevel
 from mjlab.managers.metrics_manager import MetricsTermCfg
 from mjlab.sensor import ContactMatch, ContactSensorCfg
 from mjlab.utils.lab_api.math import quat_apply_inverse
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv, make_env_cfg
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv, PhysicalAction, make_env_cfg
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import FITTED_G1_SYMMETRIC
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.landing import Landing, install_landing_metrics
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import (BAR_DEPTH, BAR_HALF_WIDTH, BAR_X, EXTEND, FLIGHT_HEIGHT,
-                     HEIGHTS, TASK, TUCK, jump_config)
+                     HEIGHTS, TASK, TUCK, jump_config, without_clean_contact)
+
+CLEAN_CONTACT_BONUSES = ('flight', 'encourage_jump', 'line_z', 'leg_tuck',
+                         'takeoff_extend', 'base_height_flight', 'wheel_peak_gain')
 
 
 def sensor(name, bodies, secondary, *, found_only=False):
@@ -29,13 +35,99 @@ def capture_substep(physics):
     return physics.sim.data.qpos[:, 0] * 0.
 
 
+def capture_clean_contact(physics):
+    env = getattr(physics, '_jump_clean_contact_env', None)
+    if env is not None:
+        force = physics.scene['jump_ground'].data.force.norm(dim=-1)
+        env.clean_contact_hits |= force > env.clean_contact['force_threshold_n']
+    return physics.sim.data.qpos[:, 0] * 0.
+
+
+class RealHandoffAction(PhysicalAction):
+    """Limit PD requests first, then simulate only the extra forward plant lag."""
+
+    def __init__(self, cfg, env):
+        super().__init__(cfg,env)
+        self.handoff = cfg.task_cfg.sim.jump_handoff
+        n = self.num_envs
+        self.hip_delay = torch.zeros((n,4),dtype=torch.long,device=self.device)
+        self.hip_tau = self._torques.new_zeros((n,4))
+        self.hip_alpha = torch.ones_like(self.hip_tau)
+        self.hip_fifo = self._torques.new_zeros((self.handoff['hip_delay_ms'][1]+1,n,4))
+        self.hip_head = 0
+        self.applied_hip = torch.zeros_like(self.hip_tau)
+        self.adopted_hip_target = self.nominal_positions[:,self._leg_action_ids].clone()
+        self.legacy_wheel_overlay = ('wheel_noload' in self.handoff and
+                                     cfg.task_cfg.sim.wheel_model != FITTED_G1_SYMMETRIC)
+        if self.legacy_wheel_overlay:
+            self.wheel_noload = self._torques.new_full((n,2),torch.inf)
+            self.disturbances.action_steps.zero_()
+            self.disturbances.sensor_steps.zero_()
+
+    def reset(self, env_ids=None):
+        super().reset(env_ids)
+        if not hasattr(self,'hip_fifo'):
+            return
+        ids = self._env_ids if env_ids is None else self._env_ids[env_ids]
+        self.hip_fifo[:,ids] = 0.
+        self.applied_hip[ids] = 0.
+        self.adopted_hip_target[ids] = self.nominal_positions[ids][:,self._leg_action_ids]
+        if (self.cfg.reference_randomization and not self.hip_torque_response_enabled
+                and getattr(self.cfg.task_cfg, 'dr_scale', 1.) != 0.):
+            self.hip_delay[ids] = self.sample_ms('hip_delay_ms',len(ids))
+            self.hip_tau[ids] = self.sample_ms('hip_tau_ms',len(ids)).to(self.hip_tau.dtype)
+            self.hip_alpha[ids] = -torch.expm1(-1./self.hip_tau[ids])
+        if self.cfg.reference_randomization and self.legacy_wheel_overlay:
+            self.wheel_noload[ids] = self.wheel_noload.new_empty((len(ids),2)).uniform_(*self.handoff['wheel_noload'])
+            late = torch.rand(len(ids),device=self.device)>=self.handoff['immediate_action_fraction']
+            self.disturbances.action_steps[ids] = late.long()*self.cfg.pd_decimation
+            self.disturbances.sensor_steps[ids] = torch.randint(6,(len(ids),),device=self.device)
+
+    def sample_ms(self, key, count):
+        lo,hi = self.handoff[key]
+        return torch.randint(lo,hi+1,(count,4),device=self.device)
+
+    def apply_actions(self):
+        adopted = self._pd_tick == 0
+        super().apply_actions()
+        legs,wheels = self._leg_action_ids,self._wheel_action_ids
+        if adopted:
+            center = self._reference_pos[:,legs]
+            self.adopted_hip_target.copy_(
+                (self.nominal_positions[:,legs]+self.cfg.leg_position_scale*self._control_actions[:,legs])
+                .clamp(center-3.14,center+3.14))
+        if self.hip_torque_response_enabled:
+            self.applied_hip.copy_(self._motor_response_torque[:,legs])
+        else:
+            self.hip_head = (self.hip_head+1)%len(self.hip_fifo)
+            self.hip_fifo[self.hip_head].copy_(self._torques[:,legs])
+            slots = (self.hip_head-self.hip_delay)%len(self.hip_fifo)
+            delayed = self.hip_fifo.gather(0,slots.unsqueeze(0)).squeeze(0)
+            self.applied_hip.add_(self.hip_alpha*(delayed-self.applied_hip))
+            self._motor_response_torque[:,legs] = self.applied_hip
+            self._entity.set_joint_effort_target(self.applied_hip, joint_ids=self._physical_joint_ids[legs])
+        if self.legacy_wheel_overlay:
+            velocity = self._env.sim.data.qvel[:,self._motor_v_adr[wheels]]
+            wheel_torque = self._torques[:,wheels]
+            fraction = ((1.-velocity.abs()/self.wheel_noload)/.15).clamp(0.,1.)
+            effort = wheel_torque*torch.where(wheel_torque*velocity>0.,fraction,1.)
+            self._motor_response_torque[:,wheels] = effort
+            self._entity.set_joint_effort_target(effort, joint_ids=self._physical_joint_ids[wheels])
+
+
 class JumpEnv(FudanEnv):
     task_name = TASK
 
     def __init__(self, num_envs=20, seed=1, device='cuda:0', randomized=True,
                  cfg=None, bar_height=None, record_flat=False, **kwargs):
         cfg = jump_config() if cfg is None else cfg
+        if not randomized or getattr(cfg, 'dr_scale', 1.) == 0.:
+            cfg = without_clean_contact(cfg)
+        self.clean_contact = getattr(cfg.rewards, 'clean_contact', None)
         physical = make_env_cfg(play=not randomized, task_cfg=cfg)
+        self.real_handoff = getattr(cfg.sim,'jump_handoff',None)
+        if self.real_handoff is not None:
+            physical.actions['pd'] = replace(physical.actions['pd'],class_type=RealHandoffAction)
         physical.scene.num_envs, physical.seed = num_envs, seed
         sensors = [sensor('jump_wheel', '^(lfwheel|rfwheel)$', 'terrain'),
                    sensor('jump_ground', '^(base_link|[lr]f(0|1|00|01|02|03))$', 'terrain')]
@@ -56,11 +148,27 @@ class JumpEnv(FudanEnv):
         landing_cfg = getattr(cfg.rewards,'landing',None)
         if landing_cfg:
             install_landing_metrics(physical)
+        if self.clean_contact is not None:
+            physical.metrics['jump_clean_contacts'] = MetricsTermCfg(
+                func=capture_clean_contact, per_substep=True, reduce='last')
         physical.scene.sensors = tuple(sensors)
         physics = ManagerBasedRlEnv(physical, device=device)
         try:
             super().__init__(num_envs, seed, device, randomized, physics_env=physics, cfg=cfg, **kwargs)
             self.wheel_meshes = [self._collision_mesh(body) for body in ('lfwheel','rfwheel')]
+            if self.real_handoff is not None:
+                self.speed_limit = cfg.commands.velocity_max
+                self.command_bucket = torch.zeros(num_envs,dtype=torch.long,device=device)
+                sim = self.env.sim
+                self.wheel_dofs = self.action._motor_v_adr[self.action._wheel_action_ids]
+                if self.action.legacy_wheel_overlay:
+                    sim.expand_model_fields(('dof_armature',))
+                    self.nominal_wheel_armature = sim.model.dof_armature[:,self.wheel_dofs].clone()
+                    self.wheel_armature_scale = torch.ones_like(self.nominal_wheel_armature)
+                    if randomized:
+                        scale = self.wheel_armature_scale.new_empty((num_envs,1)).uniform_(*self.real_handoff['wheel_armature'])
+                        side = self.wheel_armature_scale.new_empty((num_envs,2)).uniform_(*self.real_handoff['wheel_asymmetry'])
+                        self.set_wheel_armature(scale*side)
         except BaseException:
             physics.close()
             raise
@@ -76,9 +184,36 @@ class JumpEnv(FudanEnv):
         self.train_peak = 'wheel_peak_gain' in cfg.rewards.scales
         if self.train_peak:
             self.highest_landed_peak = self.height.new_zeros(())
+        if self.clean_contact is not None:
+            self.clean_contact_hits = torch.zeros_like(self.ground_contacts()[1], dtype=torch.bool)
+            self.clean_contact_chassis = self._collision_mesh('base_link')
+            physics._jump_clean_contact_env = self
         self.substeps = []
         if self.has_bar or record_flat:
             physics._jump_trace_env = self
+
+    def set_wheel_armature(self, scale):
+        self.wheel_armature_scale.copy_(scale)
+        self.env.sim.model.dof_armature[:,self.wheel_dofs] = self.nominal_wheel_armature*self.wheel_armature_scale
+        self.env.sim.recompute_constants(RecomputeLevel.set_const)
+
+    def resample(self, ids):
+        if self.real_handoff is None:
+            return super().resample(ids)
+        cuts = self.commands.new_tensor(self.cfg.commands.handoff_buckets).cumsum(0)[:-1]
+        bucket = torch.bucketize(torch.rand(len(ids),device=self.device),cuts)
+        self.command_bucket[ids] = bucket
+        values = self.commands.new_empty((len(ids),3))
+        cruise = self.cfg.commands.velocity_initial
+        values[:,0].uniform_(-cruise,cruise)
+        values[:,1].uniform_(*self.cfg.commands.yaw_range)
+        values[:,2].uniform_(*self.cfg.commands.height_range)
+        values[bucket==0] = self.commands.new_tensor([0.,0.,.22])
+        low = bucket==1
+        values[low,:2] = self.commands.new_empty((len(ids),2)).uniform_(-.35,.35)[low]
+        fast = bucket==3
+        values[fast,0] = self.commands.new_empty((len(ids),)).uniform_(cruise,self.speed_limit)[fast]
+        self.commands[ids] = values
 
     def _collision_mesh(self, body):
         model = self.env.sim.mj_model
@@ -106,6 +241,17 @@ class JumpEnv(FudanEnv):
         other = self.env.scene['jump_ground'].data.force.norm(dim=-1)
         return wheels, other
 
+    def local_legs(self):
+        delta = self.env.sim.data.xpos[:,self.wheel_ids]-self.env.sim.data.xanchor[:,self.hip_ids]
+        quat = self.robot.data.root_link_quat_w[:,None].expand(-1,2,-1)
+        return quat_apply_inverse(quat.reshape(-1,4),delta.reshape(-1,3)).reshape(-1,2,3)
+
+    def handoff_state(self):
+        min_leg = self.local_legs()[:,:,(0,2)].norm(dim=-1).amin(1)
+        pitch = self.gravity[:,0].clamp(-1.,1.).asin()
+        roll = torch.atan2(-self.gravity[:,1],-self.gravity[:,2])
+        return torch.stack((min_leg,pitch,self.angular[:,1],roll),dim=1)
+
     def trace_frame(self):
         wheels, other = self.ground_contacts()
         sim = self.env.sim.data
@@ -124,6 +270,8 @@ class JumpEnv(FudanEnv):
             item[ids] = 0
         if self.landing is not None:
             self.landing.reset(ids)
+        if self.clean_contact is not None:
+            self.clean_contact_hits[ids] = False
 
     def track_jumps(self, contact, flight, vz, other, bottom):
         # 先双轮承重，再向上脱离地面；出生下落不能产生起跳事件。
@@ -148,15 +296,28 @@ class JumpEnv(FudanEnv):
         self.flight_ticks *= self.in_jump
         self.peak_clearance *= self.in_jump
 
+    def apply_clean_contact(self, raw, other, supported):
+        cfg = self.clean_contact
+        hits = self.clean_contact_hits | (other > cfg['force_threshold_n'])
+        self.clean_contact_hits.zero_()
+        dirty = hits.any(-1)
+        raw['collision'] = hits.sum(-1).clamp_max(cfg['max_penalized_bodies'])
+        for name in raw:
+            if (name in CLEAN_CONTACT_BONUSES or name.startswith('landing_')) and self.cfg.rewards.scales.get(name, 0.) > 0.:
+                raw[name] = torch.where(dirty, raw[name].clamp_max(0.), raw[name])
+        # 只在支撑或擦地时拉开底盘间隙，保留空中的正常收腿。
+        clearance = self.mesh_bottom(self.clean_contact_chassis) - self.env.scene.env_origins[:, 2]
+        target = cfg['clearance_m']
+        shortage = ((target - clearance) / target).clamp(0., 1.)
+        raw['nonwheel_clearance'] = shortage.square() * (supported.any(-1) | dirty)
+
     def reward(self):
         contact, other = self.ground_contacts()
         supported = contact | self.last_contact
         self.last_contact.copy_(contact)
         flight = ~supported.any(-1)
         vz = self.robot.data.root_link_lin_vel_w[:, 2]
-        delta = self.env.sim.data.xpos[:, self.wheel_ids] - self.env.sim.data.xanchor[:, self.hip_ids]
-        quat = self.robot.data.root_link_quat_w[:, None].expand(-1, 2, -1)
-        local = quat_apply_inverse(quat.reshape(-1, 4), delta.reshape(-1, 3)).reshape(-1, 2, 3)
+        local = self.local_legs()
         length = local[:, :, (0, 2)].norm(dim=-1)
         theta = torch.atan2(local[:, :, 0], -local[:, :, 2])
         vx_err = (self.linear[:, 0] - self.commands[:, 0]).square()
@@ -187,6 +348,13 @@ class JumpEnv(FudanEnv):
                 clean_flight = self.in_jump & ~self.landing.wheel_this_step.any(-1)
                 clean_flight &= self.landing.body_this_step <= 1.
                 peak_gain = (self.peak_clearance.square() - previous_peak.square()).clamp_min(0.)
+            if self.real_handoff is not None:
+                airborne = self.in_jump & ~self.landing.wheel_this_step.any(-1) & (self.landing.body_this_step<=.1)
+                airborne &= self.landing.buffer==0
+                limit = (self.commands[:,0].abs()/self.real_handoff['wheel_radius_m']+8.).clamp(45.,60.)
+                wheel = self.env.sim.data.qvel[:,self.wheel_dofs].abs()
+                excess = (wheel-limit[:,None]).clamp_min(0.)/25.
+                raw['air_wheel_excess'] = excess.square().mean(-1).clamp_max(1.)*airborne
             landing,descending,buffering = self.landing.rewards(contact,vz,length,bottom)
             raw.update(landing)
             raw['leg_tuck'] *= ~descending & ~buffering
@@ -194,6 +362,11 @@ class JumpEnv(FudanEnv):
                 raw[name] *= ~buffering
             if self.train_peak:
                 raw['wheel_peak_gain'] = peak_gain * (clean_flight & ~buffering)
+        if self.clean_contact is not None:
+            self.apply_clean_contact(raw, other, supported)
         terms = {name: (raw[name]*scale).clamp(-2.5, 2.5)*self.dt
                  for name, scale in self.cfg.rewards.scales.items()}
+        if self.clean_contact is not None:
+            # 触地数量已限幅，保留独立的 -9 权重，避免旧裁剪抵消增罚。
+            terms['collision'] = raw['collision'] * self.cfg.rewards.scales['collision'] * self.dt
         return torch.stack(tuple(terms.values())).sum(0), terms

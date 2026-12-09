@@ -41,9 +41,11 @@ class Landing:
             self.loaded = self.armed.clone()
             self.base_mesh = env._collision_mesh('base_link')
         self.preload = cfg.get('preload')
+        self.early_handoff = 'early_handoff_ticks' in cfg
         if self.preload:
             action = env.action
-            assert not action.cfg.disturbances.action_delay and action.action_delay_steps.eq(0).all()
+            if not self.early_handoff:
+                assert (not action.cfg.disturbances.action_delay or action.hip_torque_response_enabled) and action.action_delay_steps.eq(0).all()
             assert env.cfg.control.decimation % env.cfg.control.pd_decimation == 0
             assert action._effort_limits[action._leg_action_ids].eq(40.).all()
             self.leg_motor_ids = [env.env.sim.mj_model.actuator('robot/'+n+'_motor').id
@@ -62,13 +64,17 @@ class Landing:
         early = waiting & saw_wheel & (self.buffer >= self.cfg['buffer_ticks']-1)
         a = self.env.action
         legs = a._leg_action_ids
-        center = a._reference_pos[:,legs]
-        # 本配方无延迟，策略拍末读取同一拍 PD 使用的限幅关节目标。
-        target = (a._nominal_pos[:,legs]+a.cfg.leg_position_scale*a._control_actions[:,legs]).clamp(center-3.14,center+3.14)
+        if self.early_handoff:
+            target = a.adopted_hip_target
+            torque = self.env.env.sim.data.actuator_force[:,self.leg_motor_ids]
+        else:
+            center = a._reference_pos[:,legs]
+            target = (a._nominal_pos[:,legs]+a.cfg.leg_position_scale*a._control_actions[:,legs]).clamp(center-3.14,center+3.14)
+            torque = a._torques[:,legs]
         actual = self.env.env.sim.data.qpos[:,a._motor_q_adr[legs]]
         wanted = (self.extension(actual)+cfg['lead_diff_rad']).clamp(cfg['nominal_diff_rad'],cfg['max_diff_rad'])
         err = (self.extension(target)-wanted)/cfg['sigma_diff_rad']
-        drive = self.extension(a._torques[:,legs]).amin(1)
+        drive = self.extension(torque).amin(1)
         scale = cfg['support_diff_Nm']
         return dict(landing_motor_target=torch.exp(-err.square()).amin(1)*(near|early),
             landing_drive=(drive/scale).clamp(-1.,1.)*(near|early),
@@ -134,6 +140,11 @@ class Landing:
             self.dual_this_step.zero_()
         if self.preload:
             result.update(self.preload_rewards(descending,first_impact,waiting,saw_wheel,body_touch,vz,length,bottom))
+        if self.early_handoff:
+            # 首触地拍为第0拍，机身触地也继续计罚。
+            early = waiting & ((cfg['buffer_ticks']-self.buffer) < cfg['early_handoff_ticks'])
+            result['landing_min_leg'] = ((.16-length.amin(1)).clamp_min(0.)/.04).clamp_max(1.)*early
+            result['landing_pitch_rate'] = (self.env.angular[:,1].abs()/2.5).square().clamp_max(1.)*early
         self.wheel_this_step.zero_()
         self.body_this_step.zero_()
         return result, descending, waiting

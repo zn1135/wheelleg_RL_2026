@@ -154,7 +154,7 @@ def check_timed(env, args):
         if args.viewer:
             import viser
             from mjlab.viewer.viser.scene import MjlabViserScene
-            viewer = viser.ViserServer(host='127.0.0.1', port=args.port, label='Step v12 · 20 GPU environments')
+            viewer = viser.ViserServer(host='127.0.0.1', port=args.port, label=f'{env.cfg.step.version} · 20 GPU environments')
             scene = MjlabViserScene(viewer, env.env.sim.mj_model, env.num_envs,
                 sim_model=env.env.sim.model, expanded_fields=env.env.sim.expanded_fields)
             scene.show_only_selected = False

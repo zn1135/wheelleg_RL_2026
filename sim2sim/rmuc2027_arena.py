@@ -347,6 +347,7 @@ def main():
     height_max = .35 if steps and args.step_mode else .30
     from sim2sim.step_playground import (CHECKPOINT as STEP_CHECKPOINT, layout as step_layout,
         build_model as build_step_model, ManualStepPolicies)
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import FRICTION_RECIPE
     args.checkpoint = args.checkpoint or (STEP_CHECKPOINT if steps else REGIONAL_CHECKPOINT if regional or arena_multi else CHECKPOINT)
     args.command = args.command or (0., 0., .35 if steps and args.step_mode else .26)
     if not steps and (args.walk_checkpoint is not None or args.step_mode or args.parking_checkpoint is not None):
@@ -503,7 +504,11 @@ def main():
                       f'{policy_switch.metadata["step"]["iterations"]}; release or X / PARK '
                       f'{policy_switch.metadata["parking"]["iterations"]}', flush=True)
             else:
-                print(f'STEP: arrows +/-{policy_switch.step_keyboard_speed:g}m/s, +/-0.5rad/s', flush=True)
+                if policy_switch.metadata['step']['training_recipe']['step'].get('version') == FRICTION_RECIPE:
+                    print(f'STEP: arrows +/-{policy_switch.step_keyboard_speed:g}m/s; yaw +/-2 standing, +/-1 driving',
+                          flush=True)
+                else:
+                    print(f'STEP: arrows +/-{policy_switch.step_keyboard_speed:g}m/s, +/-0.5rad/s', flush=True)
     elif args.viewer == 'viser':
         import viser
         from mjlab.viewer.viser.scene import MjlabViserScene
@@ -715,6 +720,8 @@ def main():
                     if arena_multi and policy_switch.gate is not None:
                         spin = False
                         env.command[:2] = env.command[:2].clip([-2.1, -2.], [2.1, 2.])
+                    if steps and handle is not None:
+                        policy_switch.limit_keyboard_turn(env.command)
                     if switching:
                         policy_switch.apply_step_command(env.command)
                     # 小陀螺是持续目标模式，优先于方向键；X/复位显式退出。

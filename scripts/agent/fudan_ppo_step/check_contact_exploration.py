@@ -94,8 +94,15 @@ def static_checks(output):
     assert permitted['passed'] and permitted['strict_contact_violation']
     trace['force'][650:675,:,0]=50.
     assert not score(sample,trace,duration=8.,allow_temporary_support=True)['passed']
-    policy=make_network();transfer=initialize_policy(policy,ROOT/SOURCE,cfg)
-    teacher,_=load_policy(ROOT/SOURCE,device='cpu');teacher.eval().requires_grad_(False)
+    policy=make_network()
+    transfer=initialize_policy(policy,ROOT/SOURCE,FudanStepCfg(real_plant_training=True))
+    with torch.inference_mode():
+        source,_=load_policy(ROOT/SOURCE,device='cpu')
+        assert all(torch.equal(value,source.state_dict()[key]) for key,value in policy.state_dict().items())
+    teacher_path=ROOT/cfg.step.flat_teacher_path
+    assert digest(teacher_path)==cfg.step.flat_teacher_sha256
+    initialize_policy(policy,teacher_path,cfg)
+    teacher,_=load_policy(teacher_path,device='cpu');teacher.eval().requires_grad_(False)
     runner=object.__new__(StepRunner);runner.policy=policy;runner.flat_teacher=teacher
     runner.env=SimpleNamespace(cfg=cfg)
     generator=torch.Generator().manual_seed(716)
@@ -116,19 +123,29 @@ def static_checks(output):
         stair_contacts_do_not_terminate=True,flat_contact_rule_retained=True,
         temporary_support_then_clear_stop_passes=True,continued_support_during_stop_fails=True,
         online_stop_after_historical_support_passes=True,online_stop_contact_rejected=True,
-        flat_teacher_matches_source=True,flat_only_actor_gradient=True,teacher_and_encoder_frozen_for_anchor=True,
+        flat_teacher_matches_legacy_recipe=True,new_source_state_dict_matches=True,
+        flat_only_actor_gradient=True,teacher_and_encoder_frozen_for_anchor=True,
         inherited_std=transfer['std'],optimizer_updates=0,physics_steps=0)
 
 
 def gpu_checks(args,report):
     import torch
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
     from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import FudanStepCfg,FudanStepCfgPPO,SOURCE,recipe_record
     from ct_mjlab.envs.chuanliantui.fudan_ppo_step.env import StepEnv
     from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import StepRunner
     from .check import contact_friction
     if args.num_envs!=20 or args.steps<200:raise ValueError('Use20 environments and at least200 policy steps')
-    from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import RECIPE, TIMED_RECIPE
-    cfg=FudanStepCfg(TIMED_RECIPE if args.timed_restart else RECIPE)
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import RECIPE, TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE
+    version = RECIPE
+    if args.timed_restart:
+        version = TIMED_RECIPE
+    elif args.symmetric_wait_turn:
+        version = SYMMETRIC_RECIPE
+    elif args.turn_friction:
+        version = FRICTION_RECIPE
+    cfg = FudanStepCfg(version, real_plant_training=True)
+    configure_dr_scale(cfg, getattr(args,'dr_scale',1.))
     env=None;runner=None;torch.set_num_threads(1);torch.manual_seed(716)
     try:
         env=StepEnv(20,cfg=cfg,randomized=True,seed=716)
@@ -163,6 +180,10 @@ def gpu_checks(args,report):
             report['fixed_speed']=check_commands(env)
         else:
             assert flat_max_v>2 and flat_max_yaw>1
+        if version in (SYMMETRIC_RECIPE, FRICTION_RECIPE):
+            from .prepare_symmetric_wait import check_symmetric, check_turn_sampling
+            report['symmetric_wait'] = check_symmetric(env, runner)
+            report['flat_turn_sampling'] = check_turn_sampling(env)
         obs,critic,history=env.reset()
         env.contacts.failed.fill_(True)
         with patch.object(env.env,'step',return_value=None):
@@ -178,6 +199,8 @@ def gpu_checks(args,report):
                     action,_=runner.policy.act_inference(obs,history)
                 else:action=runner.alg.act(obs,history,critic)
                 traversing=(~flat)&~env.crossed.clone()
+                if getattr(cfg.step, 'traversing_requires_motion_command', False):
+                    traversing &= env.commands[:, :2].abs().amax(-1) >= 1e-6
                 obs,critic,reward,done,info,history=env.step(action)
                 if step>=args.steps:runner.alg.process_env_step(reward,done,info,obs)
                 assert obs.shape==(20,25) and critic.shape==(20,141) and history.shape==(20,125)
@@ -188,7 +211,8 @@ def gpu_checks(args,report):
                 assert (info['terms']['reference_motion']<=.2*env.dt+1e-6).all()
                 for name in ('base_height','base_height_enhance','nominal_state','lin_vel_z'):
                     assert (info['terms'][name][traversing]==0).all()
-                friction.append(contact_friction(env));rewards.append(float(reward.mean()))
+                friction.append(contact_friction(env, include_range=args.turn_friction))
+                rewards.append(float(reward.mean()))
             runner.alg.compute_returns(torch.cat((critic,runner.policy.encode(history)),-1))
         # 执行真实PPO反向及平地模仿回调，在Adam更新边界拦截，权重保持不变。
         with patch.object(runner,'flat_preservation_loss',wraps=runner.flat_preservation_loss) as anchor:
@@ -206,6 +230,10 @@ def gpu_checks(args,report):
         with torch.inference_mode():
             before=runner.policy.act_inference(obs,history)[0];after=loaded.act_inference(obs,history)[0]
         assert torch.equal(before,after)
+        if args.turn_friction:
+            from .prepare_turn_friction import check_random_friction, check_friction_endpoints
+            report['random_friction'] = check_random_friction(env, friction)
+            report['friction_endpoints'] = check_friction_endpoints(cfg, args.deadline)
         report.update(kind='step_gpu_precheck',num_envs=20,recipe=recipe_record(cfg),optimizer_updates=0,
             physics_steps=int(env.contacts.total_ticks),rollout_steps_without_update=runner.num_steps_per_env,
             migration=transfer,all_networks_unchanged_after_rollout=True,saved_policy_load_and_fixed_inference_equal=True,

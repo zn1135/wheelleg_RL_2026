@@ -19,6 +19,10 @@ class WheellegCfg:
         self.control.nominal_leg_positions = standing_motor_positions()
         self.control.max_wheel_velocity = 58.4
         self.domain_rand.nominal_offset_range = [-.02, .02]
+        # 隔离旧车动作/传感器延迟改动，保留2027原默认延迟范围。
+        self.domain_rand.delay_ms_range = [6., 14.]
+        self.domain_rand.sensor_delay_ms_range = [2., 2.]
+        self.rewards.scales["nominal_state"] = -1.
         self.inference.checkpoint = None
         self.inference.checkpoint_sha256 = None
 
@@ -29,6 +33,7 @@ class WheellegCfgPPO:
         self.seed = 1
         self.experiment_name = TASK
         self.run_name = ""
+        self.algorithm.symmetry_loss_coef = 0.0
 
 
 def apply_low_randomization(cfg):

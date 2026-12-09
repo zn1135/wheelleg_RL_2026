@@ -1,4 +1,5 @@
 """新任务迁移所有网络，重建优化器；同配方恢复才使用原优化器。"""
+from dataclasses import replace
 import json
 from pathlib import Path
 import numpy as np
@@ -6,31 +7,43 @@ import torch
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner, sha
 from ct_mjlab.fudan_ppo_walk.policy import load_policy
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import section_dict, timing_record
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import record as wheel_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import FITTED_G1_SYMMETRIC, record as wheel_record
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_record, from_task_config
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, recipe_record
 
 
-def validate_source(saved, cfg):
+def validate_source(saved, cfg, *, allow_legacy_initialization=False):
     if (json.dumps(saved['control'], sort_keys=True) != json.dumps(section_dict(cfg.control), sort_keys=True)
             or saved['control_timing'] != timing_record(cfg)):
         raise ValueError('Initialization source physical control/timing differs')
-    if saved['physical_wheel_model'] != wheel_record(cfg.sim.wheel_model):
+    legacy_transfer = (allow_legacy_initialization and cfg.sim.wheel_model == FITTED_G1_SYMMETRIC
+                       and saved['physical_wheel_model'] == wheel_record('mechanical'))
+    if saved['physical_wheel_model'] != wheel_record(cfg.sim.wheel_model) and not legacy_transfer:
         raise ValueError('Initialization wheel physics differs')
-    if saved['reset_contract'] != RESET_CONTRACT or from_record(saved['disturbances']) != from_task_config(cfg):
+    source_delays, target_delays = from_record(saved['disturbances']), from_task_config(cfg)
+    if legacy_transfer:
+        source_delays = replace(source_delays, action_delay_ms=target_delays.action_delay_ms,
+                                sensor_delay_ms=target_delays.sensor_delay_ms)
+    scale = getattr(cfg, 'dr_scale', 1.)
+    if not legacy_transfer and allow_legacy_initialization and scale != 1. and saved.get('dr_scale') == 1.:
+        source_delays = replace(source_delays,
+            action_delay_ms=tuple(x * scale for x in source_delays.action_delay_ms),
+            sensor_delay_ms=tuple(x * scale for x in source_delays.sensor_delay_ms))
+    if saved['reset_contract'] != RESET_CONTRACT or source_delays != target_delays:
         raise ValueError('Initialization source reset/history or delays differ')
+    return legacy_transfer
 
 
 def initialize_policy(policy, path, cfg):
     source_policy, saved = load_policy(path, device=next(policy.parameters()).device)
-    validate_source(saved, cfg)
+    legacy_transfer = validate_source(saved, cfg, allow_legacy_initialization=True)
     policy.load_state_dict(source_policy.state_dict(), strict=True)
     assert all(torch.equal(value, source_policy.state_dict()[key]) for key, value in policy.state_dict().items())
     return dict(path=str(path), sha256=sha(path), source_iterations=saved['iterations'],
         inherited=['actor', 'encoder', 'critic', 'std'], std=policy.std.detach().cpu().tolist(),
         actor_parameter_max_difference=0., critic_reinitialized=False,
-        optimizers='fresh', task_iterations=0)
+        optimizers='fresh', task_iterations=0, legacy_plant_transfer=legacy_transfer)
 
 
 class StepRunner(FudanRunner):
@@ -50,7 +63,7 @@ class StepRunner(FudanRunner):
         # 加载固定教师不消耗续训刚恢复的随机数状态。
         with torch.random.fork_rng(devices=devices):
             teacher,saved=load_policy(path,device=self.device)
-        validate_source(saved,self.env.cfg)
+        validate_source(saved,self.env.cfg,allow_legacy_initialization=True)
         self.flat_teacher=teacher.eval().requires_grad_(False)
 
     def flat_preservation_loss(self,obs,history,flat):
@@ -127,6 +140,13 @@ class StepRunner(FudanRunner):
             from ct_mjlab.fudan_ppo_walk.contract import MOTORS
             for name, std in zip(MOTORS, self.policy.std.detach().tolist()):
                 self.writer.add_scalar(f'Policy/std_{name}', std, self.iteration)
+        if hasattr(self.env, 'align_totals'):
+            for bucket, (n, distance, aligned) in zip(('flat', 'pre_step', 'crossed'), self.env.align_totals.tolist()):
+                tag = f'Align/{bucket}'
+                self.writer.add_scalar(f'{tag}_samples', n, self.iteration)
+                self.writer.add_scalar(f'{tag}_wheel_dx_m', distance/n if n else float('nan'), self.iteration)
+                self.writer.add_scalar(f'{tag}_aligned_fraction', aligned/n if n else float('nan'), self.iteration)
+            self.env.align_totals.zero_()
         self.writer.add_scalar('Step/terrain_level', self.env.terrain.terrain_levels.float().mean(), self.iteration)
         self.writer.add_scalar('Step/max_terrain_level', self.env.terrain.terrain_levels.max(), self.iteration)
         # 合并已结束及在途回合，不能因失败复位把接触峰值清成零。

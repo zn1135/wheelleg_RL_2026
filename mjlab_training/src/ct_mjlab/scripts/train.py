@@ -135,7 +135,7 @@ def train_fudan(args):
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config, from_record
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.commands import command_config, LEGACY_COMMAND_SAMPLING
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, dr_record
-    from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot
+    from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha, snapshot
     if args.smp_weight is not None or any(getattr(args, name, None) for name in ('smp_prior', 'bc_init', 'ppo_init', 'phase_mix', 'wheel_std', 'bc_finetune', 'viewer')):
         raise ValueError('SMP/BC options and the generic viewer do not apply to Fudan training')
     if args.num_envs is None or args.log_dir is None or args.precheck is None:
@@ -155,6 +155,9 @@ def train_fudan(args):
     configure_dr_scale(env_cfg, getattr(args, 'dr_scale', 1.))
     if getattr(args, 'walk_antishake_10hz', False):
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.roll_antishake import configure
+        configure(env_cfg, True)
+    if getattr(args, 'walk_parking_fix', False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_fix import configure
         configure(env_cfg, True)
     if args.seed is not None:
         train_cfg.seed = args.seed
@@ -181,6 +184,12 @@ def train_fudan(args):
         raise ValueError('Physical precheck critic observation differs from training')
     if not proof['passed'] or proof.get('reset_contract') != target_reset or proof.get('kind') != 'physical-visible-precheck' or (proof.get('num_envs') != 20) or (proof.get('physics_steps', 0) <= 0):
         raise ValueError('A passed current reset/history physical precheck is required; older prechecks cannot approve this recipe')
+    if getattr(env_cfg, 'walk_parking_fix', False):
+        parking_physics = proof.get('parking_physics', {})
+        if not parking_physics.get('passed') or parking_physics.get('physics_steps', 0) < 2000:
+            raise ValueError('--walk-parking-fix requires a passed GPU low-height parking precheck')
+        if args.resume is not None and proof.get('parking_checkpoint_sha256') != sha(args.resume):
+            raise ValueError('Parking physical precheck checkpoint differs from --resume')
     if from_record(proof.get('disturbances')) != disturbances:
         raise ValueError('Physical precheck disturbance settings differ from the requested training settings')
     if proof.get('command_sampling', LEGACY_COMMAND_SAMPLING) != command_config(env_cfg):
@@ -265,6 +274,7 @@ def main(argv=None):
         (('--precheck',), dict(type=Path, default=None)),
         (('--dr-scale',), dict(type=float, default=1., help='Fudan old-car tasks: scale physical randomization, noise and both delay ranges')),
         (('--walk-antishake-10hz',), dict(action='store_true', help='Walk-only training gyro perturbation and stronger action smoothing')),
+        (('--walk-parking-fix',), dict(action='store_true', help='Walk-only parking rewards, height range and pitch inertia randomization')),
         (('--terrain',), dict(choices=('plane', 'regions'), default=None,
                              help='Fudan walk: explicit flat or continuous pyramid/rough regions')),
         (('--critic-height-scan',), dict(action='store_true',
@@ -305,6 +315,8 @@ def main(argv=None):
         raise SystemExit('--dr-scale requires a Fudan old-car task')
     if args.walk_antishake_10hz and args.task != 'fudan_ppo_walk':
         raise SystemExit('--walk-antishake-10hz requires --task fudan_ppo_walk')
+    if args.walk_parking_fix and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-parking-fix requires --task fudan_ppo_walk')
     if args.restore_randomization and args.task != '2027_wheelleg_walk':
         raise SystemExit('--restore-randomization requires --task 2027_wheelleg_walk')
     if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', '2027_wheelleg_walk'):

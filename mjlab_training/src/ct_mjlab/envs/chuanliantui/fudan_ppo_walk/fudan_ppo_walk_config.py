@@ -248,10 +248,14 @@ def section_dict(section):
 
 
 def without_real_car_training_plant(cfg):
-    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False):
+    parking = getattr(cfg, 'walk_parking_fix', False)
+    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False) and not parking:
         return cfg
     from copy import deepcopy
     cfg = deepcopy(cfg)
+    if parking:
+        from .parking_fix import configure
+        configure(cfg, False)
     if getattr(cfg, 'walk_antishake_10hz', False):
         from .roll_antishake import configure
         configure(cfg, False)
@@ -274,6 +278,9 @@ def configure_dr_scale(cfg, scale):
     cfg.dr_scale = scale
     if scale == 0. and getattr(cfg, 'walk_antishake_10hz', False):
         from .roll_antishake import configure
+        configure(cfg, False)
+    if scale == 0. and getattr(cfg, 'walk_parking_fix', False):
+        from .parking_fix import configure
         configure(cfg, False)
     if scale == 1.:
         return
@@ -301,6 +308,9 @@ def dr_record(cfg):
     if getattr(cfg, 'walk_antishake_10hz', False):
         from .roll_antishake import record
         result['walk_antishake_10hz'] = record(cfg)
+    if getattr(cfg, 'walk_parking_fix', False):
+        from .parking_fix import record
+        result['walk_parking_fix'] = record(cfg)
     return result
 
 

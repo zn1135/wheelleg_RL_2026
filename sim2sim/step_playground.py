@@ -78,8 +78,21 @@ class ManualStepPolicies:
         return 1.
 
     @property
+    def normal_step_turn(self):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import FRICTION_RECIPE
+        version = self.metadata['step']['training_recipe']['step'].get('version')
+        return self.mode == 'step' and not self.parking_enabled and version == FRICTION_RECIPE
+
+    @property
     def keyboard_commands(self):
-        return (self.step_keyboard_speed, 0. if self.parking_enabled else .5) if self.mode == 'step' else (3., 2.)
+        if self.mode == 'walk':
+            return (3., 2.)
+        yaw = 0. if self.parking_enabled else 2. if self.normal_step_turn else .5
+        return (self.step_keyboard_speed, yaw)
+
+    def limit_keyboard_turn(self, command):
+        if self.normal_step_turn and abs(command[0]) > 1e-6:
+            command[1] = np.clip(command[1], -1., 1.)
 
     def select(self, mode, env):
         if mode == self.mode:

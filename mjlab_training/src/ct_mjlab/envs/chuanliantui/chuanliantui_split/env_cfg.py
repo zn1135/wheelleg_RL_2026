@@ -8,6 +8,7 @@ from ct_mjlab.envs.chuanliantui.chuanliantui_stand_v2.env_cfg import make_stand_
 from ct_mjlab.envs.chuanliantui.chuanliantui_split import mdp, observations, rewards
 from ct_mjlab.envs.chuanliantui.chuanliantui_split.action import GetupPdAction
 from ct_mjlab.envs.chuanliantui.chuanliantui_split.network import WALK_ACTOR_STD_MIN
+from ct_mjlab.envs.chuanliantui.real_car_manager_plant import configure_manager_real_car_plant
 
 
 def command_cfg(role):
@@ -59,7 +60,10 @@ def make_ppo_cfg(role):
 
 
 def make_walk_env_cfg(*, play=False):
-    return make_env_cfg('walk', play=play)
+    cfg = make_env_cfg('walk', play=play)
+    if not play:
+        configure_manager_real_car_plant(cfg, 'isaac_domain_randomization')
+    return cfg
 
 
 

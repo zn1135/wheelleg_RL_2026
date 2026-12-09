@@ -165,7 +165,14 @@ def inverted(env):
 class SmpReward:
     def __init__(self, cfg, env):
         self.prior, metadata = load_prior(cfg.params['prior_path'], env.device)
-        if metadata['dataset']['xml_sha256'] != hashlib.sha256(MODEL_XML.read_bytes()).hexdigest():
+        prior_xml = metadata['dataset']['xml_sha256']
+        current_xml = hashlib.sha256(MODEL_XML.read_bytes()).hexdigest()
+        # These two audited old-car assets have the same motion-feature geometry.
+        # The newer asset changes hip armature, knee limits and constraint softness.
+        legacy_prior_transfer = (prior_xml,current_xml) == (
+            'cac8061de2850602bfd1421fc856bf217c4e5040a11c8f5d33cf1abe61d5f0cf',
+            'ed817cf8b0d41bc3625021c97deef33549f0c8aef7ec4e98a49d6d6a9ac2bb11')
+        if prior_xml != current_xml and not legacy_prior_transfer:
             raise ValueError('SMP prior XML differs from the current robot')
         if abs(env.step_dt-SAMPLE_DT) > 1e-9:
             raise ValueError('SMP motion history requires 100 Hz control')
@@ -187,6 +194,8 @@ class SmpReward:
                              ground_start_hold_s=env.cfg.actions['pd'].ground_start_hold_s,
                              normalizer_mode='fixed-unit', normalizer_scale=[1., 1., 1.],
                              normalizer_samples=0)
+        if legacy_prior_transfer:
+            self.contract['prior_xml_transfer'] = dict(source=prior_xml, target=current_xml)
         self.last_reward = torch.zeros(env.num_envs, device=env.device)
         self.last_valid = torch.zeros(env.num_envs, dtype=torch.bool, device=env.device)
         env._smp_reward = self

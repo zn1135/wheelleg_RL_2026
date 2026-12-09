@@ -70,6 +70,13 @@ def configure_finetune(cfg, train, *, variant='v1'):
     # 使用既有play配置中的名义物理；起立分布和电机门控由configure_smp保留。
     from ..envs.chuanliantui.multimode_env_cfg import make_multimode_env_cfg
     nominal = make_multimode_env_cfg(play=True)
+    startup = cfg.events.get('huananhu_domain_randomization')
+    if startup is not None and startup.params.get('real_car_plant'):
+        # The explicitly nominal BC recipes keep their checkpointed plant.
+        cfg.scene.entities['robot'].spec_fn = nominal.scene.entities['robot'].spec_fn
+        for field in ('spring_force_limit_n', 'spring_force_bias_diff_range',
+                      'hip_torque_delay_ms', 'hip_torque_tau_ms'):
+            setattr(cfg.actions['pd'], field, getattr(nominal.actions['pd'], field))
     cfg.events = {name: term for name, term in cfg.events.items()
                   if name in ('reset_pose', 'reset_observations')}
     for name in ('motor_randomization', 'spring_force_bias_range', 'nominal_leg_offset_range'):

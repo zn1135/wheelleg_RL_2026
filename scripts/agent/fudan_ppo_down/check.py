@@ -1,0 +1,683 @@
+"""Down gate comparison, physics check and PPO capacity without optimizer updates."""
+import argparse
+import hashlib
+import json
+import math
+from pathlib import Path
+import tempfile
+import time
+from unittest.mock import PropertyMock, patch
+
+import mujoco
+import numpy as np
+import torch
+
+from ct_mjlab.envs import task_registry
+from ct_mjlab.envs.chuanliantui.fudan_ppo_down.config import PROFILE, SOURCE, SOURCE_SHA, TASK, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, timing_record
+from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha
+from .measure_arena_lip_drop import ROOT
+
+DOWN = PROFILE.parent
+SRC = ROOT / 'mjlab_training/src/ct_mjlab'
+
+
+def source_fingerprint():
+    # Bind training to the checked Down implementation and the shared runtime dependencies.
+    paths = [*DOWN.glob('*.py'), PROFILE, SRC / 'scripts/train.py',
+        SRC / 'envs/chuanliantui/tasks.py', SRC / 'rsl_rl/runners/fudan_on_policy_runner.py',
+        SRC / 'rsl_rl/algorithms/fudan_ppo.py',
+        *(SRC / 'envs/chuanliantui/fudan_ppo_walk').glob('*.py'),
+        *(SRC / 'envs/chuanliantui/fudan_ppo_step').glob('*.py'),
+        *(ROOT / "resources/robots/chuanliantui_new_1/mjlab").glob("*.xml"),
+        *(ROOT / "resources/robots/chuanliantui_new_1/mjlab").glob("wheel*.json"),
+        Path(__file__).resolve()]
+    return {str(p.relative_to(ROOT)): sha(p) for p in sorted(paths)}
+
+
+def weight_sha(policy):
+    digest = hashlib.sha256()
+    for name, value in policy.state_dict().items():
+        tensor = value.detach().cpu().contiguous()
+        digest.update(name.encode())
+        digest.update(str((tensor.dtype, tuple(tensor.shape))).encode())
+        digest.update(tensor.numpy().tobytes())
+    return digest.hexdigest()
+
+
+def check_geometry(env):
+    model = env.env.sim.mj_model
+    data = mujoco.MjData(model)
+    mujoco.mj_kinematics(model, data)
+    groups = np.array([1, 0, 0, 0, 0, 0], np.uint8)
+    terrain_body = model.body('terrain').id
+    rgba = model.geom_rgba.copy()
+    model.geom_rgba[model.geom_bodyid != terrain_body, 3] = 0.
+    profile = env.cfg.down.profile
+    rows = []
+    try:
+        for column in (1, 2):
+            for level, shape in enumerate(env.cfg.down.levels()):
+                low, lip, drop, depth = shape
+                spawn = env.terrain.terrain_origins[level, column].cpu().numpy()
+                approach = low + drop - lip
+                thickness = profile['lip_thickness_m'] if lip else 0.
+                distance = profile['approach_length_m'] - .22 if column == 1 else .64
+                edge = float(spawn[0]) + thickness + distance
+                y = float(spawn[1])
+                floor_edge = edge+depth
+                samples = [('spawn', spawn[0], y, approach),
+                    ('approach', edge-thickness-.005, y, approach),
+                    ('edge_inside', edge-.005, y, low+drop),
+                    ('edge_outside', edge+.005, y, low),
+                    ('second_edge_apron', floor_edge-.005, y, low),
+                    ('second_edge_floor', floor_edge+.005, y, 0.),
+                    ('flat_extension', floor_edge+env.cfg.down.floor_extension_m, y, 0.)]
+                for dy in (-.5, .5):
+                    samples.extend([('apron_flank', floor_edge-.005, y+dy, low),
+                                    ('ground_flank', floor_edge+.005, y+dy, 0.)])
+                for name, x, yy, expected in samples:
+                    origin = np.array([x, yy, 2.])
+                    dist = mujoco.mj_ray(model, data, origin, np.array([0., 0., -1.]), groups, True, -1, None)
+                    assert dist >= 0 and abs(2. - dist - expected) <= .002, (column, level, name, dist, expected)
+                    rows.append(dict(level=level, spawn_column=column, point=name, z_m=2.-dist,
+                                     expected_z_m=expected))
+    finally:
+        # Restore the original visibility when verifying a live scene.
+        model.geom_rgba[:] = rgba
+    return rows
+
+
+
+@torch.inference_mode()
+def check_apron_contact(env):
+    # Release an upright robot above each of the two legal landing surfaces.
+    highest = env.terrain.terrain_levels == len(env.geometry) - 1
+    ids = torch.stack([((env.modes == mode) & highest).nonzero().flatten()[0] for mode in (1, 2)])
+    env.reset_idx(ids)
+    profile = env.cfg.down.profile
+    data = env.env.sim.data
+    origin = env.terrain.env_origins[ids]
+    release_x = origin.new_tensor([.39, profile['landing_depth_m']+.6])
+    release_z = origin.new_tensor([profile['low_platform_m'], 0.])
+    data.qpos[ids, 0] = origin[:, 0] + env.edge_from_spawn[ids] + release_x
+    data.qpos[ids, 1] = origin[:, 1]
+    data.qpos[ids, 2] = env.action.reset_root_height[ids] + release_z + .06
+    data.qvel[ids] = 0.
+    env.env.sim.forward()
+    env.env.scene.update(dt=0.)
+    env.env.sim.sense()
+    env.previous_position[ids] = env.robot.data.root_link_pos_w[ids]
+    env._update_state(ids)
+    start = env.position[ids, 2].clone()
+    supported = torch.zeros(len(ids), dtype=torch.bool, device=env.device)
+    peak_fall = torch.zeros(len(ids), device=env.device)
+    zero = torch.zeros(env.num_envs, 6, device=env.device)
+    for tick in range(35):
+        _, _, _, done, info, _ = env.step(zero, auto_reset=False, resample=False)
+        if tick == 0:
+            assert not done[ids].any() and not info['down_field_exit'][ids].any()
+        in_surface = ((env.support_height[ids] - release_z[:, None]).abs() < .025).all(-1)
+        supported |= env.contacts.supported[ids].all(-1) & in_surface
+        peak_fall = torch.maximum(peak_fall, start - env.position[ids, 2])
+    assert supported.all() and (peak_fall > .015).all(), (supported.tolist(), peak_fall.tolist())
+    return dict(world_ids=ids.tolist(), surfaces=['low_apron', 'outside_floor'],
+        dual_wheel_contact=supported.tolist(), peak_root_fall_m=peak_fall.tolist(),
+        policy_steps=35, outside_floor_entry_nonterminal=True)
+
+
+@torch.inference_mode()
+def check_handoff_rule(env):
+    cmd, gravity, angular, bottom, ticks, glitches = (
+        x.clone() for x in (env.commands, env.gravity, env.angular, env.bottom_out,
+                            env.handoff_ticks, env.handoff_glitch_ticks))
+    try:
+        course = env.cfg.down
+        env.commands[:, 0] = course.handoff_target_m_s
+        env.gravity[:] = env.gravity.new_tensor([0., 0., -1.])
+        env.angular.zero_()
+        env.bottom_out.zero_()
+        env.handoff_ticks.zero_()
+        env.handoff_glitch_ticks.zero_()
+        velocity = torch.zeros_like(env.gravity)
+        velocity[:, 0] = env.commands[:, 0]
+        acceleration = torch.zeros_like(env.commands[:, 0])
+        good = torch.ones_like(env.handoff_ticks, dtype=torch.bool)
+        need = math.ceil(course.handoff_s / env.dt)
+        assert need == 50 and course.handoff_soft_glitch_ticks == 2
+        for _ in range(49):
+            assert not env.update_handoff(good, velocity, acceleration, ~good).any()
+        assert env.update_handoff(good, velocity, acceleration, ~good).all()
+
+        env.handoff_ticks.fill_(49)
+        clean = good.clone()
+        clean[0] = False
+        velocity[1, 0] += course.handoff_speed_error_m_s + .01
+        acceleration[2] = course.handoff_accel_m_s2 + .1
+        angle = math.radians(6.)
+        env.gravity[3] = env.gravity.new_tensor([0., math.sin(angle), -math.cos(angle)])
+        terminated = ~good
+        terminated[4] = True
+        env.bottom_out[5] = True
+        # 硬中断要把之前已经积累的软计数也清掉。
+        env.handoff_glitch_ticks[3:6] = 2
+        for n in (1, 2, 3):
+            result = env.update_handoff(clean, velocity, acceleration, terminated)
+            assert not result[:6].any() and result[6:].all()
+            assert (env.handoff_ticks[:3] == (49 if n < 3 else 0)).all()
+            assert (env.handoff_glitch_ticks[:3] == n).all()
+            assert (env.handoff_ticks[3:6] == 0).all() and (env.handoff_glitch_ticks[3:6] == 0).all()
+
+        env.handoff_ticks[0] = 49
+        env.handoff_glitch_ticks[0] = 2
+        result = env.update_handoff(good, velocity, acceleration, terminated)
+        assert result[0] and env.handoff_ticks[0] == 50 and env.handoff_glitch_ticks[0] == 0
+        env.reset_idx(torch.arange(3, device=env.device))
+        assert (env.handoff_ticks[:3] == 0).all() and (env.handoff_glitch_ticks[:3] == 0).all()
+        return dict(required_good_steps=need, glitch_limit=2,
+                    soft_checks=['lost_contact', 'speed_error', 'acceleration'],
+                    soft_hold_ticks=[49, 49, 0], hard_checks=['roll_over_5deg', 'terminated', 'bottom_out'],
+                    hard_clears_both_counters=True, good_step_recovers_and_advances=True,
+                    env_reset_clears_both_counters=True)
+    finally:
+        env.commands.copy_(cmd)
+        env.gravity.copy_(gravity)
+        env.angular.copy_(angular)
+        env.bottom_out.copy_(bottom)
+        env.handoff_ticks = ticks
+        env.handoff_glitch_ticks = glitches
+
+
+def check_fixed_levels(env):
+    labels = torch.where(env.modes == 0, 0, env.terrain.terrain_levels + 1)
+    counts = torch.bincount(labels, minlength=5).tolist()
+    expected = {20: [4, 2, 5, 6, 3], 4096: [819, 492, 983, 1147, 655]}[env.num_envs]
+    assert counts == expected, counts
+    before = torch.bincount(labels[env.modes == 1], minlength=5)
+    middle = torch.bincount(labels[env.modes == 2], minlength=5)
+    assert (before-middle).abs().amax() <= 1
+    assert abs(int(before.sum()-middle.sum())) <= 1
+    assert env.num_envs != 4096 or (counts[3] >= 1100 and counts[4] >= 650)
+    return dict(flat=counts[0], down_by_level=counts[1:], before_by_level=before[1:].tolist(),
+                middle_by_level=middle[1:].tolist())
+
+
+@torch.inference_mode()
+def check_v4_rewards(env):
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv
+
+    ids = (env.modes != 0).nonzero().flatten()[:5]
+    flat_id = (env.modes == 0).nonzero().flatten()[0]
+    gravity = env.gravity.clone()
+    env.crossed.zero_()
+    env.past_lip.zero_()
+    env.crossing_ticks.zero_()
+    env.stall_ticks.zero_()
+    env.gravity[:] = env.gravity.new_tensor([.20,.15,-math.sqrt(1-.20**2-.15**2)])
+    positions = env.position.new_full((env.num_envs,2), -.46)
+    lateral = torch.zeros_like(positions)
+    with patch.object(env, 'wheel_section', return_value=(positions,lateral)):
+        _, outside = env.reward()
+        positions[:] = -.44
+        _, inside = env.reward()
+    env.gravity.copy_(gravity)
+    assert (outside['pitch'][ids] < 0).all() and (outside['roll'][ids] < 0).all()
+    torch.testing.assert_close(inside['pitch'][ids], outside['pitch'][ids]*.05)
+    torch.testing.assert_close(inside['roll'], outside['roll'])
+    torch.testing.assert_close(inside['pitch'][env.modes==0], outside['pitch'][env.modes==0])
+
+    # Substitute only the prior physics result. The production DownEnv.step
+    # awards the bonus, checks terminal guards, and latches it per world.
+    buffers = (env.handoff_ticks, env.handoff_glitch_ticks, env.crossing_ticks, env.stall_ticks, env.episode_steps)
+    counter_snapshots = [t.clone() for t in buffers]
+    cmd_snapshot = env.commands.clone()
+    obs, critic = env.observations()
+    base = env.position.new_full((env.num_envs,), .05)
+    terminal = torch.zeros(env.num_envs,device=env.device,dtype=torch.bool)
+    env.lip_clear_awarded.zero_()
+    env.contacts.failed.zero_()
+    env.bottom_out.zero_()
+    env.ray_failed.zero_()
+    env.episode_steps.zero_()
+    positions[:] = -.22
+    positions[ids[:4]] = .03
+    env.position[:] = env.terrain.env_origins
+    env.position[:,0] += env.edge_from_spawn + .2
+    terminal[ids[2]] = True
+    bonus = env.cfg.rewards.scales['down_lip_clear'] * env.dt
+
+    def physics_result(*args,**kwargs):
+        env.contacts.clean_step[ids[1]] = False
+        env.contacts.downstream_hit[ids[3]] = True
+        env.contacts.step_contact[ids[4]] = True
+        return obs,critic,base,terminal.clone(),dict(time_outs=torch.zeros_like(terminal),terms={}),env.history
+
+    zero = env.position.new_zeros((env.num_envs,6))
+    # The real velocity property returns a freshly computed tensor on each read.
+    fixture_velocity = torch.zeros_like(env.robot.data.root_link_lin_vel_w)
+    with patch.object(FudanEnv,'step',side_effect=physics_result), patch.object(
+            env, 'wheel_section', return_value=(positions,lateral)), patch.object(
+            type(env.robot.data), 'root_link_lin_vel_w', new_callable=PropertyMock,
+            return_value=fixture_velocity):
+        _,_,first,done,info,_ = env.step(zero,auto_reset=False,resample=False)
+        term = info['terms']['down_lip_clear']
+        assert torch.isfinite(term).all() and torch.isfinite(first).all()
+        expected = torch.zeros_like(base)
+        expected[ids[0]] = bonus
+        torch.testing.assert_close(term,expected)
+        torch.testing.assert_close(first,base+expected)
+        assert done[ids[2:4]].all() and not done[ids[4]]
+        _,_,second,_,again,_ = env.step(zero,auto_reset=False,resample=False)
+        torch.testing.assert_close(again['terms']['down_lip_clear'],torch.zeros_like(base))
+        torch.testing.assert_close(second,base)
+        env.reset_idx(ids[:1])
+        assert not env.lip_clear_awarded[ids[0]]
+
+        # Verify pre-lip approach stall termination: grace window, timeout, recovery,
+        # and exemption on flat or after passing the lip.
+        course = env.cfg.down
+        grace = round(course.stall_grace_s / env.dt)
+        limit = math.ceil(course.stall_timeout_s / env.dt)
+        env.past_lip.zero_()
+        env.past_lip[ids[1]] = True
+        env.stall_ticks.zero_()
+        env.contacts.failed.zero_()
+        env.bottom_out.zero_()
+        env.ray_failed.zero_()
+        terminal.zero_()
+        positions[:] = -.60
+        env.commands[:, 0] = 1.0
+        # Inside grace period: never counts as stalling.
+        env.episode_steps[:] = grace
+        _, _, _, done_g, info_g, _ = env.step(zero, auto_reset=False, resample=False)
+        assert env.stall_ticks[ids[0]] == 0 and not info_g['down_approach_stall'].any()
+        # Past grace period, one tick short of limit -> not terminal; next tick -> terminal.
+        env.episode_steps[:] = grace + 1
+        env.stall_ticks[ids[0]] = limit - 2
+        _, _, _, done_pre, info_pre, _ = env.step(zero, auto_reset=False, resample=False)
+        assert env.stall_ticks[ids[0]] == limit - 1 and not done_pre[ids[0]] and not info_pre['down_approach_stall'][ids[0]]
+        assert env.stall_ticks[ids[1]] == 0 and env.stall_ticks[flat_id] == 0
+        _, _, _, done_hit, info_hit, _ = env.step(zero, auto_reset=False, resample=False)
+        assert done_hit[ids[0]] and info_hit['down_approach_stall'][ids[0]] and not info_hit['time_outs'][ids[0]]
+        assert not info_hit['down_approach_stall'][ids[1]] and not info_hit['down_approach_stall'][flat_id]
+        # Speed recovery resets stall_ticks.
+        fixture_velocity[ids[0], 0] = 0.5
+        _, _, _, done_rec, info_rec, _ = env.step(zero, auto_reset=False, resample=False)
+        assert env.stall_ticks[ids[0]] == 0 and not done_rec[ids[0]] and not info_rec['down_approach_stall'][ids[0]]
+        env.reset_idx(ids[:1])
+        assert env.stall_ticks[ids[0]] == 0
+    env.commands.copy_(cmd_snapshot)
+    for name,snapshot in zip(('handoff_ticks','handoff_glitch_ticks','crossing_ticks','stall_ticks','episode_steps'),counter_snapshots):
+        getattr(env,name).copy_(snapshot)
+    return dict(first_window_pitch_factor=.05,roll_factor=1.,window_test_m=[-.46,-.44],
+                milestone_reward=bonus,max_progress_reward_per_tick=env.cfg.rewards.scales['down_progress']*env.dt*env.cfg.down.approach_progress_cap_m_s,
+                stall_grace_s=env.cfg.down.stall_grace_s, stall_min_speed_fraction=env.cfg.down.stall_min_speed_fraction,
+                stall_timeout_s=env.cfg.down.stall_timeout_s,
+                no_bonus_on=['unclean', 'fall', 'bottom_out', 'before_edge', 'flat', 'duplicate'],
+                reset_rearms=True, short_pre_edge_scuff_nonterminal=True,
+                continued_contact_limits_s=[env.cfg.down.contact_timeout_s,env.cfg.down.support_timeout_s],
+                downstream_nonwheel_terminal=True, approach_stall_terminal=True)
+
+
+def start_viewer(env, port):
+    import viser
+    from mjlab.viewer.viser.scene import MjlabViserScene
+    viewer = viser.ViserServer(host='127.0.0.1', port=port, label='Down 20-env GPU precheck')
+    sim = env.env.sim
+    scene = MjlabViserScene(viewer, sim.mj_model, env.num_envs,
+                           sim_model=sim.model, expanded_fields=sim.expanded_fields)
+    scene.show_only_selected = False
+    scene.create_scene_gui(camera_distance=4., show_debug_viz_control=False)
+    print(f'http://127.0.0.1:{viewer.get_port()}', flush=True)
+    return viewer, scene
+
+
+def run(args, report):
+    mode, count = args.mode, 20 if args.mode == 'physics' else 4096
+    cfg, ppo = task_registry.get_cfgs(TASK)
+    configure_dr_scale(cfg, args.dr_scale)
+    torch.set_num_threads(1)
+    torch.manual_seed(ppo.seed)
+    device = args.device
+    torch.cuda.init()
+    torch.cuda.reset_peak_memory_stats(device)
+    report.update(kind='down_gpu_precheck' if mode == 'physics' else 'down_gpu_capacity',
+        recipe=recipe_record(cfg), num_envs=count, optimizer_updates=0, passed=False,
+        source_fingerprint=source_fingerprint(), device=torch.cuda.get_device_name(device),
+        timing=timing_record(cfg), initial_gpu_free_total_bytes=list(torch.cuda.mem_get_info(device)))
+    if args.checkpoint is None and sha(SOURCE) != SOURCE_SHA:
+        raise ValueError('Default Walk initialization fingerprint differs')
+    checkpoint = args.checkpoint or Path(SOURCE)
+    env, _ = task_registry.make_env(TASK, env_cfg=cfg, train_cfg=ppo, num_envs=count, device=device)
+    viewer = None
+    try:
+        initial_levels = env.terrain.terrain_levels.clone()
+        initial_modes = env.modes.clone()
+        report['fixed_levels'] = check_fixed_levels(env)
+        report['type_counts'] = torch.bincount(env.modes, minlength=3).tolist()
+        if mode == 'physics':
+            report['compiled_geometry_rays'] = check_geometry(env)
+            if args.viewer:
+                viewer, scene = start_viewer(env, args.port)
+        with tempfile.TemporaryDirectory(prefix='down-zero-learning-') as temporary:
+            runner, _ = task_registry.make_alg_runner(env, TASK, train_cfg=ppo,
+                log_dir=Path(temporary), device=device)
+            try:
+                transfer = runner.initialize_from_ppo(checkpoint)
+                before = weight_sha(runner.policy)
+                report.update(initialization_sha256=transfer['sha256'], transfer=transfer,
+                    weights_sha256_before=before)
+                gradients = dict(primary_updates=0, encoder_updates=0)
+                report['backward_batches'] = gradients
+
+                def inspect_gradient(optimizer, counter):
+                    tensors = [p.grad for group in optimizer.param_groups for p in group['params'] if p.grad is not None]
+                    assert tensors and torch.stack([t.isfinite().all() for t in tensors]).all(), counter
+                    gradients[counter] += 1
+
+                clean_support, contact, invalid = (torch.zeros(count, device=device, dtype=torch.bool) for _ in range(3))
+                started = time.monotonic()
+                with patch.object(torch.optim.Adam, 'step', side_effect=AssertionError('zero-learning check')):
+                    with torch.inference_mode():
+                        obs, critic, history = runner.initialize_rollout()
+                        assert (obs.shape, history.shape, critic.shape) == ((count, 25), (count, 125), (count, 141))
+                        speeds = env.commands[env.modes!=0,0]
+                        assert (speeds >= .5).all() and (speeds <= 1.8).all()
+                        report['observed_initial_approach_range_m_s'] = [float(speeds.min()),float(speeds.max())]
+                        lip_events = torch.zeros((),device=device,dtype=torch.long)
+                        steps = runner.num_steps_per_env if mode == 'capacity' else args.steps
+                        for tick in range(steps):
+                            frame_start = time.monotonic()
+                            if mode == 'capacity':
+                                action = runner.alg.act(obs, history, critic)
+                            else:
+                                action, _ = runner.policy.act_inference(obs, history)
+                            assert action.shape == (count, 6)
+                            obs, critic, reward, done, info, history = env.step(action)
+                            assert all(x.isfinite().all() for x in (obs, critic, history, reward, env.terrain_samples))
+                            invalid |= ~info['terrain_valid']
+                            milestone = info['terms']['down_lip_clear']
+                            bonus_val = cfg.rewards.scales['down_lip_clear'] * env.dt
+                            assert ((milestone==0.) | torch.isclose(milestone, milestone.new_tensor(bonus_val))).all()
+                            lip_events += (milestone>0.).sum()
+                            clean_support |= env.contacts.supported.all(-1) & ~env.contacts.step_contact
+                            contact |= env.contacts.step_contact
+                            if mode == 'capacity':
+                                runner.alg.process_env_step(reward, done, info, obs)
+                            elif viewer and tick % 3 == 0:
+                                scene.update(env.env.sim.data)
+                                time.sleep(max(0., .03 - (time.monotonic() - frame_start)))
+                        if mode == 'capacity':
+                            runner.alg.compute_returns(torch.cat((critic, runner.policy.encode(history)), -1))
+                    report['rollout_seconds'] = time.monotonic() - started
+                    report['rollout_lip_clear_events'] = int(lip_events)
+                    report['rollout_completed_down_episodes'] = env.attempts.tolist()
+                    if mode == 'capacity':
+                        runner.alg.optimizer_step = inspect_gradient
+                        losses = runner.alg.update()
+                        expected = ppo.algorithm.num_mini_batches * ppo.algorithm.num_learning_epochs
+                        assert all(math.isfinite(v) for v in losses) and set(gradients.values()) == {expected}
+                        report.update(losses=list(losses), transitions=steps*count,
+                            minibatch_size=steps*count//ppo.algorithm.num_mini_batches)
+                assert not runner.alg.optimizer.state and not runner.alg.extra_optimizer.state
+                assert runner.primary_updates == runner.encoder_updates == 0
+                if mode == 'physics':
+                    report['landing_surfaces'] = check_apron_contact(env)
+                    report['handoff_rule'] = check_handoff_rule(env)
+                    report['v4_reward_rule'] = check_v4_rewards(env)
+                assert torch.equal(initial_levels,env.terrain.terrain_levels) and torch.equal(initial_modes,env.modes)
+                report['fixed_levels_unchanged_after_rollout_and_resets'] = True
+                after = weight_sha(runner.policy)
+                report.update(weights_sha256_after=after, weights_unchanged=before == after,
+                    adam_state_empty=True, rollout_steps=steps, physics_steps=env.contacts.total_ticks,
+                    contact_peak_global=int(env.contacts.global_contact_peak),
+                    constraint_peak_per_env=int(env.contacts.constraint_peak),
+                    warp_contact_capacity_global=int(env.env.sim.wp_data.contact.geom.shape[0]),
+                    warp_constraint_capacity_per_env=int(env.env.sim.wp_data.efc.force.shape[1]),
+                    capacity_overflow=bool(env.contacts.capacity_overflow.any()),
+                    ray_failure_worlds=int(invalid.sum()), clean_dual_wheel_support_worlds=int(clean_support.sum()),
+                    nonwheel_contact_worlds=int(contact.sum()),
+                    peak_torch_allocated_bytes=torch.cuda.max_memory_allocated(device),
+                    gpu_free_total_bytes=list(torch.cuda.mem_get_info(device)))
+                assert before == after and sha(checkpoint) == transfer['sha256']
+                assert not report['capacity_overflow'] and not report['ray_failure_worlds']
+                assert report['contact_peak_global'] > 0 and report['clean_dual_wheel_support_worlds'] > 0
+                report['passed'] = True
+            finally:
+                runner.writer.close()
+    finally:
+        if viewer:
+            viewer.stop()
+        env.close()
+
+
+@torch.inference_mode()
+def gate_batch(policy, cfg, old_course, device, seed, sampled):
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_down.env import DownEnv
+
+    torch.manual_seed(seed)
+    action_rng = torch.Generator(device=device).manual_seed(10000 + seed)
+    env = DownEnv(num_envs=64, seed=seed, device=device, randomized=True, cfg=cfg)
+    try:
+        # Put all 64 worlds on Level 0, with equal samples from both obstacle spawn modes.
+        env.terrain.terrain_types[:32] = 1
+        env.terrain.terrain_types[32:] = 2
+        env.terrain.terrain_levels.zero_()
+        ids = torch.arange(env.num_envs, device=device)
+        env.reset_idx(ids)
+        # Verify the same applied resets, sampled commands, and plant before the shared
+        # zero-action warm-up. GPU contact reductions can differ bitwise after integration.
+        initial = hashlib.sha256()
+        for tensor in (env.env.sim.data.qpos, env.env.sim.data.qvel, env.commands,
+                       env.env.sim.model.body_mass, env.env.sim.model.body_ipos,
+                       env.env.sim.model.geom_friction):
+            initial.update(tensor.cpu().numpy().tobytes())
+        obs, critic, _, _, _, history = env.step(torch.zeros(env.num_envs, 6, device=device))
+
+        active = torch.ones_like(ids, dtype=torch.bool)
+        success_tick = torch.full((2, env.num_envs), -1, device=device, dtype=torch.long)
+        best_ticks = torch.zeros_like(success_tick)
+        terminal_tick = torch.full_like(ids, -1)
+        bottom_tick = torch.full_like(ids, -1)
+        old_ticks = torch.zeros_like(ids)
+        post_edge = torch.zeros_like(ids)
+        names = ('clean', 'upright', 'speed_error', 'lateral_speed', 'vertical_speed',
+                 'yaw_rate', 'acceleration')
+        passes = torch.zeros(2, len(names), device=device, dtype=torch.long)
+        pass_denominator = torch.zeros((), device=device, dtype=torch.long)
+        v2_update = env.update_handoff
+
+        def shadow_gates(clean, velocity, acceleration, terminated):
+            nonlocal old_ticks, pass_denominator
+            post = active & env.past_lip
+            post_edge.add_(post)
+            pass_denominator += post.sum()
+            old = env.handoff_conditions(velocity, acceleration, old_course)
+            new = env.handoff_conditions(velocity, acceleration, cfg.down)
+            for i, conditions in enumerate((old, new)):
+                flags = torch.stack((clean, *conditions.values()))
+                passes[i] += (flags & post).sum(dim=1)
+            old_valid = clean & ~terminated & ~env.bottom_out
+            for allowed in old.values():
+                old_valid &= allowed
+            old_ticks = torch.where(old_valid, old_ticks + 1, 0)
+            new_success = v2_update(clean, velocity, acceleration, terminated)
+            old_success = old_ticks >= math.ceil(old_course.handoff_s / env.dt)
+            pending = active & (success_tick < 0)
+            best_ticks.copy_(torch.where(pending,
+                torch.maximum(best_ticks, torch.stack((old_ticks, env.handoff_ticks))), best_ticks))
+            new_wins = pending & torch.stack((old_success, new_success))
+            assert not (new_wins[1] & (~clean | ~new['upright'] | env.bottom_out | terminated)).any()
+            success_tick[new_wins] = tick
+            # Both counters see the identical GPU trajectory through the first physical terminal.
+            return torch.zeros_like(terminated)
+
+        with patch.object(env, 'update_handoff', side_effect=shadow_gates):
+            for tick in range(1, env.max_episode_length + 2):
+                if sampled:
+                    policy.update_distribution(obs, history)
+                    action = torch.normal(policy.action_mean, policy.action_std, generator=action_rng)
+                else:
+                    action, _ = policy.act_inference(obs, history)
+                action = action.masked_fill(~active[:, None], 0.)
+                obs, critic, reward, done, info, history = env.step(action, auto_reset=False)
+                finite = (obs, critic, reward, history, action, env.env.sim.data.qpos,
+                          env.env.sim.data.qvel, env.terrain_samples)
+                assert all(x.isfinite().all() for x in finite)
+                first_bottom = active & info['down_bottom_out'] & (bottom_tick < 0)
+                bottom_tick[first_bottom] = tick
+                terminal_tick[active & done] = tick
+                active &= ~done
+                if not active.any():
+                    break
+
+        assert not active.any() and not env.contacts.capacity_overflow.any()
+        outcomes = []
+        for i in range(env.num_envs):
+            outcomes.append(dict(world=i, spawn='before' if i < 32 else 'middle',
+                terminal_tick=int(terminal_tick[i]), bottom_tick=int(bottom_tick[i]),
+                post_edge_ticks=int(post_edge[i]), success_ticks=success_tick[:, i].tolist(),
+                max_good_ticks=best_ticks[:, i].tolist()))
+        return dict(seed=seed, pre_warmup_state_sha256=initial.hexdigest(), cases=outcomes,
+                    post_edge_samples=int(pass_denominator), condition_names=names,
+                    condition_pass_counts=passes.tolist(), warp_overflow=False)
+    finally:
+        env.close()
+
+
+def gate_ab(args, report):
+    from dataclasses import replace
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import validate_source
+    from ct_mjlab.fudan_ppo_walk.policy import load_policy
+
+    path = args.checkpoint
+    if path is None:
+        raise ValueError('gate-ab requires --checkpoint for the frozen v1 Down run')
+    seeds = args.seed or [1, 2]
+    torch.set_num_threads(1)
+    source_sha = sha(path)
+    policy, saved = load_policy(path, device=args.device)
+    policy.requires_grad_(False)
+    cfg, _ = task_registry.get_cfgs(TASK)
+    assert args.dr_scale == 1. and torch.device(args.device).type == 'cuda'
+    configure_dr_scale(cfg, args.dr_scale)
+    validate_source(saved, cfg)
+    old_recipe = saved['training_recipe']
+    assert saved['task'] == TASK and old_recipe['down']['version'] == 'rmuc2027-measured-center-v1'
+    changed = ('handoff_s', 'handoff_speed_error_m_s', 'handoff_lateral_speed_m_s',
+               'handoff_vertical_speed_m_s', 'handoff_accel_m_s2')
+    # Historical gate-ab only compares v1 vs v2; put the non-gate recipe
+    # back to the frozen source values before collecting those trajectories.
+    cfg.down.curriculum = old_recipe['down']['curriculum']
+    cfg.down.transition_before_edge_m = old_recipe['down']['transition_before_edge_m']
+    cfg.down.transition_pitch_scale = 1.
+    cfg.down.approach_speed_min_m_s = .35
+    cfg.down.approach_progress_cap_m_s = 1.
+    cfg.down.stall_timeout_s = 0.
+    cfg.commands.velocity_initial = old_recipe['commands']['velocity_initial']
+    cfg.commands.velocity_max = old_recipe['commands']['velocity_max']
+    cfg.rewards.scales['down_progress'] = old_recipe['rewards']['scales']['down_progress']
+    cfg.rewards.scales['down_lip_clear'] = 0.
+    old_course = replace(cfg.down, **{name: old_recipe['down'][name] for name in changed},
+                         handoff_soft_glitch_ticks=0)
+    expected = recipe_record(cfg)
+    for name in changed:
+        expected['down'][name] = old_recipe['down'][name]
+    expected['down']['version'] = old_recipe['down']['version']
+    for name in ('handoff_soft_glitch_ticks','fixed_level_weights','transition_pitch_scale',
+                 'approach_speed_min_m_s','approach_progress_cap_m_s','stall_grace_s',
+                 'stall_min_speed_fraction','stall_timeout_s'):
+        del expected['down'][name]
+    del expected['rewards']['scales']['down_lip_clear']
+    assert expected == old_recipe, 'Gate comparison must keep all non-gate settings'
+    before = weight_sha(policy)
+    report.update(kind='down_level0_gate_ab', randomized=True, dr_scale=1., worlds_per_batch=64,
+                  seeds=seeds, checkpoint=str(path), checkpoint_sha256=source_sha, optimizer_updates=0,
+                  weights_sha256_before=before, gates=['v1', 'v2'], modes={},
+                  source_fingerprint=source_fingerprint(),
+                  protocol='Paired scores on the same Level 0 trajectory up to its first physical termination. '
+                           'Per-condition rates include common post-outer-edge steps, without censoring at gate success. '
+                           'The two action modes share hashed reset/plant samples before the zero-action warm-up; '
+                           'GPU contact integration need not be bitwise identical across launches.')
+    initial_hashes = []
+    for sampled, name in ((False, 'deterministic'), (True, 'exploration')):
+        batches = [gate_batch(policy, cfg, old_course, args.device, seed, sampled) for seed in seeds]
+        hashes = [b['pre_warmup_state_sha256'] for b in batches]
+        if sampled:
+            assert hashes == initial_hashes, 'The two action modes must receive the same resets and plant before warm-up'
+        else:
+            initial_hashes = hashes
+        cases = [c for b in batches for c in b['cases']]
+        denominator = sum(b['post_edge_samples'] for b in batches)
+        assert denominator
+        old_only = sum(c['success_ticks'][0] >= 0 > c['success_ticks'][1] for c in cases)
+        new_only = sum(c['success_ticks'][1] >= 0 > c['success_ticks'][0] for c in cases)
+        delta = old_only + new_only
+        p = sum(math.comb(delta, i) for i in range(new_only, delta+1)) / (2**delta)
+        gates = {}
+        for index, gate in enumerate(report['gates']):
+            successes = sum(c['success_ticks'][index] >= 0 for c in cases)
+            bottom = sum(c['bottom_tick'] >= 0 and
+                         (c['success_ticks'][index] < 0 or c['bottom_tick'] <= c['success_ticks'][index])
+                         for c in cases)
+            peaks = [c['max_good_ticks'][index] for c in cases]
+            gates[gate] = dict(successes=successes, success_fraction=successes/len(cases),
+                bottom_outs_before_decision=bottom, bottom_out_fraction_before_decision=bottom/len(cases),
+                mean_max_handoff_ticks=float(np.mean(peaks)), max_handoff_ticks=max(peaks),
+                condition_pass_fraction={flag: sum(b['condition_pass_counts'][index][k] for b in batches)/denominator
+                                         for k, flag in enumerate(batches[0]['condition_names'])})
+        followup = [c for c in cases if c['success_ticks'][1] >= 0]
+        later_bottom = sum(c['success_ticks'][1] < c['bottom_tick'] <= c['success_ticks'][1] + 50
+                           for c in followup)
+        report['modes'][name] = dict(attempts=len(cases), gates=gates,
+            post_edge_samples=denominator, finite_trajectories=len(cases),
+            baseline_only_successes=old_only, candidate_only_successes=new_only,
+            paired_exact_one_sided_p=p, full_episode_bottom_outs=sum(c['bottom_tick'] >= 0 for c in cases),
+            candidate_post_success_bottom_outs_within_0_5s=later_bottom,
+            candidate_full_0_5s_followup=sum(c['terminal_tick'] >= c['success_ticks'][1] + 50 for c in followup),
+            batches=batches)
+        print(name, json.dumps(dict(gates=gates, old_only=old_only, new_only=new_only, p=p), ensure_ascii=False),
+              flush=True)
+    after = weight_sha(policy)
+    assert before == after and sha(path) == source_sha
+    result = report['modes']['exploration']
+    improvement = result['gates']['v2']['success_fraction'] - result['gates']['v1']['success_fraction']
+    report.update(weights_sha256_after=after, weights_unchanged=True,
+                  exploration_gain_fraction=improvement,
+                  deadlock_relief=(improvement >= .05 and result['paired_exact_one_sided_p'] < .05), passed=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('mode', choices=('physics', 'capacity', 'gate-ab'))
+    parser.add_argument('--output', type=Path, required=True)
+    parser.add_argument('--checkpoint', type=Path)
+    parser.add_argument('--seed', type=int, action='append', help='Gate comparison seed (repeatable)')
+    parser.add_argument('--device', default='cuda:0')
+    parser.add_argument('--steps', type=int, default=300)
+    parser.add_argument('--dr-scale', type=float, default=1.)
+    parser.add_argument('--viewer', action='store_true')
+    parser.add_argument('--port', type=int, default=8098)
+    args = parser.parse_args()
+    if args.steps < 200 or (args.viewer and args.mode != 'physics'):
+        parser.error('20-world physics uses at least 200 steps; viewer is only available for physics')
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open('x') as stream:
+        report = {}
+        try:
+            if args.mode == 'gate-ab':
+                gate_ab(args, report)
+            else:
+                run(args, report)
+        except BaseException as error:
+            report.update(passed=False, error=repr(error))
+            raise
+        finally:
+            json.dump(report, stream, indent=2)
+            stream.write('\n')
+            print(json.dumps({k: v for k, v in report.items() if k not in (
+                'source_fingerprint', 'recipe', 'compiled_geometry_rays', 'modes')}), flush=True)
+
+
+if __name__ == '__main__':
+    main()

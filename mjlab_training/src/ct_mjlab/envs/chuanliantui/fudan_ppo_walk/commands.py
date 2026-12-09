@@ -21,7 +21,8 @@ def command_config(task_cfg=None):
     if cfg.stop_speed_range[1] > task.commands.velocity_initial:
         raise ValueError('Stopping speed must fit the initial2m/s curriculum')
     if not cfg.parking_heights or not all((math.isfinite(x) and task.commands.height_range[0] <= x <= task.commands.height_range[1] for x in cfg.parking_heights)):
-        raise ValueError('Parking heights must stay in the existing0.22-0.30m range')
+        lo, hi = task.commands.height_range
+        raise ValueError(f'Parking heights must stay in the {lo:g}–{hi:g} m range')
     result = dict(
         version='fudan-parking-commands-v1',
         standstill_env_ratio=a,

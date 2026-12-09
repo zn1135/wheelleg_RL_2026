@@ -4,11 +4,11 @@ import torch
 from mjlab.envs import ManagerBasedRlEnv
 from mjlab.managers.event_manager import EventTermCfg, RecomputeLevel, requires_model_fields
 from mjlab.managers.metrics_manager import MetricsTermCfg
+from mjlab.utils.lab_api.math import quat_apply_inverse
 from mjlab.sensor import ContactMatch, ContactSensorCfg, ObjRef, RayCastSensorCfg
 from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
 from mjlab.utils.spec_config import GeomCfg
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv, make_env_cfg, randomize, reset_pose
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, FudanStepCfg
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.terrain import PlatformCfg, ElevatedGrid
@@ -17,7 +17,7 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_step.reference_motion import MotionHin
 
 
 @requires_model_fields('body_mass', 'body_inertia', 'body_ipos', 'geom_friction',
-                       'geom_solref', recompute=RecomputeLevel.set_const)
+                       'geom_solref', 'dof_frictionloss', recompute=RecomputeLevel.set_const)
 def randomize_step(env, env_ids):
     model = env.sim.mj_model
     terrain_body = model.body('terrain').id
@@ -71,7 +71,7 @@ def reset_step_pose(env, env_ids):
 
 
 def make_step_env_cfg(cfg, *, randomized, num_envs, seed):
-    physics = make_env_cfg(play=not randomized, disturbances=from_task_config(cfg), task_cfg=cfg)
+    physics = make_env_cfg(play=not randomized, task_cfg=cfg)
     physics.scene.num_envs, physics.seed = num_envs, seed
     physics._step_randomized = randomized
     step = cfg.step
@@ -192,6 +192,15 @@ class StepEnv(FudanEnv):
                 self.restart_pause_ticks = torch.zeros_like(self.parking_ticks)
                 self.zero_command_ticks = torch.zeros_like(self.parking_ticks)
                 self.stop_totals = torch.zeros(2, 3, device=device, dtype=torch.float64)
+                if hasattr(cfg.step, 'zero_vx_nominal_state_scale'):
+                    self.align_totals = torch.zeros(3, 3, device=device, dtype=torch.float64)
+                if hasattr(cfg.step, 'flat_turn_of_non_restart_probability'):
+                    self.command_sampling.update(
+                        flat_turn_of_non_restart_probability=cfg.step.flat_turn_of_non_restart_probability,
+                        flat_spin_yaw_magnitude=list(cfg.step.flat_spin_yaw_magnitude),
+                        flat_drive_turn_yaw_magnitude=list(cfg.step.flat_drive_turn_yaw_magnitude))
+                    if hasattr(cfg.step, 'flat_turn_height_probability'):
+                        self.command_sampling['flat_turn_height_probability'] = cfg.step.flat_turn_height_probability
                 self.command_sampling['restart_pause_s'] = list(cfg.step.restart_pause_s)
             else:
                 self.stable_command_ticks = torch.zeros_like(self.parking_ticks)
@@ -323,6 +332,21 @@ class StepEnv(FudanEnv):
                 flat_wait = waiting[self.modes[waiting] == 0]
                 low, high = (round(value/self.dt) for value in step.restart_pause_s)
                 self.restart_pause_ticks[flat_wait] = torch.randint(low, high+1, (len(flat_wait),), device=self.device)
+            if len(flat) and hasattr(step, 'flat_turn_of_non_restart_probability'):
+                ordinary = flat[self.command_mode[flat] != self.WAIT_TO_START]
+                turn = ordinary[torch.rand(len(ordinary), device=self.device) < step.flat_turn_of_non_restart_probability]
+                if hasattr(step, 'flat_turn_height_probability'):
+                    # v14 只重抽转向回合的站高，保留其他平地回合的原分布。
+                    height = torch.empty(len(turn), device=self.device).uniform_(*step.flat_regular_height_range)
+                    tall = torch.rand(len(turn), device=self.device) < step.flat_turn_height_probability
+                    self.commands[turn, 2] = torch.where(tall, step.turn_height, height)
+                spin = torch.rand(len(turn), device=self.device) < .5
+                self.command_mode[turn] = 0
+                self.commands[turn, 0] = torch.where(spin, 0., step.approach_speed[0])
+                for selected, bounds in ((turn[spin], step.flat_spin_yaw_magnitude),
+                                         (turn[~spin], step.flat_drive_turn_yaw_magnitude)):
+                    magnitude = torch.empty(len(selected), device=self.device).uniform_(*bounds)
+                    self.commands[selected, 1] = torch.where(torch.rand_like(magnitude) < .5, -magnitude, magnitude)
 
     def _advance_restart_commands(self):
         step = self.cfg.step
@@ -388,6 +412,16 @@ class StepEnv(FudanEnv):
         direction = torch.where(self.modes == 2, -1., 1.)
         edge = self.env.scene.env_origins[:, 0] + direction*self.position.new_tensor(self.cfg.step.approach_distance)[self.modes]
         near_edge = (self.modes != 0) & ((self.position[:, 0]-edge).abs()<.55)
+        motion_only = getattr(self.cfg.step, 'traversing_requires_motion_command', False)
+        if motion_only:
+            zero_cmd = self.commands[:, :2].abs().amax(-1) < 1e-6
+            near_edge &= ~self.crossed & ~zero_cmd
+        if hasattr(self.cfg.step, 'zero_vx_nominal_state_scale'):
+            # 原地转向也加强摆角差罚项，越障掩码随后保留运动自由度。
+            zero_vx = self.commands[:, 0].abs() < 1e-6
+            ratio = self.cfg.step.zero_vx_nominal_state_scale / self.cfg.rewards.scales['nominal_state']
+            nominal = terms['nominal_state']
+            terms['nominal_state'] = torch.where(zero_vx, (nominal*ratio).clamp(-self.dt, self.dt), nominal)
         # 南科大原版高度指数项，保留局部地面参考和逐项±dt截断。
         error=(self.height-self.commands[:,2]).square()
         terms['base_height']=(torch.exp(-error/self.cfg.rewards.height_sigma)*
@@ -401,6 +435,8 @@ class StepEnv(FudanEnv):
         terms['collision'] = -self.dt*self.contacts.step_contact.float()*~allowed
         if getattr(self.cfg.step,'allow_temporary_support',False):
             traversing=allowed&~self.crossed
+            if motion_only:
+                traversing &= ~zero_cmd
             # 越障阶段不要求保持高站姿或左右对称；保留横滚约束，俯仰自由探索。
             for name in ('base_height','base_height_enhance','nominal_state','lin_vel_z'):
                 terms[name]=terms[name].masked_fill(traversing,0.)
@@ -471,6 +507,15 @@ class StepEnv(FudanEnv):
         too_far = (self.modes==1)&(dist.amax(-1)>self.cfg.step.depth-.25)
         return outside|missed_lane|too_far
 
+    def _record_alignment(self):
+        wheels = self.env.sim.data.xpos[:, self.wheel_ids]
+        dx = quat_apply_inverse(self.robot.data.root_link_quat_w, wheels[:, 0]-wheels[:, 1])[:, 0].abs()
+        flat = self.modes == 0
+        masks = torch.stack((flat, ~flat & ~self.crossed, ~flat & self.crossed))
+        masks &= self.zero_command_ticks >= math.ceil(.75/self.dt)
+        self.align_totals += torch.stack((masks.sum(1), (masks*dx).sum(1, dtype=torch.float64),
+                                          (masks & (dx <= .05)).sum(1)), dim=1)
+
     def step(self, actions, *, auto_reset=True, resample=True):
         self.contacts.step_contact.zero_()
         self.contacts.step_speed_peak.zero_()
@@ -493,12 +538,16 @@ class StepEnv(FudanEnv):
         info['time_outs'] &= ~failure & ~self.success
         if hasattr(self, 'zero_command_ticks'):
             zero = self.commands[:, :2].eq(0.).all(1)
+            if hasattr(self, 'align_totals'):
+                zero = self.commands[:, :2].abs().amax(-1) < 1e-6
             self.zero_command_ticks = torch.where(zero, self.zero_command_ticks+1, 0)
             eligible = self.zero_command_ticks >= math.ceil(1.5/self.dt)
             masks = eligible & torch.stack((self.modes == 0, (self.modes != 0) & self.crossed))
             speed = self.robot.data.root_link_lin_vel_w[:, :2].norm(dim=1)
             self.stop_totals += torch.stack((masks.sum(1), (masks*speed).sum(1, dtype=torch.float64),
                 (masks & (speed <= self.cfg.step.parking_speed)).sum(1)), dim=1)
+            if hasattr(self, 'align_totals'):
+                self._record_alignment()
         if resample:
             if hasattr(self.cfg.step, 'restart_flat_probability') and not hasattr(self, 'fixed_commands'):
                 self._advance_restart_commands()

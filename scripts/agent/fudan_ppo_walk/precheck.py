@@ -6,6 +6,8 @@ import time
 import numpy as np
 import torch
 import mujoco
+from contextlib import nullcontext
+from unittest.mock import patch
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT,RESET_V2_CONTRACT
 from ct_mjlab.fudan_ppo_walk.measurement import configure_samples,gpu_row,arrays
@@ -46,12 +48,19 @@ def main():
     p.add_argument('--training-parameters',action='store_true',help='Keep this recipe startup randomization instead of legacy evaluation fixtures')
     p.add_argument('--dr-scale',type=float,default=1.)
     p.add_argument('--walk-antishake-10hz',action='store_true')
+    p.add_argument('--walk-parking-fix',action='store_true')
+    p.add_argument('--parking-checkpoint',type=Path,help='Frozen Walk policy for the low-height physical precheck')
     a=p.parse_args()
-    use_training_parameters=a.training_parameters or a.dr_scale != 1. or a.walk_antishake_10hz
+    use_training_parameters=a.training_parameters or a.dr_scale != 1. or a.walk_antishake_10hz or a.walk_parking_fix
     cfg=FudanWalkCfg(hip_spring_dr=use_training_parameters);configure_dr_scale(cfg,a.dr_scale)
     if a.walk_antishake_10hz:
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.roll_antishake import configure
         configure(cfg,True)
+    if a.walk_parking_fix:
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_fix import configure
+        configure(cfg,True)
+    if getattr(cfg,'walk_parking_fix',False) and a.parking_checkpoint is None:
+        p.error('--walk-parking-fix physical precheck requires --parking-checkpoint')
     disturbances=from_task_config(cfg);a.output.mkdir(parents=True,exist_ok=False)
     reset_contract=RESET_V2_CONTRACT if a.history_version=='v2' else RESET_CONTRACT
     started=time.time();env=None;server=None;report=dict(passed=False,kind='physical-visible-precheck',num_envs=20,reset_contract=reset_contract,optimizer_updates=0,physics_steps=0)
@@ -64,6 +73,7 @@ def main():
     report['auto_reset']=a.training_resets
     report['viewer']=a.viewer
     report['episode_completions']=0
+    parking=None; parking_policy=None
     try:
         if time.time()>=a.deadline:raise TimeoutError('Precheck quota reached before initialization')
         env=FudanEnv(20,seed=30001,randomized=True,reset_contract=reset_contract,disturbances=disturbances,cfg=cfg)
@@ -78,6 +88,16 @@ def main():
         if use_training_parameters:
             # 新配方预检保留实际训练随机参数，不被旧验收夹具覆盖。
             env.reset_idx(torch.arange(env.num_envs,device=env.device))
+            if getattr(cfg,'walk_parking_fix',False):
+                from scripts.agent.fudan_ppo_walk.check_parking_fix import ParkingPhysics
+                parking=ParkingPhysics(env)
+                from ct_mjlab.fudan_ppo_walk.policy import load_policy
+                from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha
+                parking_policy,meta=load_policy(a.parking_checkpoint,env.device)
+                if meta['reset_contract']!=reset_contract or meta['control_timing']!=timing_record(cfg):
+                    raise ValueError('Parking precheck policy timing/history differs from the tested environment')
+                parking_policy.eval().requires_grad_(False)
+                report['parking_checkpoint_sha256']=sha(a.parking_checkpoint)
             env.env.sim.forward();env.env.scene.update(dt=0.);env.env.sim.sense()
             env.action.last_sample_q.copy_(env.env.sim.data.qpos[:,env.action._motor_q_adr])
             env.action.sample_velocity.zero_();env._update_state()
@@ -124,18 +144,38 @@ def main():
         env.action.record_substeps=True
         rows=[gpu_row(env.env).cpu().numpy()];poses=[env.env.sim.data.qpos.cpu().numpy().copy()]
         steps=max(200,int(np.ceil(disturbances.push_interval_s/.01))+2) if disturbances.pushes else 200
-        for step in range(steps):
-            if time.time()>=a.deadline:raise TimeoutError('Precheck quota reached')
-            tick=time.time()
-            # 训练预检按真实倒地/超时复位；非有限状态检查仍在复位前执行。
-            result=env.step(torch.zeros(20,6,device=env.device),auto_reset=a.training_resets,resample=False)
-            if env.env.sim.wp_data.overflow.numpy().any():raise RuntimeError('Precheck GPU capacity overflow')
-            report['episode_completions']+=int(result[3].sum().item())
-            rows.extend(torch.stack(env.action.substep_rows).cpu().numpy());poses.append(env.env.sim.data.qpos.cpu().numpy().copy())
-            report['physics_steps']+=env.cfg.control.decimation
-            if server is not None:
-                if step%3==0:scene.update(env.env.sim.data)
-                time.sleep(max(0.,.01-(time.time()-tick)))
+        actions=torch.zeros(20,6,device=env.device)
+        if parking is None:
+            observation=nullcontext()
+        else:
+            physical_step=env.env.sim.step
+            def observe_step():
+                physical_step()
+                parking.observe()
+            observation=patch.object(env.env.sim,'step',observe_step)
+        with observation:
+            for step in range(steps):
+                if time.time()>=a.deadline:raise TimeoutError('Precheck quota reached')
+                tick=time.time()
+                # 训练预检按真实倒地/超时复位；非有限状态检查仍在复位前执行。
+                if parking_policy is None:
+                    result=env.step(actions,auto_reset=a.training_resets,resample=False)
+                else:
+                    with torch.inference_mode():
+                        chosen=parking_policy.act_inference(obs,env.history)[0]
+                        result=env.step(chosen,auto_reset=a.training_resets,resample=False)
+                    obs=result[0]
+                if env.env.sim.wp_data.overflow.numpy().any():raise RuntimeError('Precheck GPU capacity overflow')
+                report['episode_completions']+=int(result[3].sum().item())
+                rows.extend(torch.stack(env.action.substep_rows).cpu().numpy());poses.append(env.env.sim.data.qpos.cpu().numpy().copy())
+                report['physics_steps']+=env.cfg.control.decimation
+                if server is not None:
+                    if step%3==0:scene.update(env.env.sim.data)
+                    time.sleep(max(0.,.01-(time.time()-tick)))
+        if parking is not None:
+            report['parking_physics']=parking.report()
+            if report['episode_completions'] or not report['parking_physics']['passed']:
+                raise RuntimeError(f'Low/high parking physical precheck failed: {report["parking_physics"]}')
         rows=np.asarray(rows);poses=np.asarray(poses);origins=env.env.scene.env_origins.cpu().numpy()
         for i in range(20):
             q=poses[:,i].copy();q[:,:3]-=origins[i]
@@ -144,7 +184,9 @@ def main():
             action_delay_steps=env.action.disturbances.action_steps.cpu().tolist(),
             sensor_delay_steps=env.action.disturbances.sensor_steps.cpu().tolist(),
             push_count=env.action.disturbances.push_count.cpu().tolist(),
-            cuda_peak_memory_bytes=torch.cuda.max_memory_allocated(),scope='Valid reset and finite zero-action dynamics; auto_reset is recorded explicitly; not behavioral acceptance')
+            cuda_peak_memory_bytes=torch.cuda.max_memory_allocated(),
+            scope=('Valid reset and finite zero-action dynamics; auto_reset is recorded explicitly; not behavioral acceptance'
+                   if parking is None else 'Frozen policy from solved parking poses with training PD/randomization; not policy acceptance'))
     except BaseException as exc:
         report['error']=repr(exc)
         if env is not None:
