@@ -1,0 +1,420 @@
+{
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "checkpoint_sha256": "b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3",
+  "onnx_sha256": "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b",
+  "checkpoint_iterations": 4400,
+  "pd_dt_s": 0.005,
+  "policy_dt_s": 0.01,
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0
+  },
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "samples": 256,
+  "max_abs_error": 5.245208740234375e-06,
+  "mean_abs_error": 5.477753196222087e-07,
+  "tolerance": 0.0001,
+  "max_abs_error_by_action": [
+    1.430511474609375e-06,
+    1.6689300537109375e-06,
+    3.814697265625e-06,
+    1.7881393432617188e-06,
+    1.3709068298339844e-06,
+    5.245208740234375e-06
+  ],
+  "nonfinite_counts": {
+    "obs": {
+      "nan": 0,
+      "inf": 0
+    },
+    "obs_history": {
+      "nan": 0,
+      "inf": 0
+    },
+    "pytorch_actions": {
+      "nan": 0,
+      "inf": 0
+    },
+    "onnxruntime_actions": {
+      "nan": 0,
+      "inf": 0
+    }
+  },
+  "nonfinite_input_vectors": 0,
+  "onnxruntime_nonfinite_output_values": 0,
+  "pytorch_nonfinite_output_values": 0,
+  "optimizer_updates": 0,
+  "worst_vector_and_action_zero_based": [
+    99,
+    5
+  ],
+  "provider": "CPUExecutionProvider",
+  "onnxruntime": "1.26.0",
+  "python": "3.12.3",
+  "onnx": "1.22.0",
+  "torch": "2.14.0+cu130",
+  "numpy": "2.5.3",
+  "onnx_full_checker_passed": true,
+  "graph_signature": {
+    "input": [
+      {
+        "name": "obs",
+        "shape": [
+          1,
+          25
+        ],
+        "dtype": "FLOAT"
+      },
+      {
+        "name": "obs_history",
+        "shape": [
+          1,
+          125
+        ],
+        "dtype": "FLOAT"
+      }
+    ],
+    "output": [
+      {
+        "name": "actions",
+        "shape": [
+          1,
+          6
+        ],
+        "dtype": "FLOAT"
+      }
+    ],
+    "opset": {
+      "ai.onnx": 17
+    },
+    "ir_version": 8
+  },
+  "graph_operator_counts": {
+    "Gemm": 7,
+    "Elu": 5,
+    "Concat": 1
+  },
+  "baseline_reference_vectors": "exports/fudan_ppo_walk/20261208_sysid_antishake10hz_model4000_v3/reference-vectors-256.npz",
+  "baseline_reference_vectors_sha256": "77cd8bc49c6e90c776d2f484557210dd698242fa5fed2ff4050bebd31f4865b3",
+  "a0_reference_vectors_sha256": "93f095a4badb10740b320bef349f81aa9b88e802021ce985e32459e135266614",
+  "reference_inputs_byte_equal_both_baselines": true,
+  "source_checkpoint": "logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/model_4400.pt",
+  "resume_checkpoint": "logs/mjlab/fudan_ppo_walk/20261208_sysid_antishake10hz_resume3000_to4000_01/model_final.pt",
+  "resume_checkpoint_sha256": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+  "legacy_exporter_raw_pd_dt_s": 0.005,
+  "packaged_timing_and_control_source": "checkpoint control_timing and control",
+  "deterministic_export": {
+    "byte_identical": true,
+    "onnx_sha256": [
+      "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b",
+      "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b"
+    ],
+    "exporter_source_sha256": "6e747c26c654a918e545a288857becfe462aff3117b7c6ab76117d493d5ae74a",
+    "command": "scripts/mjlab.sh fudan-ppo-walk export --checkpoint logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/model_4400.pt --output <new temporary directory>"
+  },
+  "runtime_interface_difference_count": 0,
+  "baseline_comparisons": {
+    "antishake_4000": {
+      "baseline_interface": "exports/fudan_ppo_walk/20261208_sysid_antishake10hz_model4000_v3/interface.json",
+      "baseline_interface_sha256": "1a4578b1fb00b8a66090c72ce090c1a0bb04a47f3f50626f65cbf575ea152385",
+      "baseline_onnx_sha256": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+      "baseline_interface_field_count": 22,
+      "candidate_interface_field_count": 22,
+      "graph_nodes_equal": true,
+      "graph_signature_equal": true,
+      "identical_interface_fields": [
+        "contract",
+        "reset_contract",
+        "history_preprocessing",
+        "input",
+        "output",
+        "policy_dt_s",
+        "pd_dt_s",
+        "additional_action_delay_s",
+        "additional_sensor_delay_s",
+        "training_disturbances",
+        "training_posture_reward",
+        "runtime_disturbances",
+        "h7",
+        "control_timing",
+        "training_control",
+        "physical_wheel_model",
+        "wheel_response"
+      ],
+      "full_top_level_field_diff": {
+        "checkpoint_iterations": {
+          "baseline": 4000,
+          "candidate": 4400
+        },
+        "checkpoint_sha256": {
+          "baseline": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+          "candidate": "b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3"
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline": 4.76837158203125e-06,
+          "candidate": 5.245208740234375e-06
+        },
+        "onnx_sha256": {
+          "baseline": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+          "candidate": "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b"
+        },
+        "training_command_sampling": {
+          "baseline": {
+            "version": "fudan-high-yaw-parking-commands-v2",
+            "standstill_env_ratio": 0.1,
+            "stop_env_ratio": 0.1,
+            "stop_drive_time_s": [
+              3.0,
+              5.0
+            ],
+            "stop_speed_range": [
+              0.25,
+              1.0
+            ],
+            "parking_heights": [
+              0.22,
+              0.26,
+              0.3
+            ],
+            "yaw_range": [
+              -10.0,
+              10.0
+            ],
+            "zero_vx_above_yaw": 2.0
+          },
+          "candidate": {
+            "version": "fudan-high-yaw-parking-commands-v2",
+            "standstill_env_ratio": 0.1,
+            "stop_env_ratio": 0.1,
+            "stop_drive_time_s": [
+              3.0,
+              5.0
+            ],
+            "stop_speed_range": [
+              0.25,
+              1.0
+            ],
+            "parking_heights": [
+              0.186,
+              0.22,
+              0.26,
+              0.3
+            ],
+            "yaw_range": [
+              -10.0,
+              10.0
+            ],
+            "zero_vx_above_yaw": 2.0,
+            "walk_low_height_wheel_dr": {
+              "version": "fudan-walk-low-height-wheel-dr-v1",
+              "height_range": [
+                0.175,
+                0.3
+              ],
+              "parking_heights": [
+                0.186,
+                0.22,
+                0.26,
+                0.3
+              ],
+              "wheel_friction_range": [
+                0.08,
+                0.25
+              ],
+              "wheel_axes": [
+                "lfwheel",
+                "rfwheel"
+              ],
+              "independent_by_environment_and_wheel": true
+            }
+          }
+        }
+      },
+      "training_metadata_diff": {
+        "parking_heights": {
+          "baseline": [
+            0.22,
+            0.26,
+            0.3
+          ],
+          "candidate": [
+            0.186,
+            0.22,
+            0.26,
+            0.3
+          ]
+        },
+        "walk_low_height_wheel_dr": {
+          "baseline": null,
+          "candidate": {
+            "version": "fudan-walk-low-height-wheel-dr-v1",
+            "height_range": [
+              0.175,
+              0.3
+            ],
+            "parking_heights": [
+              0.186,
+              0.22,
+              0.26,
+              0.3
+            ],
+            "wheel_friction_range": [
+              0.08,
+              0.25
+            ],
+            "wheel_axes": [
+              "lfwheel",
+              "rfwheel"
+            ],
+            "independent_by_environment_and_wheel": true
+          }
+        }
+      },
+      "runtime_interface_diff": {},
+      "runtime_interface_difference_count": 0,
+      "model_fingerprint_and_validation_diff": {
+        "checkpoint_iterations": {
+          "baseline": 4000,
+          "candidate": 4400
+        },
+        "checkpoint_sha256": {
+          "baseline": "81becccf64d36ae317de064e8310c3e60608c81abf402a2735d1c992d10b9269",
+          "candidate": "b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3"
+        },
+        "cpu_onnx_max_abs_error": {
+          "baseline": 4.76837158203125e-06,
+          "candidate": 5.245208740234375e-06
+        },
+        "onnx_sha256": {
+          "baseline": "630551558fdf5cff38302f7b79625cf66722b55fd3d43d50152be944ca7acdeb",
+          "candidate": "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b"
+        }
+      }
+    }
+  },
+  "gyro_x_contract": {
+    "gyro_x_direct": true,
+    "gyro_x_lowpass_hz": null,
+    "unchanged_training_sensor_frame_ast": true,
+    "source_snapshots": {
+      "antishake_4000": {
+        "path": "logs/mjlab/fudan_ppo_walk/20261208_sysid_antishake10hz_resume3000_to4000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "line": 77,
+        "sha256": "04d56a45b4b21bab23f6a462570eea7b87ab46e80ff831c39a8a2b28f5b93b68"
+      },
+      "candidate": {
+        "path": "logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/source/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk.py",
+        "line": 77,
+        "sha256": "a473d005d733b3d466b4fa244ac67369e97b4e1f42b6f88fdf77019042511fb1"
+      }
+    },
+    "training_antishake_recipe": {
+      "frequency_hz": [
+        8.0,
+        12.0
+      ],
+      "amplitude_rad_s": [
+        0.0,
+        1.8
+      ],
+      "enabled_probability": 0.7,
+      "random_phase_rad": [
+        0.0,
+        6.283185307179586
+      ],
+      "reward_multiplier": 1.5,
+      "reward_weights": {
+        "action_rate": -0.045,
+        "action_smooth": -0.045
+      }
+    },
+    "antishake_in_onnx_graph": false,
+    "obs_direct_to_concat": true,
+    "confirmed_on_hardware": false
+  },
+  "training_wheel_dr": {
+    "version": "fudan-walk-low-height-wheel-dr-v1",
+    "height_range": [
+      0.175,
+      0.3
+    ],
+    "parking_heights": [
+      0.186,
+      0.22,
+      0.26,
+      0.3
+    ],
+    "wheel_friction_range": [
+      0.08,
+      0.25
+    ],
+    "wheel_axes": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "independent_by_environment_and_wheel": true
+  },
+  "hardware_verification": "pending",
+  "git_branch": "26_wheelleg",
+  "git_head": "3fc5a4707aea2c2e93db999fcd97246201b70f83",
+  "runtime_dependency_source": "repository venv with read-only local cache overlay"
+}
