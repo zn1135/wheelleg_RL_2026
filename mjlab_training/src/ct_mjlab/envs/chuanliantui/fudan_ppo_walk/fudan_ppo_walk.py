@@ -234,6 +234,12 @@ def randomize(env, env_ids):
         hip_dofs = [model.joint(f'robot/{MOTORS[i]}').dofadr[0] for i in LEGS]
         env.sim.model.dof_frictionloss[:, hip_dofs] = torch.empty(n, 4, device=device).uniform_(*hip_friction)
     env._fudan_parameters = dict(base_mass=mass[:, local], com=com, friction=friction, restitution=restitution)
+    if getattr(env.cfg._fudan_task_cfg, 'walk_low_height_wheel_dr', False):
+        from .low_height_wheel_dr import WHEEL_AXES
+        wheel_dofs = [model.joint(f'robot/{name}').dofadr[0] for name in WHEEL_AXES]
+        wheel_friction = torch.empty(n, 2, device=device).uniform_(*domain.wheel_friction_range)
+        env.sim.model.dof_frictionloss[:, wheel_dofs] = wheel_friction
+        env._fudan_parameters['wheel_friction_nm'] = wheel_friction
     if getattr(env.cfg._fudan_task_cfg, 'walk_parking_fix', False):
         pitch_scale = torch.empty(n, device=device).uniform_(*domain.base_pitch_inertia_scale_range)
         env.sim.model.body_inertia[:, base, 1] *= pitch_scale

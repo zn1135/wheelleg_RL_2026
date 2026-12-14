@@ -249,10 +249,14 @@ def section_dict(section):
 
 def without_real_car_training_plant(cfg):
     parking = getattr(cfg, 'walk_parking_fix', False)
-    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False) and not parking:
+    low_height = getattr(cfg, 'walk_low_height_wheel_dr', False)
+    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False) and not parking and not low_height:
         return cfg
     from copy import deepcopy
     cfg = deepcopy(cfg)
+    if low_height:
+        from .low_height_wheel_dr import configure
+        configure(cfg, False)
     if parking:
         from .parking_fix import configure
         configure(cfg, False)
@@ -276,6 +280,12 @@ def configure_dr_scale(cfg, scale):
     if not 0. <= scale <= 1.:
         raise ValueError('--dr-scale must be between 0 and 1')
     cfg.dr_scale = scale
+    if getattr(cfg, 'walk_low_height_wheel_dr', False):
+        from . import low_height_wheel_dr
+        if scale == 0.:
+            low_height_wheel_dr.configure(cfg, False)
+        else:
+            low_height_wheel_dr.scale_friction(cfg, scale)
     if scale == 0. and getattr(cfg, 'walk_antishake_10hz', False):
         from .roll_antishake import configure
         configure(cfg, False)
@@ -311,6 +321,9 @@ def dr_record(cfg):
     if getattr(cfg, 'walk_parking_fix', False):
         from .parking_fix import record
         result['walk_parking_fix'] = record(cfg)
+    if getattr(cfg, 'walk_low_height_wheel_dr', False):
+        from .low_height_wheel_dr import record
+        result['walk_low_height_wheel_dr'] = record(cfg)
     return result
 
 

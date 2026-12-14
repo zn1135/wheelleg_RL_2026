@@ -48,10 +48,12 @@ def main():
     p.add_argument('--training-parameters',action='store_true',help='Keep this recipe startup randomization instead of legacy evaluation fixtures')
     p.add_argument('--dr-scale',type=float,default=1.)
     p.add_argument('--walk-antishake-10hz',action='store_true')
-    p.add_argument('--walk-parking-fix',action='store_true')
+    recipe=p.add_mutually_exclusive_group()
+    recipe.add_argument('--walk-parking-fix',action='store_true')
+    recipe.add_argument('--walk-low-height-wheel-dr',action='store_true')
     p.add_argument('--parking-checkpoint',type=Path,help='Frozen Walk policy for the low-height physical precheck')
     a=p.parse_args()
-    use_training_parameters=a.training_parameters or a.dr_scale != 1. or a.walk_antishake_10hz or a.walk_parking_fix
+    use_training_parameters=a.training_parameters or a.dr_scale != 1. or a.walk_antishake_10hz or a.walk_parking_fix or a.walk_low_height_wheel_dr
     cfg=FudanWalkCfg(hip_spring_dr=use_training_parameters);configure_dr_scale(cfg,a.dr_scale)
     if a.walk_antishake_10hz:
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.roll_antishake import configure
@@ -59,8 +61,12 @@ def main():
     if a.walk_parking_fix:
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_fix import configure
         configure(cfg,True)
-    if getattr(cfg,'walk_parking_fix',False) and a.parking_checkpoint is None:
-        p.error('--walk-parking-fix physical precheck requires --parking-checkpoint')
+    if a.walk_low_height_wheel_dr:
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.low_height_wheel_dr import configure
+        configure(cfg,True)
+    three_heights=getattr(cfg,'walk_parking_fix',False) or getattr(cfg,'walk_low_height_wheel_dr',False)
+    if three_heights and a.parking_checkpoint is None:
+        p.error('The three-height physical precheck requires --parking-checkpoint')
     disturbances=from_task_config(cfg);a.output.mkdir(parents=True,exist_ok=False)
     reset_contract=RESET_V2_CONTRACT if a.history_version=='v2' else RESET_CONTRACT
     started=time.time();env=None;server=None;report=dict(passed=False,kind='physical-visible-precheck',num_envs=20,reset_contract=reset_contract,optimizer_updates=0,physics_steps=0)
@@ -88,7 +94,7 @@ def main():
         if use_training_parameters:
             # 新配方预检保留实际训练随机参数，不被旧验收夹具覆盖。
             env.reset_idx(torch.arange(env.num_envs,device=env.device))
-            if getattr(cfg,'walk_parking_fix',False):
+            if three_heights:
                 from scripts.agent.fudan_ppo_walk.check_parking_fix import ParkingPhysics
                 parking=ParkingPhysics(env)
                 from ct_mjlab.fudan_ppo_walk.policy import load_policy
@@ -174,6 +180,9 @@ def main():
                     time.sleep(max(0.,.01-(time.time()-tick)))
         if parking is not None:
             report['parking_physics']=parking.report()
+            if getattr(cfg,'walk_low_height_wheel_dr',False):
+                from scripts.agent.fudan_ppo_walk.check_low_height_wheel_dr import wheel_friction_check
+                report['parking_physics']['wheel_friction']=wheel_friction_check(env)
             if report['episode_completions'] or not report['parking_physics']['passed']:
                 raise RuntimeError(f'Low/high parking physical precheck failed: {report["parking_physics"]}')
         rows=np.asarray(rows);poses=np.asarray(poses);origins=env.env.scene.env_origins.cpu().numpy()

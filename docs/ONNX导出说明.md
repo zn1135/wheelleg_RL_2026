@@ -1,12 +1,12 @@
 # chuanliantui 策略导出 ONNX
 
-本文对应 `26_wheelleg` 分支现有的 [导出脚本](scripts/agent/export_chuanliantui_onnx.py)，适用于 `chuanliantui` / `chuanliantui_standup` 的 **25 维观测版本** checkpoint。不是 imcawl / `mini_wheel_legged` 的通用导出说明。华南虎 multimode 使用 39 维接口，当前交付 `model_5849`，见[独立 ONNX 使用说明](docs/onnx-huananhu-multimode-model5849.md)（历史 `model_3023` 说明保留）。
+本文对应 `26_wheelleg` 分支现有的 [导出脚本](../scripts/agent/isaac/export_chuanliantui_onnx.py)，适用于 `chuanliantui` / `chuanliantui_standup` 的 **25 维观测版本** checkpoint。不是 imcawl / `mini_wheel_legged` 的通用导出说明。华南虎 multimode 使用 39 维接口，当前交付 `model_5849`，见[独立 ONNX 使用说明](onnx-huananhu-multimode-model5849.md)（历史 `model_3023` 说明保留）。
 
 ## 1. 准备输入和环境
 
 输入必须是训练保存的完整 `model_*.pt`，包含 `model_state_dict` 中的 encoder 和 actor。不能使用仅含 actor 的 `policy_1.pt`，旧的 27 维 chuanliantui checkpoint 也不兼容。
 
-先按 [协作指南](CONTRIBUTING.md) 配置 `.env.local` 并激活对应 Python 3.8 conda 环境，再在仓库根目录执行：
+先按 [协作指南](../CONTRIBUTING.md) 配置 `.env.local` 并激活对应 Python 3.8 conda 环境，再在仓库根目录执行：
 
 ```bash
 source ./.env.local
@@ -25,7 +25,7 @@ checkpoint='logs/chuanliantui_standup/替换为实际run目录/model_6000.pt'
 if [ -f "$checkpoint" ]; then
     mkdir -p exports/chuanliantui_standup
     export_dir=$(mktemp -d exports/chuanliantui_standup/onnx-export-XXXXXX)
-    python -m scripts.agent.export_chuanliantui_onnx \
+    python -m scripts.agent.isaac.export_chuanliantui_onnx \
         --checkpoint "$checkpoint" \
         --output "$export_dir/model_6000_full.onnx"
 else
@@ -59,7 +59,7 @@ actions = actor(concat(observations, latent))
 
 ## 4. 调用端需要保持的接口
 
-以 [mj_sim2sim_ct.py](sim2sim/mj_sim2sim_ct.py) 的 `build_obs` 和主循环为准，25 维观测按以下顺序拼接：
+以 [mj_sim2sim_ct.py](../sim2sim/mj_sim2sim_ct.py) 的 `build_obs` 和主循环为准，25 维观测按以下顺序拼接：
 
 | 索引（从 0 开始） | 内容 |
 |---|---|
@@ -88,7 +88,7 @@ chuanliantui 前向为机体 **+x**，当前命令通道 1 是偏航角速度。
 | 缺少 `onnx` 或 `onnx.reference` | 核对当前解释器和 ONNX 安装是否支持参考执行器 |
 | 数值对比失败 | 该导出未通过校验；保留错误输出排查，不把已生成文件当作合格产物 |
 
-上述检查只验证导出图及一组输入的数值一致性，不代表策略能站稳、跨引擎行为通过或真机部署通过。现有 `mj_sim2sim_ct.py` 接收的是完整 `.pt` checkpoint，并不直接加载这个 ONNX 文件。行为验证流程见 [COMMANDS.md](COMMANDS.md) 的 chuanliantui 小节；接入 ONNX 推理后仍需另外验证调用端的观测、历史与控制时序。
+上述检查只验证导出图及一组输入的数值一致性，不代表策略能站稳、跨引擎行为通过或真机部署通过。现有 `mj_sim2sim_ct.py` 接收的是完整 `.pt` checkpoint，并不直接加载这个 ONNX 文件。行为验证流程见 [COMMANDS.md](../COMMANDS.md) 的 chuanliantui 小节；接入 ONNX 推理后仍需另外验证调用端的观测、历史与控制时序。
 
 导出数值检查和板端行为验证属于不同阶段，具体执行记录见下文。
 
@@ -108,7 +108,7 @@ chuanliantui 前向为机体 **+x**，当前命令通道 1 是偏航角速度。
 # 在仓库根目录、已按第 1 节启用环境的终端执行。
 mkdir -p exports/chuanliantui_standup
 export_dir=$(mktemp -d exports/chuanliantui_standup/h723-XXXXXX)
-python -m scripts.agent.export_chuanliantui_onnx \
+python -m scripts.agent.isaac.export_chuanliantui_onnx \
     --checkpoint logs/chuanliantui_standup/Sep22_16-26-11_standup_no_legangle_resume/model_6000.pt \
     --output "$export_dir/model_6000_h723.onnx" \
     --fixed-batch --opset 13
@@ -138,13 +138,13 @@ MCU 每 10 ms 构造观测、更新历史并调用网络，按生成代码的张
 
 起立策略还需复现 `mj_sim2sim_ct.py` 的接管逻辑：首次轮接地前保持零策略动作但继续执行 PD 和更新历史，从接地后的下一策略步开始网络推理。导出图没有封装这段逻辑。
 
-训练策略使用串联代理的关节空间；如果实体机器人采用闭链机构，需要核对实体关节反馈到训练关节的变换，以及训练力矩到实体电机的映射。不能仅因网络能在 H723 上运行，就直接将六维动作当作真实电机命令。相关差异见 [sim2sim 部署说明](docs/ai/sim2sim.md) 的 chuanliantui 小节。
+训练策略使用串联代理的关节空间；如果实体机器人采用闭链机构，需要核对实体关节反馈到训练关节的变换，以及训练力矩到实体电机的映射。不能仅因网络能在 H723 上运行，就直接将六维动作当作真实电机命令。相关差异见 [sim2sim 部署说明](ai/sim2sim.md) 的 chuanliantui 小节。
 
 下一步需要 Cube.AI / ST Edge AI Core 版本和目标固件工程位置，才能给出与生成代码一致的 C 调用实现及内存放置方案。
 
 ### 本次执行记录（2026-09-22）
 
 - 在当前 `26_wheelleg` 工作区、指定 Python 3.8 环境执行 `--fixed-batch --opset 13` 导出，输入为上述 `model_6000.pt`。原工作区已有未提交修改，结果不代表干净提交的验证。
-- 输出：[model_6000_h723.onnx](exports/chuanliantui_standup/h723-k49oNr/model_6000_h723.onnx)。输出位于新建目录，原有 ONNX 和训练权重保留。
+- 输出：[model_6000_h723.onnx](../exports/chuanliantui_standup/h723-k49oNr/model_6000_h723.onnx)。输出位于新建目录，原有 ONNX 和训练权重保留。
 - 导出退出码为 0，ONNX checker 及一组固定随机输入的 PyTorch/ONNX 数值比较通过；另核对图为 opset 13，输入输出形状为 `[1,25]`、`[1,125]`、`[1,6]`、`[1,3]`。
 - 尚未执行 Cube.AI Analyze、生成 C 代码、板端运行或机器人行为验证。

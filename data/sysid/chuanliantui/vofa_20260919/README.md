@@ -1,6 +1,6 @@
 # VOFA 原始数据准入结果
 
-本目录由 `scripts/agent/analyze_chuanliantui_vofa_sysid.py` 生成；不替代或改写仓库根目录的原始 CSV。
+[原始交接文件](original/)保留最初的中文 CSV 文件名和两份测试说明。[复现说明](REPRODUCE.md)列出原件与数据包副本的对应关系。
 
 ## 髋/腿
 

@@ -64,6 +64,9 @@ def train(args):
     if args.task == 'fudan_ppo_down':
         from ct_mjlab.envs.chuanliantui.fudan_ppo_down.train import train as train_down
         return train_down(args)
+    if args.task == 'fudan_ppo_up':
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_up.train import train as train_up
+        return train_up(args)
     if args.task == 'fudan_ppo_step':
         from ct_mjlab.envs.chuanliantui.fudan_ppo_step.train import train as train_step
         return train_step(args)
@@ -159,6 +162,9 @@ def train_fudan(args):
     if getattr(args, 'walk_parking_fix', False):
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_fix import configure
         configure(env_cfg, True)
+    if getattr(args, 'walk_low_height_wheel_dr', False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.low_height_wheel_dr import configure
+        configure(env_cfg, True)
     if args.seed is not None:
         train_cfg.seed = args.seed
     env_cfg.reset_contract = target_reset
@@ -190,6 +196,12 @@ def train_fudan(args):
             raise ValueError('--walk-parking-fix requires a passed GPU low-height parking precheck')
         if args.resume is not None and proof.get('parking_checkpoint_sha256') != sha(args.resume):
             raise ValueError('Parking physical precheck checkpoint differs from --resume')
+    if getattr(env_cfg, 'walk_low_height_wheel_dr', False):
+        physics = proof.get('parking_physics', {})
+        if not physics.get('passed') or physics.get('physics_steps', 0) < 2000 or not physics.get('wheel_friction'):
+            raise ValueError('--walk-low-height-wheel-dr requires a passed three-height GPU wheel-friction precheck')
+        if args.resume is not None and proof.get('parking_checkpoint_sha256') != sha(args.resume):
+            raise ValueError('Low-height physical precheck checkpoint differs from --resume')
     if from_record(proof.get('disturbances')) != disturbances:
         raise ValueError('Physical precheck disturbance settings differ from the requested training settings')
     if proof.get('command_sampling', LEGACY_COMMAND_SAMPLING) != command_config(env_cfg):
@@ -275,6 +287,7 @@ def main(argv=None):
         (('--dr-scale',), dict(type=float, default=1., help='Fudan old-car tasks: scale physical randomization, noise and both delay ranges')),
         (('--walk-antishake-10hz',), dict(action='store_true', help='Walk-only training gyro perturbation and stronger action smoothing')),
         (('--walk-parking-fix',), dict(action='store_true', help='Walk-only parking rewards, height range and pitch inertia randomization')),
+        (('--walk-low-height-wheel-dr',), dict(action='store_true', help='Walk-only low height coverage and independent wheel dry-friction randomization')),
         (('--terrain',), dict(choices=('plane', 'regions'), default=None,
                              help='Fudan walk: explicit flat or continuous pyramid/rough regions')),
         (('--critic-height-scan',), dict(action='store_true',
@@ -311,15 +324,19 @@ def main(argv=None):
     ))
     if args.low_randomization and args.task != '2027_wheelleg_walk':
         raise SystemExit('--low-randomization requires --task 2027_wheelleg_walk')
-    if args.dr_scale != 1. and args.task not in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down'):
+    if args.dr_scale != 1. and args.task not in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', 'fudan_ppo_up'):
         raise SystemExit('--dr-scale requires a Fudan old-car task')
     if args.walk_antishake_10hz and args.task != 'fudan_ppo_walk':
         raise SystemExit('--walk-antishake-10hz requires --task fudan_ppo_walk')
     if args.walk_parking_fix and args.task != 'fudan_ppo_walk':
         raise SystemExit('--walk-parking-fix requires --task fudan_ppo_walk')
+    if args.walk_low_height_wheel_dr and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-low-height-wheel-dr requires --task fudan_ppo_walk')
+    if args.walk_low_height_wheel_dr and args.walk_parking_fix:
+        raise SystemExit('--walk-low-height-wheel-dr and --walk-parking-fix are mutually exclusive')
     if args.restore_randomization and args.task != '2027_wheelleg_walk':
         raise SystemExit('--restore-randomization requires --task 2027_wheelleg_walk')
-    if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', '2027_wheelleg_walk'):
+    if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', 'fudan_ppo_up', '2027_wheelleg_walk'):
         if args.preserve_history_v2 and args.migrate_history_v2:
             raise SystemExit(2)
         return train(args)

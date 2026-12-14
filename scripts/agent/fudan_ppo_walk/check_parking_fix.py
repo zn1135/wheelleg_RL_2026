@@ -147,9 +147,10 @@ class ParkingPhysics:
                 abnormal_contact_count=int(self.abnormal_contacts[g].sum())))
         passed=(self.steps==2000 and self.initial_knee.min()>0. and self.knee_min.min()>=0.
                 and not self.abnormal_contacts.any() and self.contacts.min()>0)
+        extra = dict(inertia=inertia_check(self.env)) if getattr(self.env.cfg,'walk_parking_fix',False) else {}
         return dict(passed=bool(passed),physics_steps=self.steps,heights=rows,worst_abnormal_contact_distance_m=self.worst_abnormal_distance,
                     abnormal_pairs={' / '.join(k):v for k,v in self.abnormal_pairs.items()},
-                    inertia=inertia_check(self.env),scope='frozen checkpoint closed loop from solved parking poses')
+                    scope='frozen checkpoint closed loop from solved parking poses', **extra)
 
 
 def config_check():

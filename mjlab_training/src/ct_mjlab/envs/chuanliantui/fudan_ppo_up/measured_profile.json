@@ -1,0 +1,22 @@
+{
+  "geometry_source": "RMUC 2027 Fig. 4-17 red A-A",
+  "arena_revision": "ffd1eb7d1d1a2d1654125d8f316fdb0fdac6d001",
+  "measurement_path": "artifacts/fudan_ppo_up/20261210-highland-3step-measure/measurement.json",
+  "measurement_sha256": "2e4ab66f8acc2fa6f46c262e0c7f3c2b6f853248e3ae8bf49ee77527beb0ec3f",
+  "collision_cache_sha256": "cab0ee8c36cee4ea0e8527b1f5f62821502ef908cc82dfefbd93e47223a69d15",
+  "riser_heights_m": [
+    0.20006855754697944,
+    0.20006857541574413,
+    0.20006854325338042
+  ],
+  "cumulative_heights_m": [
+    0.20006855754697944,
+    0.40013713406607826,
+    0.6002056767369611
+  ],
+  "tread_depth_m": 0.3,
+  "clear_width_m": 1.19,
+  "summit_depth_m": 2.3,
+  "summit_width_m": 2.4,
+  "rear_rim_height_m": 0.3
+}

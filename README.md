@@ -8,6 +8,10 @@
 | --- | --- |
 | 运行串联腿训练、回放、评估与导出 | [mjlab串联腿说明](docs/commands/mjlab.md) |
 | 查看当前模型与实验结论 | [项目实验记录顶部](docs/ai/project-log.md) |
+| 从 Word 报告找原始数据、结果和视频 | [报告与实验资料](docs/word/README.md) |
+| 查找气弹簧标定结果、VOFA 采集文件与分析工具 | [实测数据索引](data/README.md) |
+| 查看实验目录占用及清理候选 | [实验资料导航](artifacts/README.md) |
+| 区分训练依赖、可复用工具和单次实验脚本 | [辅助脚本导航](scripts/agent/README.md) |
 | 在独立MuJoCo中运行策略 | [multimode ONNX使用说明](docs/onnx-huananhu-multimode-model5849.md) |
 | 理解训练代码与修改位置 | [mjlab代码结构](mjlab_training/README.md)、[模块职责](docs/ai/modules.md) |
 | 了解 PACE 系统辨识与闭环拟合 | [论文流程说明](docs/pace-paper-workflow.md)、[论文原文 PDF](docs/papers/Bjelonic_PACE_2509.06342v2.pdf) |
@@ -53,6 +57,7 @@ H7源码已同步 `model_5849` 的39维观测／6维动作接口，支持公共�
 | `wheel_legged_gym/` | Isaac旧任务与内嵌rsl_rl |
 | `scripts/agent/` | 有明确检查范围的验证与诊断脚本 |
 | `docs/` | 接口、模型交付、使用说明和实验记录 |
+| [旧版 ONNX 导出](docs/ONNX导出说明.md)、[复查记录](docs/maintenance/review.md) | 原根目录的 Isaac 25 维导出说明和历史问题清单 |
 | `logs/` | 历史训练产物；不可删除、移动或覆盖 |
 
 不要使用 `wheel_legged_gym/logs/` 中的陈旧代码副本。旧25/125维S2R1／HPI1工具的适用范围见[历史上位机工具说明](docs/ai/s2r-offline.md)，不能直接用于当前39维固件。

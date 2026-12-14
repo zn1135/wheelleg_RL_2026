@@ -2,12 +2,27 @@
 
 本目录保存实验产生的模型副本、原始数据、分析报告、回放视频、配置快照和检查结果。查找时先选实验类别，再进入对应日期和任务的子目录，优先阅读其中的 `README.md`、`RESULTS.md` 或 `REPORT.md`。
 
-以下说明按2026年11月15日实际目录整理，覆盖顶层全部文件夹和文件，并单列当前实机回放任务中的文件用途。最新模型选择和实验结论统一查看[项目实验记录](../docs/ai/project-log.md)。
+| 要找什么 | 从这里进 |
+| --- | --- |
+| 哪些文件要保留，哪些可以先复核 | [本机清理清单](maintenance/20261214-artifact-inventory-01/README.md) · [32 个目录占用](maintenance/20261214-artifact-inventory-01/folders.md) |
+| Word 报告的输入、结果和视频 | [报告索引](../docs/word/README.md) |
+| 关节采集、气弹簧交接包 | [实测数据索引](../data/README.md) |
+| 训练依赖、AI 工具、单次实验脚本 | [脚本用途](../scripts/agent/README.md) |
+| 当前模型选择和实验结论 | [项目实验记录](../docs/ai/project-log.md) |
 
-## 顶层每一项的用途
+占用清单按 2026 年 12 月 14 日本机文件统计。实验目录大多未纳入 Git，其他工作区可能缺少对应文件。
+
+## 按任务找实验
 
 | 文件或文件夹 | 作用 | 什么时候查看 |
 | --- | --- | --- |
+| [2027_wheelleg/](2027_wheelleg/) | 新车模型、标定、预检和试训 | 查气弹簧、车身和新车训练。 |
+| [fudan_ppo_step/](fudan_ppo_step/)、[fudan_ppo_up/](fudan_ppo_up/)、[fudan_ppo_down/](fudan_ppo_down/) | 单级平台、上台、下台 | 各自查对应任务的几何、接触与评估。 |
+| [fudan_ppo_jump/](fudan_ppo_jump/)、[fudan_reference_step/](fudan_reference_step/) | 跳跃任务与台阶参考动作分析 | 查跳跃验证或参考动作对照。 |
+| [rmuc2027/](rmuc2027/) | 赛场资源、性能记录与编译缓存 | 区分 `fields/` 场地资源和 `cache/` 编译结果。 |
+| [urdf-align/](urdf-align/)、[urdf-fix/](urdf-fix/)、[urdf-preview/](urdf-preview/)、[urdf-review/](urdf-review/) | 机器人模型修订与可视化检查 | 查几何、惯量和导入排查。 |
+| [h7-flash/](h7-flash/)、[git-review/](git-review/)、[pr10/](pr10/) | 固件构建和代码复查记录 | 核对交付、版本和构建来源。 |
+| [gpufree/](gpufree/)、[kaggle/](kaggle/) | 外部算力环境记录 | 查环境准备和输入清单。 |
 | [fudan_ppo_walk/](fudan_ppo_walk/) | 复旦PPO行走线的训练协调记录、模型副本、GPU评估、控制参数检查和视频。`models/`保存按版本命名的PT副本；日期子目录保存各次实验。 | 查当前训练线、不同轮数的表现、PD与延迟改动。 |
 | [real2sim/](real2sim/) | 真机采集、关节与轮端响应分析、标定核查、实录回放及仿真实机对照。每个子目录对应一次诊断任务。 | 查部署后为何与仿真不同，或找实机日志、曲线、回放。 |
 | [pace-joint-capture/](pace-joint-capture/README.md) | PACE专用关节测试的准备、定位、腿长变化、USB采集及相关检查。 | 找之前单腿测试、右腿长度和角度的实测记录。 |
@@ -55,7 +70,7 @@
 | `acceptance/` | 验收分项、通过和失败原因；注意是诊断子集还是完整验收。 |
 | `qa*/` | 文档或图像生成过程中的排版核对文件，通常不是最终交付件。 |
 
-## 当前这次实机回放任务的文件说明
+## 示例：2026 年 11 月 15 日实机回放
 
 目录：[real2sim/model3000-pd200-logs-20261115-01/](real2sim/model3000-pd200-logs-20261115-01/)。
 

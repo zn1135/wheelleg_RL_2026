@@ -35,4 +35,11 @@ task_registry.register('fudan_ppo_down',
     train_cfg=FudanDownCfgPPO,
     task_class='ct_mjlab.envs.chuanliantui.fudan_ppo_down.env.DownEnv',
     runner_class='ct_mjlab.envs.chuanliantui.fudan_ppo_down.runner.DownRunner')
+from .fudan_ppo_up.config import FudanUpCfg, FudanUpCfgPPO
+
+task_registry.register('fudan_ppo_up',
+    env_cfg=lambda play=False: FudanUpCfg(real_plant_training=not play),
+    train_cfg=FudanUpCfgPPO,
+    task_class='ct_mjlab.envs.chuanliantui.fudan_ppo_up.env.UpEnv',
+    runner_class='ct_mjlab.envs.chuanliantui.fudan_ppo_up.runner.UpRunner')
 __all__ = ['task_registry']

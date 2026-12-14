@@ -38,7 +38,8 @@ PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent
 
 | 入口 | 依赖和作用 |
 | --- | --- |
-| [单级平台训练](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_step/train.py)、[下台训练](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_down/train.py) | 各自调用 [Step](fudan_ppo_step/check.py)、[Down](fudan_ppo_down/check.py) 的 `source_fingerprint`，检查训练源码与预检时是否一致。 |
+| [单级平台训练](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_step/train.py)、[下台训练](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_down/train.py)、[上台训练](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_up/train.py) | 各自调用 [Step](fudan_ppo_step/check.py)、[Down](fudan_ppo_down/check.py)、[Up](fudan_ppo_up/check.py) 的 `source_fingerprint`，检查训练源码与预检时是否一致。 |
+| [上台训练状态恢复](../../mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_up/runner.py) | 调用 [remote_training.py](fudan_ppo_step/remote_training.py) 的 `same_state` 比较状态。Up 预检也会使用 Down 的检查工具。 |
 | [2027 训练](../../mjlab_training/src/ct_mjlab/envs/2027_wheelleg/train.py) | 读取 [2027 预检](wheelleg_2027/check.py)生成的报告，核对机器人和配置。 |
 | [统一验收入口](../../mjlab_training/src/ct_mjlab/scripts/accept.py) | 调用 [motion/acceptance.py](motion/acceptance.py)，按任务使用[行走评分](fudan_ppo_walk/score_v2.py)、[台阶评估](fudan_ppo_step/evaluate.py)或[跳跃评估](fudan_ppo_jump/evaluate.py)。 |
 
@@ -79,7 +80,7 @@ PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent f
 | 分类 | 内容 |
 |---|---|
 | [fudan_ppo_walk](fudan_ppo_walk/) | 平地行走、停车、训练预检和行为评分 |
-| [fudan_ppo_step](fudan_ppo_step/)、[fudan_ppo_down](fudan_ppo_down/) | 单级平台和下台专项检查 |
+| [fudan_ppo_step](fudan_ppo_step/)、[fudan_ppo_up](fudan_ppo_up/)、[fudan_ppo_down](fudan_ppo_down/) | 单级平台、上台和下台专项检查 |
 | [fudan_ppo_jump](fudan_ppo_jump/) | 跳跃、落地和越条验证 |
 | [wheelleg_2027](wheelleg_2027/) | 2027 机器人检查、预检与实测对照 |
 | [supermimic](supermimic/) | 世界模型／策略检查、预测与行为评分、诊断及报告 |

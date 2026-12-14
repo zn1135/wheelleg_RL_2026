@@ -17,6 +17,8 @@ REWARD_SCALES = dict(parking_pitch_rate=-1.5, parking_lin_vel=1.,
 
 
 def configure(cfg, enabled):
+    if enabled and getattr(cfg, 'walk_low_height_wheel_dr', False):
+        raise ValueError('Low-height wheel DR and parking fix are mutually exclusive')
     original = vars(cfg).pop('_walk_parking_commands', None)
     if original is not None:
         vars(cfg.commands).update(original)

@@ -68,6 +68,8 @@ scripts/mjlab.sh play --task 2027_wheelleg_walk --device cuda:0   --num-envs 1 -
 
 ## 实测气弹簧等效助力查表
 
+[分析脚本及统计结果](../data/README.md)按采集日期归档。
+
 用户选择按实机数据查表。参数文件为 `resources/robots/2027_wheelleg/mjlab/gas_spring_lookup.json`，计算与逐物理步施力位于 `envs/2027_wheelleg/gas_spring.py` 和 `PhysicalAction2027.apply_actions`。
 
 交接包给出的实机上/下杆长为0.21/0.25m，角度、反馈力矩直接使用已解码值。每侧20个实际腿长节点，范围约0.14～0.33m，节点间线性插值，超出范围保持最近端点值。输入为髋轴到轮轴的平面距离。左右数据各自保存。

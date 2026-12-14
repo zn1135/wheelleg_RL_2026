@@ -20,6 +20,7 @@ from typing import Dict, Iterable, List, Sequence, Tuple
 
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
+DATA_DIR = REPO_ROOT / "data" / "sysid" / "chuanliantui" / "vofa_20260919"
 HIP_CHANNELS = 32
 WHEEL_SYSID_CHANNELS = 10
 HIP_SAMPLE_HZ = 200.0
@@ -54,15 +55,15 @@ class WheelPlateau:
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--hip-csv", type=Path, default=REPO_ROOT / "髋关节.csv", help="32 通道髋 VOFA 原始 CSV"
+        "--hip-csv", type=Path, default=DATA_DIR / "original" / "髋关节.csv", help="32 通道髋 VOFA 原始 CSV"
     )
     parser.add_argument(
-        "--wheel-csv", type=Path, default=REPO_ROOT / "轮关节.csv", help="轮 VOFA 原始 CSV"
+        "--wheel-csv", type=Path, default=DATA_DIR / "original" / "轮关节.csv", help="轮 VOFA 原始 CSV"
     )
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=REPO_ROOT / "data" / "sysid" / "chuanliantui" / "vofa_20260919",
+        default=DATA_DIR,
         help="仅写入派生 QA/统计结果的目录",
     )
     parser.add_argument("--hold-window-s", type=float, default=1.5, help="每段末尾用于统计的窗口 [s]")
@@ -528,7 +529,7 @@ def write_readme(path: Path, hip: Dict[str, object], trajectory: Dict[str, objec
     wheel_fit_count = sum(record["status"] == "observational_fit_only" for record in wheel_fits)
     content = (
         "# VOFA 原始数据准入结果\n\n"
-        "本目录由 `scripts/agent/real2sim/analyze_chuanliantui_vofa_sysid.py` 生成；不替代或改写仓库根目录的原始 CSV。\n\n"
+        "本目录由 `scripts/agent/real2sim/analyze_chuanliantui_vofa_sysid.py` 生成；不改写原始 CSV。\n\n"
         "## 髋/腿\n\n"
         "- 原始帧：{}；按 200 Hz 重建时长 {:.3f} s。\n"
         "- 全在线帧：{}；左右参考不同帧：{}（斜坡从各侧上一帧实测角起算时允许出现）。\n"

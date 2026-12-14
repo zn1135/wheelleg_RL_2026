@@ -9,7 +9,8 @@
 | [fudan_ppo_down](#fudan_ppo_down) | 3 | 0 |
 | [fudan_ppo_jump](#fudan_ppo_jump) | 38 | 13 |
 | [fudan_ppo_step](#fudan_ppo_step) | 50 | 18 |
-| [fudan_ppo_walk](#fudan_ppo_walk) | 159 | 60 |
+| [fudan_ppo_up](#fudan_ppo_up) | 6 | 0 |
+| [fudan_ppo_walk](#fudan_ppo_walk) | 160 | 60 |
 | [fudan_reference_step](#fudan_reference_step) | 7 | 0 |
 | [imitation](#imitation) | 99 | 72 |
 | [isaac](#isaac) | 25 | 10 |
@@ -129,6 +130,17 @@
 | `scripts.agent.fudan_ppo_step.verify_completed_backup` | `-m scripts.agent fudan_ppo_step verify_completed_backup` | [独立 · verify_completed_backup.py](fudan_ppo_step/verify_completed_backup.py) |
 | `scripts.agent.fudan_ppo_step.walk_regression` | `-m scripts.agent fudan_ppo_step walk_regression` | [独立 · walk_regression.py](fudan_ppo_step/walk_regression.py) |
 
+## fudan_ppo_up
+
+| 原模块 | 新命令 | 维护位置 |
+|---|---|---|
+| `scripts.agent.fudan_ppo_up.check` | `-m scripts.agent fudan_ppo_up check` | [独立 · check.py](fudan_ppo_up/check.py) |
+| `scripts.agent.fudan_ppo_up.evaluate` | `-m scripts.agent fudan_ppo_up evaluate` | [独立 · evaluate.py](fudan_ppo_up/evaluate.py) |
+| `scripts.agent.fudan_ppo_up.impact_state` | `-m scripts.agent fudan_ppo_up impact_state` | [独立 · impact_state.py](fudan_ppo_up/impact_state.py) |
+| `scripts.agent.fudan_ppo_up.measure_highland_3step` | `-m scripts.agent fudan_ppo_up measure_highland_3step` | [独立 · measure_highland_3step.py](fudan_ppo_up/measure_highland_3step.py) |
+| `scripts.agent.fudan_ppo_up.remote_training` | `-m scripts.agent fudan_ppo_up remote_training` | [独立 · remote_training.py](fudan_ppo_up/remote_training.py) |
+| `scripts.agent.fudan_ppo_up.render` | `-m scripts.agent fudan_ppo_up render` | [独立 · render.py](fudan_ppo_up/render.py) |
+
 ## fudan_ppo_walk
 
 | 原模块 | 新命令 | 维护位置 |
@@ -173,6 +185,7 @@
 | `scripts.agent.fudan_ppo_walk.check_initialization` | `-m scripts.agent fudan_ppo_walk check_initialization` | [独立 · check_initialization.py](fudan_ppo_walk/check_initialization.py) |
 | `scripts.agent.fudan_ppo_walk.check_isolation` | `-m scripts.agent fudan_ppo_walk check_isolation` | [已合并 · startup_checks.py](fudan_ppo_walk/startup_checks.py) |
 | `scripts.agent.fudan_ppo_walk.check_iteration_budget` | `-m scripts.agent fudan_ppo_walk check_iteration_budget` | [独立 · check_iteration_budget.py](fudan_ppo_walk/check_iteration_budget.py) |
+| `scripts.agent.fudan_ppo_walk.check_low_height_wheel_dr` | `-m scripts.agent fudan_ppo_walk check_low_height_wheel_dr` | [独立 · check_low_height_wheel_dr.py](fudan_ppo_walk/check_low_height_wheel_dr.py) |
 | `scripts.agent.fudan_ppo_walk.check_lqr_handoff` | `-m scripts.agent fudan_ppo_walk check_lqr_handoff` | [已合并 · startup_checks.py](fudan_ppo_walk/startup_checks.py) |
 | `scripts.agent.fudan_ppo_walk.check_mechanical_wheels` | `-m scripts.agent fudan_ppo_walk check_mechanical_wheels` | [已合并 · plant_checks.py](fudan_ppo_walk/plant_checks.py) |
 | `scripts.agent.fudan_ppo_walk.check_parking_commands` | `-m scripts.agent fudan_ppo_walk check_parking_commands` | [独立 · check_parking_commands.py](fudan_ppo_walk/check_parking_commands.py) |
