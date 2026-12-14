@@ -142,7 +142,7 @@ tensorboard --logdir=logs/chuanliantui_standup --port=8080
 
 #### 回放与诊断
 
-奖励、膝余量和推力调度检查分别为 `check_standup_precision_rewards.py`、`check_standup_pushes.py`（均在 `scripts/agent/`，用已激活的Isaac环境运行）。实际回放同时观察高度、倾角、位移、重置与膝余量，不能仅以 `recovered_rate` 判断站稳或抗推成功。
+奖励、膝余量和推力调度检查分别为 `scripts.agent isaac check_standup_precision_rewards`、`check_standup_pushes.py`（均在 `scripts/agent/`，用已激活的Isaac环境运行）。实际回放同时观察高度、倾角、位移、重置与膝余量，不能仅以 `recovered_rate` 判断站稳或抗推成功。
 
 ##### 30 秒静站与共同推扰计划
 
@@ -171,7 +171,7 @@ Isaac 有限时长评估会把回合期限延长到至少 `sim_time + 1` 秒，�
 再生成一次固定计划，两端共用同一个 JSON：
 
 ```bash
-python -m scripts.agent.isaac.check_standing_push_schedule
+python -m scripts.agent isaac check_standing_push_schedule
 python sim2sim/standing_push_schedule.py --duration_s 30 --seed 42 \
     --output "$isaac_eval_dir/standing-pushes.json"
 ```

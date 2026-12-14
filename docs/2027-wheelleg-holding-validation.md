@@ -204,17 +204,17 @@ RMSE是均方根误差，用来衡量整段曲线的偏差。不能只看某一�
 
 ## 11. 收伸分表与持续姿态标定
 
-用户随后要求收伸分开，新增[分方向拟合入口](../scripts/agent/wheelleg_2027/fit_directional_no_spring.py)，四条独立幅值曲线共用同一重力项。自由回放按仿真自身速度选方向，不能用未来日志阶段给模型提示。分表在10mm/s完整段仅小幅改变误差，7.5重复轮退化，未采纳；分别输出收腿/伸腿图和视频，见[分表结果](../artifacts/2027_wheelleg/20261127-no-spring-directional-free/findings.txt)。
+用户随后要求收伸分开，新增[分方向拟合入口](../scripts/agent/wheelleg_2027/no_spring_analysis.py)，四条独立幅值曲线共用同一重力项。自由回放按仿真自身速度选方向，不能用未来日志阶段给模型提示。分表在10mm/s完整段仅小幅改变误差，7.5重复轮退化，未采纳；分别输出收腿/伸腿图和视频，见[分表结果](../artifacts/2027_wheelleg/20261127-no-spring-directional-free/findings.txt)。
 
 持续目标为固定实测反馈矩、关节自由运动，完整比较段腿长RMSE以1mm、摆角0.5°为目标尽可能降低；不允许在评分段贴回实测姿态或添加目标姿态纠偏力。原完整数据被重新用于动态开发后，不再作为独立最终验证。
 
 后续用户明确改为“用闭环控制”，因此下节允许额外姿态反馈力矩，并分别记录前馈、补偿与总矩；它改变了上述开环试验口径，不能混为同一项物理验证。
 
-新增[完整运动诊断](../scripts/agent/wheelleg_2027/diagnose_no_spring_motion.py)区分停滞与运动负载，但停滞力矩分位数只是静摩擦保持带候选，不是独立实测的起动力矩。[静摩擦拟合](../scripts/agent/wheelleg_2027/fit_stiction_no_spring.py)将数据以虚功转换到CAD髋轴；[动态假设筛选](../scripts/agent/wheelleg_2027/sweep_no_spring_dynamics.py)只加入被动阻尼、等效惯量或弹性/塑性摩擦状态，仍以原实测矩开环驱动。短段改善必须再检查完整参考范围，不能按前2秒成绩宣称30秒对齐。所有新候选仍留在artifact中，未替换训练参数。
+新增[完整运动诊断](../scripts/agent/wheelleg_2027/no_spring_analysis.py)区分停滞与运动负载，但停滞力矩分位数只是静摩擦保持带候选，不是独立实测的起动力矩。[静摩擦拟合](../scripts/agent/wheelleg_2027/no_spring_analysis.py)将数据以虚功转换到CAD髋轴；[动态假设筛选](../scripts/agent/wheelleg_2027/no_spring_analysis.py)只加入被动阻尼、等效惯量或弹性/塑性摩擦状态，仍以原实测矩开环驱动。短段改善必须再检查完整参考范围，不能按前2秒成绩宣称30秒对齐。所有新候选仍留在artifact中，未替换训练参数。
 
 ## 12. 实测矩前馈＋闭环跟踪
 
-用户最新选择闭环后，入口为[closed_loop_no_spring.py](../scripts/agent/wheelleg_2027/closed_loop_no_spring.py)。原实测反馈矩保持为前馈，额外PD跟踪日志实际腿长/摆角；总矩包含补偿并按50Nm限幅，三路单独记录。反馈用当前模型几何/速度，不复刻完整实机I/O与双环；额外积分0，避免重复原实机控制输出。
+用户最新选择闭环后，入口为[closed_loop_no_spring.py](../scripts/agent/wheelleg_2027/no_spring_analysis.py)。原实测反馈矩保持为前馈，额外PD跟踪日志实际腿长/摆角；总矩包含补偿并按50Nm限幅，三路单独记录。反馈用当前模型几何/速度，不复刻完整实机I/O与双环；额外积分0，避免重复原实机控制输出。
 
 冻结原收伸分表物理参数，18段两种闭环均达到逐段1mm/0.5°RMSE。推荐增强摆角组，整体0.0853mm/0.1278°，前后补偿RMS0.439/0.414Nm，无饱和。参考日志参与反馈，**这些是闭环轨迹跟踪成绩，不能作为被动模型盲验证通过**。后续物理标定要同时减少必要补偿，并用新采整轮检查。
 

@@ -349,7 +349,7 @@ CPU 回归检查调用真实的奖励准备和计算路径，覆盖实际裁剪�
 硬限位保存、膝余量的对称性与起立门控：
 
 ```bash
-python -m scripts.agent.isaac.check_standup_precision_rewards
+python -m scripts.agent isaac check_standup_precision_rewards
 ```
 
 该检查不创建仿真或训练产物，不能代替正式训练、Isaac 回放和 MuJoCo 行为验收。

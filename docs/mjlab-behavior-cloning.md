@@ -25,7 +25,7 @@
 
 当前新BC使用41维actor／84维critic／6维PD动作：在原39维后保留通用轮式里程，再追加教师同拍的位置参考误差。学生独立运行同一只读估计器，标签和观测共用同一拍缓存；不混入教师动作。[41维定义、更新／重锁时机和部署边界](interfaces/20261025-bc-shared-reference.md)。普通PPO／SMP PPO及H7仍39／82维。
 
-`collect_reference_bc.py`重采原教师示范、首轮失败学生的旁路查询，以及累计10000／15000次学生运行后教师接管两类纠偏。缺少原始参考状态的历史纠偏不事后补造；`prepare_reference_bc.py`检查同拍递推、真实执行归属、原39／10组隔离和完整来源。旁路查询只作动作纠偏，不能作为SMP成功轨迹；实际教师接管仍须通过完整筛选。
+`collect_reference_bc.py`重采原教师示范、首轮失败学生的旁路查询，以及累计10000／15000次学生运行后教师接管两类纠偏。缺少原始参考状态的历史纠偏不事后补造；`scripts.agent imitation prepare_reference_bc`检查同拍递推、真实执行归属、原39／10组隔离和完整来源。旁路查询只作动作纠偏，不能作为SMP成功轨迹；实际教师接管仍须通过完整筛选。
 
 新训练显式`--init <旧模型> --expand-observations`保留旧39／40维所有参数，仅首层新增输入列置0，使用新Adam和新预算。支持迁移不表示已经学会利用新增输入；先做零更新独立回放，再按单独授权训练。未显式选择迁移仍拒绝维度不匹配。41维不能直接送入当前39维PPO初始化或板端网络。
 
@@ -60,7 +60,7 @@ mjlab_training/.venv/bin/python -m tensorboard.main \
 
 已有170条SMP示范没有这组完整配对，保持原文件；新采集另外输出。接收仍采用完整20秒、严格起立／最终平衡、平滑、停车及高度等原筛选。数据分组按姿态库行，同姿态不同延迟整体划分，不跨训练／验证。当前新数据为171条／49个初态，138条／39初态训练、33条／10初态验证；本轮数据与结果（所链报告在当前工作区缺失：`artifacts/bc-lqr-20261025/README.md`）。
 
-`scripts/agent/imitation/check_bc.py`独立重算步进前关节、角速度、重力方向和上一拍动作，核对时戳、文件哈希、分组及有限梯度；优化器更新0。该数据使用名义无噪声／无观测延迟的39维输入，不代表已适应正式训练随机化。
+`scripts.agent imitation check_bc`独立重算步进前关节、角速度、重力方向和上一拍动作，核对时戳、文件哈希、分组及有限梯度；优化器更新0。该数据使用名义无噪声／无观测延迟的39维输入，不代表已适应正式训练随机化。
 
 ## 行为克隆训练
 
@@ -92,7 +92,7 @@ mjlab_training/.venv/bin/python -m tensorboard.main \
 
 `scripts/agent/imitation/eval_bc.py`默认只用验证组不同初态，各覆盖四种2／4ms延迟，学生独立出动作；没有教师力矩混入。报告完整20秒、严格起立、最终双轮平衡、末5秒腿速RMS／速度／漂移。`scripts/agent/imitation/render_bc.py`从真实记录生成完整20秒60fps的同初态、同延迟教师／学生视频；提前终止后明确标记定格，不能当20秒物理存活。
 
-停车／转向的零更新接管对照另见[专项诊断](diagnostics/20261025-bc-parking.md)，入口`check_bc_parking.py`／`assess_bc_parking.py`；它检查教师阶段、隐藏停车参考和训练覆盖，不导出训练标签。本次严格短程数值恢复失败与补充恢复控制分开记录，不能将产物核对当作数值复现通过。
+停车／转向的零更新接管对照另见[专项诊断](diagnostics/20261025-bc-parking.md)，入口`check_bc_parking.py`／`scripts.agent imitation assess_bc_parking`；它检查教师阶段、隐藏停车参考和训练覆盖，不导出训练标签。本次严格短程数值恢复失败与补充恢复控制分开记录，不能将产物核对当作数值复现通过。
 
 ```bash
 PYTHONPATH=mjlab_training/src OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \

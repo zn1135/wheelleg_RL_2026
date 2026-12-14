@@ -15,6 +15,10 @@ MJLAB = (
     'imitation.select_preserved_bc', 'imitation.render_preserved_bc',
     'real2sim.check_real2sim_huananhu', 'real2sim.report_fixed_h7_calibration',
     'maintenance.wait_training_completion', 'maintenance.restore_script_archive',
+    'real2sim analyze_usb_body_axes', 'real2sim report_motor_spectrum',
+    'fudan_ppo_walk check_diagnostic_video', 'fudan_ppo_walk train_walk_experiment prepare',
+    'fudan_ppo_jump report_landing_lead', 'fudan_ppo_step review_checkpoints',
+    'wheelleg_2027 analyze_raw_spring_logs', 'urdf check_777',
 )
 
 
@@ -23,7 +27,8 @@ def check(entry):
     python, name = entry
     env = dict(os.environ, PYTHONPATH=str(ROOT / 'mjlab_training/src') if python == sys.executable else str(ROOT),
                CUDA_VISIBLE_DEVICES='', OMP_NUM_THREADS='1', OPENBLAS_NUM_THREADS='1')
-    command = [python, '-m', 'scripts.agent.' + name, '--help']
+    entrypoint = ['scripts.agent', *name.split()] if ' ' in name else ['scripts.agent.' + name]
+    command = [python, '-m', *entrypoint, '--help']
     try:
         result = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, text=True, timeout=45)
         passed = result.returncode == 0 and 'usage:' in result.stdout.lower()

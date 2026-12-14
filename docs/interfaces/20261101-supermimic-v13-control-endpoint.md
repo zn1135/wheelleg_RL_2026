@@ -42,8 +42,8 @@
 ## 验证
 
 ```bash
-PYTHONPATH=mjlab_training/src CUDA_VISIBLE_DEVICES='' mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_control_endpoint --output artifacts/<新终态检查目录>
-PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_no_history --integration --output artifacts/<新集成检查目录>
+PYTHONPATH=mjlab_training/src CUDA_VISIBLE_DEVICES='' mjlab_training/.venv/bin/python -m scripts.agent supermimic check_supermimic_control_endpoint --output artifacts/<新终态检查目录>
+PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent supermimic check_supermimic_no_history --integration --output artifacts/<新集成检查目录>
 PYTHONPATH=mjlab_training/src CUDA_VISIBLE_DEVICES='' mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_heading_inputs --output artifacts/<新坐标检查目录>
 ```
 

@@ -44,15 +44,16 @@
     },
     {
       "old_path": "scripts/agent/analyze_h7_rl_capture.py",
-      "new_path": "scripts/agent/real2sim/analyze_h7_rl_capture.py",
-      "module": "scripts.agent.real2sim.analyze_h7_rl_capture",
+      "new_path": "scripts/agent/real2sim/h7_capture_checks.py",
+      "module": "scripts.agent.real2sim.h7_capture_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Offline fault chronology from a hashed H7 recording; never opens a port.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "b18ecc72dd724aaf508f9426e017a7c39e1da55ba58a17defa7644170eeed758"
+      "sha256": "b18ecc72dd724aaf508f9426e017a7c39e1da55ba58a17defa7644170eeed758",
+      "command": "scripts.agent real2sim analyze_h7_rl_capture"
     },
     {
       "old_path": "scripts/agent/analyze_h7_zero_command.py",
@@ -68,27 +69,29 @@
     },
     {
       "old_path": "scripts/agent/analyze_ppo_bc_anchor.py",
-      "new_path": "scripts/agent/imitation/analyze_ppo_bc_anchor.py",
-      "module": "scripts.agent.imitation.analyze_ppo_bc_anchor",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Measure trained action changes on fixed recorded BC states; no optimization.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "7d3c378768be0cc743a3d4222915d07fffe9d81b385b94bbb36c4a2818800618"
+      "sha256": "7d3c378768be0cc743a3d4222915d07fffe9d81b385b94bbb36c4a2818800618",
+      "command": "scripts.agent imitation analyze_ppo_bc_anchor"
     },
     {
       "old_path": "scripts/agent/analyze_ppo_reward_regression.py",
-      "new_path": "scripts/agent/imitation/analyze_ppo_reward_regression.py",
-      "module": "scripts.agent.imitation.analyze_ppo_reward_regression",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Read saved PPO/BC trajectories and checkpoints; no simulation or optimization.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "f91570629991f37493af1014af1d151e16b5e8659a5ae168a98af0b8778d7ae8"
+      "sha256": "f91570629991f37493af1014af1d151e16b5e8659a5ae168a98af0b8778d7ae8",
+      "command": "scripts.agent imitation analyze_ppo_reward_regression"
     },
     {
       "old_path": "scripts/agent/analyze_walk_shadow_delay.py",
@@ -124,45 +127,48 @@
     },
     {
       "old_path": "scripts/agent/assess_aligned_bc_braking.py",
-      "new_path": "scripts/agent/imitation/assess_aligned_bc_braking.py",
-      "module": "scripts.agent.imitation.assess_aligned_bc_braking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Recompute shared-reference braking evidence and accept only real train-pose labels.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "de3acc204e9d90e82fbb8e9b510749b24903ca54f16de1610c348cf2d21dfd1c"
+      "sha256": "de3acc204e9d90e82fbb8e9b510749b24903ca54f16de1610c348cf2d21dfd1c",
+      "command": "scripts.agent imitation assess_aligned_bc_braking"
     },
     {
       "old_path": "scripts/agent/assess_bc.py",
-      "new_path": "scripts/agent/imitation/assess_bc.py",
-      "module": "scripts.agent.imitation.assess_bc",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit the authorized BC budget and heldout prediction errors; never update.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "ed911e969820213b707e7873071c4fa52a8c1943af107019a4acb67857593df0"
+      "sha256": "ed911e969820213b707e7873071c4fa52a8c1943af107019a4acb67857593df0",
+      "command": "scripts.agent imitation assess_bc"
     },
     {
       "old_path": "scripts/agent/assess_bc_braking_takeover.py",
-      "new_path": "scripts/agent/imitation/assess_bc_braking_takeover.py",
-      "module": "scripts.agent.imitation.assess_bc_braking_takeover",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit live braking branches, 500Hz PD/force/FIFO and hidden-reference wheel requests.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_braking_takeover",
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "399456972724275af986566d6a1e36ddd4ccbda1079a27fc3a7f4d01801a16ce"
+      "sha256": "399456972724275af986566d6a1e36ddd4ccbda1079a27fc3a7f4d01801a16ce",
+      "command": "scripts.agent imitation assess_bc_braking_takeover"
     },
     {
       "old_path": "scripts/agent/assess_bc_closed_loop.py",
@@ -178,32 +184,34 @@
     },
     {
       "old_path": "scripts/agent/assess_bc_local_feedback.py",
-      "new_path": "scripts/agent/imitation/assess_bc_local_feedback.py",
-      "module": "scripts.agent.imitation.assess_bc_local_feedback",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Replay saved local feedback probes from frozen controller histories; no physics.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_local_feedback",
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "1bf87bee2349892d1e0bdebe8f7069869656e6ef310cc230281fb2bdbd71c59d"
+      "sha256": "1bf87bee2349892d1e0bdebe8f7069869656e6ef310cc230281fb2bdbd71c59d",
+      "command": "scripts.agent imitation assess_bc_local_feedback"
     },
     {
       "old_path": "scripts/agent/assess_bc_parking.py",
-      "new_path": "scripts/agent/imitation/assess_bc_parking.py",
-      "module": "scripts.agent.imitation.assess_bc_parking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Assess exact-switch parking branches, teacher validity and training coverage; zero updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "cd8a5989a96561a3bd66af5efdd4107c42b4a2f4cc1c081255d75fde46aaece6"
+      "sha256": "cd8a5989a96561a3bd66af5efdd4107c42b4a2f4cc1c081255d75fde46aaece6",
+      "command": "scripts.agent imitation assess_bc_parking"
     },
     {
       "old_path": "scripts/agent/assess_chuanliantui_stand.py",
@@ -270,31 +278,33 @@
     },
     {
       "old_path": "scripts/agent/assess_fast_bc_screen.py",
-      "new_path": "scripts/agent/imitation/assess_fast_bc_screen.py",
-      "module": "scripts.agent.imitation.assess_fast_bc_screen",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check cached poses, frozen actions and motion statistics of the fast screen.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "f5c97d9bbd41dd760a3d216f1776d20c6fe26e9d604365e46414e33a80d3c203"
+      "sha256": "f5c97d9bbd41dd760a3d216f1776d20c6fe26e9d604365e46414e33a80d3c203",
+      "command": "scripts.agent imitation assess_fast_bc_screen"
     },
     {
       "old_path": "scripts/agent/assess_frozen_bc_randomization.py",
-      "new_path": "scripts/agent/imitation/assess_frozen_bc_randomization.py",
-      "module": "scripts.agent.imitation.assess_frozen_bc_randomization",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Independently recompute frozen-BC action/noise and motion evidence; no learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "e80aea7de440fe710df992c7872da0fe865ac7be1764ab295f22823eb22a77d4"
+      "sha256": "e80aea7de440fe710df992c7872da0fe865ac7be1764ab295f22823eb22a77d4",
+      "command": "scripts.agent imitation assess_frozen_bc_randomization"
     },
     {
       "old_path": "scripts/agent/assess_getup_target_slew.py",
@@ -328,51 +338,55 @@
     },
     {
       "old_path": "scripts/agent/assess_lqr_delay_compensation.py",
-      "new_path": "scripts/agent/imitation/assess_lqr_delay_compensation.py",
-      "module": "scripts.agent.imitation.assess_lqr_delay_compensation",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit exact 500Hz FIFO/PD algebra, preview error and paired balance outcomes.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c277953022de4f6905bec38dd7944a4a5b9a1c33968204a19bd3de941244bb69"
+      "sha256": "c277953022de4f6905bec38dd7944a4a5b9a1c33968204a19bd3de941244bb69",
+      "command": "scripts.agent imitation assess_lqr_delay_compensation"
     },
     {
       "old_path": "scripts/agent/assess_lqr_ppo_benchmark.py",
-      "new_path": "scripts/agent/imitation/assess_lqr_ppo_benchmark.py",
-      "module": "scripts.agent.imitation.assess_lqr_ppo_benchmark",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Independent contact/trajectory metrics for cached-pose LQR and PPO runs.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "0c2ecdc61a674b8c7d6dcff4156b501d3744e569b8b95640a5b9bd62312bfa0f"
+      "sha256": "0c2ecdc61a674b8c7d6dcff4156b501d3744e569b8b95640a5b9bd62312bfa0f",
+      "command": "scripts.agent imitation assess_lqr_ppo_benchmark"
     },
     {
       "old_path": "scripts/agent/assess_lqr_student_motion.py",
-      "new_path": "scripts/agent/imitation/assess_lqr_student_motion.py",
-      "module": "scripts.agent.imitation.assess_lqr_student_motion",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Compare saved student-PD motions with matched LQR demonstrations; no simulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "50f3152ca80d6753ec37d005b4a9bb804c5a906c61e47e2cdfb74300c3ffbd09"
+      "sha256": "50f3152ca80d6753ec37d005b4a9bb804c5a906c61e47e2cdfb74300c3ffbd09",
+      "command": "scripts.agent imitation assess_lqr_student_motion"
     },
     {
       "old_path": "scripts/agent/assess_lqr_vmc.py",
-      "new_path": "scripts/agent/imitation/assess_lqr_vmc.py",
-      "module": "scripts.agent.imitation.assess_lqr_vmc",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite teacher behavior assessment; no training, policy or automatic resets.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "d69b786176a3cf032dbb1d066d793aafefaf87739ef9df2f944010773c2e0fc1"
+      "sha256": "d69b786176a3cf032dbb1d066d793aafefaf87739ef9df2f944010773c2e0fc1",
+      "command": "scripts.agent imitation assess_lqr_vmc"
     },
     {
       "old_path": "scripts/agent/assess_multimode_cpu_envelope.py",
@@ -483,68 +497,73 @@
     },
     {
       "old_path": "scripts/agent/assess_ppo400_import.py",
-      "new_path": "scripts/agent/imitation/assess_ppo400_import.py",
-      "module": "scripts.agent.imitation.assess_ppo400_import",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit copied files, protected local changes, model assets and destination checks.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "744ebffd5384a9aa4c8d320eb8d70456d463c0c91c35f5b73ff8c6c66b3d674f"
+      "sha256": "744ebffd5384a9aa4c8d320eb8d70456d463c0c91c35f5b73ff8c6c66b3d674f",
+      "command": "scripts.agent imitation assess_ppo400_import"
     },
     {
       "old_path": "scripts/agent/assess_ppo_bc_finetune.py",
-      "new_path": "scripts/agent/imitation/assess_ppo_bc_finetune.py",
-      "module": "scripts.agent.imitation.assess_ppo_bc_finetune",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Recompute frozen refinement replay metrics and checkpoint provenance; no simulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "67f1a035927d3e169bc1747bf1b49a6622ec4d013d906eaf4c62945be7487dfe"
+      "sha256": "67f1a035927d3e169bc1747bf1b49a6622ec4d013d906eaf4c62945be7487dfe",
+      "command": "scripts.agent imitation assess_ppo_bc_finetune"
     },
     {
       "old_path": "scripts/agent/assess_ppo_smp_comparison.py",
-      "new_path": "scripts/agent/imitation/assess_ppo_smp_comparison.py",
-      "module": "scripts.agent.imitation.assess_ppo_smp_comparison",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit matched initial states and both explicitly budgeted PPO runs; no training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "assess_smp_ppo"
       ],
-      "sha256": "4de6d0c5bb8d45f814d7d0d45c8a5d653921bc40a278b6f96fc91144839a9ce3"
+      "sha256": "4de6d0c5bb8d45f814d7d0d45c8a5d653921bc40a278b6f96fc91144839a9ce3",
+      "command": "scripts.agent imitation assess_ppo_smp_comparison"
     },
     {
       "old_path": "scripts/agent/assess_ppo_wheel_credit.py",
-      "new_path": "scripts/agent/imitation/assess_ppo_wheel_credit.py",
-      "module": "scripts.agent.imitation.assess_ppo_wheel_credit",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Recompute frozen wheel-pulse returns and actual PPO GAE directions.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "f942bc112b5994a7045c63a26b0addd91798c7890fc6c9d17ab978392069e194"
+      "sha256": "f942bc112b5994a7045c63a26b0addd91798c7890fc6c9d17ab978392069e194",
+      "command": "scripts.agent imitation assess_ppo_wheel_credit"
     },
     {
       "old_path": "scripts/agent/assess_preserved_bc_feedback.py",
-      "new_path": "scripts/agent/imitation/assess_preserved_bc_feedback.py",
-      "module": "scripts.agent.imitation.assess_preserved_bc_feedback",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Measure retained local feedback on untouched heldout standing anchors.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_local_feedback",
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "1a81b756b2698a73d593a7bd61e8e354a06c25f296d82573762a1a95737f6350"
+      "sha256": "1a81b756b2698a73d593a7bd61e8e354a06c25f296d82573762a1a95737f6350",
+      "command": "scripts.agent imitation assess_preserved_bc_feedback"
     },
     {
       "old_path": "scripts/agent/assess_smp_ppo.py",
@@ -560,15 +579,16 @@
     },
     {
       "old_path": "scripts/agent/assess_smp_prior.py",
-      "new_path": "scripts/agent/imitation/assess_smp_prior.py",
-      "module": "scripts.agent.imitation.assess_smp_prior",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Assess a saved SMP prior and its training log; never updates model parameters.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "f536897c3bacb2a661394cb5ebc58b08a679b9039074bbe98d8c71481665de70"
+      "sha256": "f536897c3bacb2a661394cb5ebc58b08a679b9039074bbe98d8c71481665de70",
+      "command": "scripts.agent imitation assess_smp_prior"
     },
     {
       "old_path": "scripts/agent/assess_stand_v2_speed_transients.py",
@@ -769,29 +789,31 @@
     },
     {
       "old_path": "scripts/agent/check_bc.py",
-      "new_path": "scripts/agent/imitation/check_bc.py",
-      "module": "scripts.agent.imitation.check_bc",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check BC timing, grouped split, network parity and gradients without updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "f320245120b9f2403d65334529a8e46b25a195be76bc6241322576e8aca1cdd6"
+      "sha256": "f320245120b9f2403d65334529a8e46b25a195be76bc6241322576e8aca1cdd6",
+      "command": "scripts.agent imitation check_bc"
     },
     {
       "old_path": "scripts/agent/check_bc_braking.py",
-      "new_path": "scripts/agent/imitation/check_bc_braking.py",
-      "module": "scripts.agent.imitation.check_bc_braking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit qualified braking labels, measured stage entry and immutable heldout data.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "449d2b0bf03449a0e94279595a42bd05a22807d3cb733e05383f0df1ce09be9c"
+      "sha256": "449d2b0bf03449a0e94279595a42bd05a22807d3cb733e05383f0df1ce09be9c",
+      "command": "scripts.agent imitation check_bc_braking"
     },
     {
       "old_path": "scripts/agent/check_bc_braking_takeover.py",
@@ -811,29 +833,31 @@
     },
     {
       "old_path": "scripts/agent/check_bc_corrections.py",
-      "new_path": "scripts/agent/imitation/check_bc_corrections.py",
-      "module": "scripts.agent.imitation.check_bc_corrections",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit teacher queries on student trajectories and exclude heldout/truncated labels.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "aec1ee46a15b6c3b6ae65d1d3da851815ed52f393dc5df65dee355cac5cac5e2"
+      "sha256": "aec1ee46a15b6c3b6ae65d1d3da851815ed52f393dc5df65dee355cac5cac5e2",
+      "command": "scripts.agent imitation check_bc_corrections"
     },
     {
       "old_path": "scripts/agent/check_bc_init.py",
-      "new_path": "scripts/agent/imitation/check_bc_init.py",
-      "module": "scripts.agent.imitation.check_bc_init",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check real BC actor initialization into fresh SMP PPO; no parameter updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c4ffc74eddfb6fa460ad6f7500f8da53415045e908427f4dcfd3310aac5c521c"
+      "sha256": "c4ffc74eddfb6fa460ad6f7500f8da53415045e908427f4dcfd3310aac5c521c",
+      "command": "scripts.agent imitation check_bc_init"
     },
     {
       "old_path": "scripts/agent/check_bc_local_feedback.py",
@@ -869,86 +893,92 @@
     },
     {
       "old_path": "scripts/agent/check_bc_parking_restore.py",
-      "new_path": "scripts/agent/imitation/check_bc_parking_restore.py",
-      "module": "scripts.agent.imitation.check_bc_parking_restore",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Restore canonical10s state into a fresh env; unchanged student must reproduce next5 ticks.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_parking",
         "check_lqr_student_closed_loop",
         "check_smp_policy_source"
       ],
-      "sha256": "96fd4310a996845a934663e7fd23a5d1643691327df377574be53284ecc9034c"
+      "sha256": "96fd4310a996845a934663e7fd23a5d1643691327df377574be53284ecc9034c",
+      "command": "scripts.agent imitation check_bc_parking_restore"
     },
     {
       "old_path": "scripts/agent/check_bc_preservation.py",
-      "new_path": "scripts/agent/imitation/check_bc_preservation.py",
-      "module": "scripts.agent.imitation.check_bc_preservation",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check migration, train-only retained skills and the actual preserved sampler.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "d33d2b7c44da5e542839e67c69db84bd26754c361f59ae6ab4a270208d41ed92"
+      "sha256": "d33d2b7c44da5e542839e67c69db84bd26754c361f59ae6ab4a270208d41ed92",
+      "command": "scripts.agent imitation check_bc_preservation"
     },
     {
       "old_path": "scripts/agent/check_bc_query_sync.py",
-      "new_path": "scripts/agent/imitation/check_bc_query_sync.py",
-      "module": "scripts.agent.imitation.check_bc_query_sync",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check real QueryAction boundary masks and partial reset without physics or learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "eval_bc"
       ],
-      "sha256": "420f910a9ff7563190138b09962343183198a45d68ee4e35944035278da0fff9"
+      "sha256": "420f910a9ff7563190138b09962343183198a45d68ee4e35944035278da0fff9",
+      "command": "scripts.agent imitation check_bc_query_sync"
     },
     {
       "old_path": "scripts/agent/check_bc_sampling.py",
-      "new_path": "scripts/agent/imitation/check_bc_sampling.py",
-      "module": "scripts.agent.imitation.check_bc_sampling",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check braking sampling, legacy compatibility and gradients without optimizer updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "8bd7337dcb5f387ca71c8de13aa6f8d78e55386b4569387e37903c1f2f8b02a6"
+      "sha256": "8bd7337dcb5f387ca71c8de13aa6f8d78e55386b4569387e37903c1f2f8b02a6",
+      "command": "scripts.agent imitation check_bc_sampling"
     },
     {
       "old_path": "scripts/agent/check_bc_wheel_dataset.py",
-      "new_path": "scripts/agent/imitation/check_bc_wheel_dataset.py",
-      "module": "scripts.agent.imitation.check_bc_wheel_dataset",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check new40D BC data, finite gradients and legacy replay/fail-closed training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "d562b4149dcd456718d47ebb7ea552571d11e47deb9feffe11160c41cbbc3aef"
+      "sha256": "d562b4149dcd456718d47ebb7ea552571d11e47deb9feffe11160c41cbbc3aef",
+      "command": "scripts.agent imitation check_bc_wheel_dataset"
     },
     {
       "old_path": "scripts/agent/check_chuanliantui_base_link_airborne_reward.py",
-      "new_path": "scripts/agent/isaac/check_chuanliantui_base_link_airborne_reward.py",
-      "module": "scripts.agent.isaac.check_chuanliantui_base_link_airborne_reward",
+      "new_path": "scripts/agent/isaac/standup_checks.py",
+      "module": "scripts.agent.isaac.standup_checks",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 检查起立任务 base_link 接地惩罚；不创建仿真或训练产物。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "1923ae552e336b30adf7b367317f777f33a5403cae14b927cc95078ef6d4578e"
+      "sha256": "1923ae552e336b30adf7b367317f777f33a5403cae14b927cc95078ef6d4578e",
+      "command": "scripts.agent isaac check_chuanliantui_base_link_airborne_reward"
     },
     {
       "old_path": "scripts/agent/check_chuanliantui_closed.py",
@@ -1151,17 +1181,18 @@
     },
     {
       "old_path": "scripts/agent/check_convex_velocity_rewards.py",
-      "new_path": "scripts/agent/isaac/check_convex_velocity_rewards.py",
-      "module": "scripts.agent.isaac.check_convex_velocity_rewards",
+      "new_path": "scripts/agent/isaac/reward_diagnostics.py",
+      "module": "scripts.agent.isaac.reward_diagnostics",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check precision braking reward, transfer and real20env reset isolation.",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_ppo_finetune_resume"
       ],
-      "sha256": "076699f76bc80c18c1c76690cb82f971b45100d94331a7d0aa076b45c16c9a7a"
+      "sha256": "076699f76bc80c18c1c76690cb82f971b45100d94331a7d0aa076b45c16c9a7a",
+      "command": "scripts.agent isaac check_convex_velocity_rewards"
     },
     {
       "old_path": "scripts/agent/check_fixed_h7_calibration.py",
@@ -1189,18 +1220,19 @@
     },
     {
       "old_path": "scripts/agent/check_frozen_bc_randomization.py",
-      "new_path": "scripts/agent/imitation/check_frozen_bc_randomization.py",
-      "module": "scripts.agent.imitation.check_frozen_bc_randomization",
+      "new_path": "scripts/agent/imitation/bc_checks.py",
+      "module": "scripts.agent.imitation.bc_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Four matched40 frozen-BC replays; training conditions and action sampling toggled separately.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "eval_bc"
       ],
-      "sha256": "4836e2a503c5f37c3781acb0cef1c1cfce18f8cb4cbc834b3103eced7728519b"
+      "sha256": "4836e2a503c5f37c3781acb0cef1c1cfce18f8cb4cbc834b3103eced7728519b",
+      "command": "scripts.agent imitation check_frozen_bc_randomization"
     },
     {
       "old_path": "scripts/agent/check_gas_spring_asset_geometry.py",
@@ -1341,41 +1373,44 @@
     },
     {
       "old_path": "scripts/agent/check_h7_b_zero_bilateral.py",
-      "new_path": "scripts/agent/real2sim/check_h7_b_zero_bilateral.py",
-      "module": "scripts.agent.real2sim.check_h7_b_zero_bilateral",
+      "new_path": "scripts/agent/real2sim/h7_joint_checks.py",
+      "module": "scripts.agent.real2sim.h7_joint_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Crosscheck a supported four-DM zero pose against the one-side CAD fit.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "fit_h7_b_zero_from_cad"
       ],
-      "sha256": "4d2e36028074d092209d8decc1a2eb8d979d13012b1cd122928fe6c1e9adc5dc"
+      "sha256": "4d2e36028074d092209d8decc1a2eb8d979d13012b1cd122928fe6c1e9adc5dc",
+      "command": "scripts.agent real2sim check_h7_b_zero_bilateral"
     },
     {
       "old_path": "scripts/agent/check_h7_capture_calibration.py",
-      "new_path": "scripts/agent/real2sim/check_h7_capture_calibration.py",
-      "module": "scripts.agent.real2sim.check_h7_capture_calibration",
+      "new_path": "scripts/agent/real2sim/h7_capture_checks.py",
+      "module": "scripts.agent.real2sim.h7_capture_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite checks of the new complete-input session fit; no hardware or training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "6ce7b51e92ce1bf3edc7157a545ebd80e5298be19238da297063a188272c7a70"
+      "sha256": "6ce7b51e92ce1bf3edc7157a545ebd80e5298be19238da297063a188272c7a70",
+      "command": "scripts.agent real2sim check_h7_capture_calibration"
     },
     {
       "old_path": "scripts/agent/check_h7_drive_response.py",
-      "new_path": "scripts/agent/real2sim/check_h7_drive_response.py",
-      "module": "scripts.agent.real2sim.check_h7_drive_response",
+      "new_path": "scripts/agent/real2sim/h7_joint_checks.py",
+      "module": "scripts.agent.real2sim.h7_joint_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite offline checks for continuous drive/coast candidates, not acceptance.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "9f3c1bf857cc6479133618afac135d266ec61b7ba51746c7ceef479376a80d6b"
+      "sha256": "9f3c1bf857cc6479133618afac135d266ec61b7ba51746c7ceef479376a80d6b",
+      "command": "scripts.agent real2sim check_h7_drive_response"
     },
     {
       "old_path": "scripts/agent/check_h7_height_command.py",
@@ -1446,39 +1481,42 @@
     },
     {
       "old_path": "scripts/agent/check_h7_policy_control.py",
-      "new_path": "scripts/agent/real2sim/check_h7_policy_control.py",
-      "module": "scripts.agent.real2sim.check_h7_policy_control",
+      "new_path": "scripts/agent/real2sim/h7_policy_checks.py",
+      "module": "scripts.agent.real2sim.h7_policy_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "在电脑上对照 H7 纯 C 虚拟 PD 与 B 闭链力矩映射；不打开硬件。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "0a2f1bc07c39bde29c1b0b984e434a8977fdbf99d325391fbe169e78766ee663"
+      "sha256": "0a2f1bc07c39bde29c1b0b984e434a8977fdbf99d325391fbe169e78766ee663",
+      "command": "scripts.agent real2sim check_h7_policy_control"
     },
     {
       "old_path": "scripts/agent/check_h7_policy_timing.py",
-      "new_path": "scripts/agent/real2sim/check_h7_policy_timing.py",
-      "module": "scripts.agent.real2sim.check_h7_policy_timing",
+      "new_path": "scripts/agent/real2sim/h7_policy_checks.py",
+      "module": "scripts.agent.real2sim.h7_policy_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Host check of H7 policy divider and recovery timers; no target connection.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "ba04a76f8e8285df2ddc598717dbcb6ac2977d119d31556fc6c65b247204dd4f"
+      "sha256": "ba04a76f8e8285df2ddc598717dbcb6ac2977d119d31556fc6c65b247204dd4f",
+      "command": "scripts.agent real2sim check_h7_policy_timing"
     },
     {
       "old_path": "scripts/agent/check_h7_policy_warmup.py",
-      "new_path": "scripts/agent/real2sim/check_h7_policy_warmup.py",
-      "module": "scripts.agent.real2sim.check_h7_policy_warmup",
+      "new_path": "scripts/agent/real2sim/h7_policy_checks.py",
+      "module": "scripts.agent.real2sim.h7_policy_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 检查 H7 闭链回放的十拍预热和无效观测恢复，不启动仿真。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "5faff4bdedd574b7079c59aa293e7af643d91a8d5c88baba72044124e5caae0e"
+      "sha256": "5faff4bdedd574b7079c59aa293e7af643d91a8d5c88baba72044124e5caae0e",
+      "command": "scripts.agent real2sim check_h7_policy_warmup"
     },
     {
       "old_path": "scripts/agent/check_h7_rl_angle_branch.py",
@@ -1494,27 +1532,29 @@
     },
     {
       "old_path": "scripts/agent/check_h7_rl_reentry_recording.py",
-      "new_path": "scripts/agent/real2sim/check_h7_rl_reentry_recording.py",
-      "module": "scripts.agent.real2sim.check_h7_rl_reentry_recording",
+      "new_path": "scripts/agent/real2sim/h7_capture_checks.py",
+      "module": "scripts.agent.real2sim.h7_capture_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check actual no-output RL re-entry recordings, never command hardware.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c0597d03bed5f0e01c62b788e75640b8bc6c8888118fb530918618493d1ecd2c"
+      "sha256": "c0597d03bed5f0e01c62b788e75640b8bc6c8888118fb530918618493d1ecd2c",
+      "command": "scripts.agent real2sim check_h7_rl_reentry_recording"
     },
     {
       "old_path": "scripts/agent/check_h7_simulation_latency.py",
-      "new_path": "scripts/agent/real2sim/check_h7_simulation_latency.py",
-      "module": "scripts.agent.real2sim.check_h7_simulation_latency",
+      "new_path": "scripts/agent/real2sim/h7_policy_checks.py",
+      "module": "scripts.agent.real2sim.h7_policy_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check training PD delays/references and measured playback timing; no learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "cacce0dc7300cd6da4d0e1f13bad608b7f8846386323f0b3f97189a9af025ef9"
+      "sha256": "cacce0dc7300cd6da4d0e1f13bad608b7f8846386323f0b3f97189a9af025ef9",
+      "command": "scripts.agent real2sim check_h7_simulation_latency"
     },
     {
       "old_path": "scripts/agent/check_h7_stand_v2.py",
@@ -1534,15 +1574,16 @@
     },
     {
       "old_path": "scripts/agent/check_h7_zero_board.py",
-      "new_path": "scripts/agent/real2sim/check_h7_zero_board.py",
-      "module": "scripts.agent.real2sim.check_h7_zero_board",
+      "new_path": "scripts/agent/real2sim/h7_joint_checks.py",
+      "module": "scripts.agent.real2sim.h7_joint_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Read-only board/CAD check of four zero-pose virtual leg angles.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "6202a738c4380b732f5720ba29b450c52608f47daa63616fe4ea23f181dc0e85"
+      "sha256": "6202a738c4380b732f5720ba29b450c52608f47daa63616fe4ea23f181dc0e85",
+      "command": "scripts.agent real2sim check_h7_zero_board"
     },
     {
       "old_path": "scripts/agent/check_isaac_standup_rewards.py",
@@ -1558,15 +1599,16 @@
     },
     {
       "old_path": "scripts/agent/check_lqr_control_clock.py",
-      "new_path": "scripts/agent/imitation/check_lqr_control_clock.py",
-      "module": "scripts.agent.imitation.check_lqr_control_clock",
+      "new_path": "scripts/agent/imitation/teacher_checks.py",
+      "module": "scripts.agent.imitation.teacher_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite analytic checks for retimed H7 derivative, ramp and standup clocks.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "adbc566d3a952019fa729f28c908338fb69d96d2614baf0f46b84a2fa5ee72da"
+      "sha256": "adbc566d3a952019fa729f28c908338fb69d96d2614baf0f46b84a2fa5ee72da",
+      "command": "scripts.agent imitation check_lqr_control_clock"
     },
     {
       "old_path": "scripts/agent/check_lqr_student_closed_loop.py",
@@ -1699,27 +1741,29 @@
     },
     {
       "old_path": "scripts/agent/check_policy_diag.py",
-      "new_path": "scripts/agent/real2sim/check_policy_diag.py",
-      "module": "scripts.agent.real2sim.check_policy_diag",
+      "new_path": "scripts/agent/real2sim/h7_policy_checks.py",
+      "module": "scripts.agent.real2sim.h7_policy_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Offline 2701 framing/history/action diagnostic checks; no device or simulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "824fd03ade3981f95720235bdac264895cfcd6d02164213738d703428d6418b2"
+      "sha256": "824fd03ade3981f95720235bdac264895cfcd6d02164213738d703428d6418b2",
+      "command": "scripts.agent real2sim check_policy_diag"
     },
     {
       "old_path": "scripts/agent/check_policy_landing_gate.py",
-      "new_path": "scripts/agent/isaac/check_policy_landing_gate.py",
-      "module": "scripts.agent.isaac.check_policy_landing_gate",
+      "new_path": "scripts/agent/isaac/standup_checks.py",
+      "module": "scripts.agent.isaac.standup_checks",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 检查首次落地门控：无策略阶段不运行网络，也不进入 PPO/encoder batch。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "92496ef1a8ab50dff8e72e066b496ec7415758374f1f99f32436bc9b2c4f4473"
+      "sha256": "92496ef1a8ab50dff8e72e066b496ec7415758374f1f99f32436bc9b2c4f4473",
+      "command": "scripts.agent isaac check_policy_landing_gate"
     },
     {
       "old_path": "scripts/agent/check_policy_run.py",
@@ -1735,45 +1779,48 @@
     },
     {
       "old_path": "scripts/agent/check_ppo400_import.py",
-      "new_path": "scripts/agent/imitation/check_ppo400_import.py",
-      "module": "scripts.agent.imitation.check_ppo400_import",
+      "new_path": "scripts/agent/imitation/ppo_checks.py",
+      "module": "scripts.agent.imitation.ppo_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check the imported trained PPO through real train/play/check dispatch; never learns.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_ppo_finetune_resume"
       ],
-      "sha256": "5d542e53e648dfa18e0ba5210708185ea2c53d316479163104a61f37c42e9e94"
+      "sha256": "5d542e53e648dfa18e0ba5210708185ea2c53d316479163104a61f37c42e9e94",
+      "command": "scripts.agent imitation check_ppo400_import"
     },
     {
       "old_path": "scripts/agent/check_ppo_bc_finetune.py",
-      "new_path": "scripts/agent/imitation/check_ppo_bc_finetune.py",
-      "module": "scripts.agent.imitation.check_ppo_bc_finetune",
+      "new_path": "scripts/agent/imitation/ppo_checks.py",
+      "module": "scripts.agent.imitation.ppo_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite PPO refinement checks and original40 sampled replay; optimizer steps forbidden.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "screen_frozen_bc_conditions"
       ],
-      "sha256": "9f9057382eb4aca1098b132577a91c6560045ee9672871a5ad8f9042fc6c7cb6"
+      "sha256": "9f9057382eb4aca1098b132577a91c6560045ee9672871a5ad8f9042fc6c7cb6",
+      "command": "scripts.agent imitation check_ppo_bc_finetune"
     },
     {
       "old_path": "scripts/agent/check_ppo_exploration.py",
-      "new_path": "scripts/agent/imitation/check_ppo_exploration.py",
-      "module": "scripts.agent.imitation.check_ppo_exploration",
+      "new_path": "scripts/agent/imitation/ppo_checks.py",
+      "module": "scripts.agent.imitation.ppo_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check wheel-only variance changes and saved recipe compatibility, no updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_ppo_finetune_resume"
       ],
-      "sha256": "24a1cf3c18cb4d0c1f6e68338ba0702aa96795574a51ebb9f90b6728097381e4"
+      "sha256": "24a1cf3c18cb4d0c1f6e68338ba0702aa96795574a51ebb9f90b6728097381e4",
+      "command": "scripts.agent imitation check_ppo_exploration"
     },
     {
       "old_path": "scripts/agent/check_ppo_finetune_resume.py",
@@ -1789,29 +1836,31 @@
     },
     {
       "old_path": "scripts/agent/check_ppo_phase_mixing.py",
-      "new_path": "scripts/agent/imitation/check_ppo_phase_mixing.py",
-      "module": "scripts.agent.imitation.check_ppo_phase_mixing",
+      "new_path": "scripts/agent/imitation/ppo_checks.py",
+      "module": "scripts.agent.imitation.ppo_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check real staggered starts, motor gating and checkpoint state without updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_ppo_finetune_resume"
       ],
-      "sha256": "50d78dc24b35a85567b4e6236b15abb546c7d6dc785e3d800afe45e764a9c0a9"
+      "sha256": "50d78dc24b35a85567b4e6236b15abb546c7d6dc785e3d800afe45e764a9c0a9",
+      "command": "scripts.agent imitation check_ppo_phase_mixing"
     },
     {
       "old_path": "scripts/agent/check_ppo_smp_ablation.py",
-      "new_path": "scripts/agent/imitation/check_ppo_smp_ablation.py",
-      "module": "scripts.agent.imitation.check_ppo_smp_ablation",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Matched initialization and actual zero-SMP reward checks; never optimize.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "4bdd0271554da8dcaf4bc140b78d8ca53148a932105603e6653a0c3a54e5fe2a"
+      "sha256": "4bdd0271554da8dcaf4bc140b78d8ca53148a932105603e6653a0c3a54e5fe2a",
+      "command": "scripts.agent imitation check_ppo_smp_ablation"
     },
     {
       "old_path": "scripts/agent/check_real2sim_coupling_huananhu.py",
@@ -1854,15 +1903,16 @@
     },
     {
       "old_path": "scripts/agent/check_real2sim_policy_pairs.py",
-      "new_path": "scripts/agent/real2sim/check_real2sim_policy_pairs.py",
-      "module": "scripts.agent.real2sim.check_real2sim_policy_pairs",
+      "new_path": "scripts/agent/real2sim/wheel_checks.py",
+      "module": "scripts.agent.real2sim.wheel_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Replay recorded H7 obs39 through an explicit ONNX and compare paired action6.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "68a6cc1c70e1f3253d2da8b11fcf0b934d3f8724efe06694749ac01a077a5099"
+      "sha256": "68a6cc1c70e1f3253d2da8b11fcf0b934d3f8724efe06694749ac01a077a5099",
+      "command": "scripts.agent real2sim check_real2sim_policy_pairs"
     },
     {
       "old_path": "scripts/agent/check_real2sim_wheel_response.py",
@@ -1878,29 +1928,31 @@
     },
     {
       "old_path": "scripts/agent/check_shared_reference.py",
-      "new_path": "scripts/agent/imitation/check_shared_reference.py",
-      "module": "scripts.agent.imitation.check_shared_reference",
+      "new_path": "scripts/agent/imitation/dataset_checks.py",
+      "module": "scripts.agent.imitation.dataset_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check shared reference clock, readonly student observation and partial reset.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "ed75961d070b26d37ad09e73de1d2aac96d67477ef1490f3fb883298699ed8b7"
+      "sha256": "ed75961d070b26d37ad09e73de1d2aac96d67477ef1490f3fb883298699ed8b7",
+      "command": "scripts.agent imitation check_shared_reference"
     },
     {
       "old_path": "scripts/agent/check_shared_wheel_response.py",
-      "new_path": "scripts/agent/real2sim/check_shared_wheel_response.py",
-      "module": "scripts.agent.real2sim.check_shared_wheel_response",
+      "new_path": "scripts/agent/real2sim/wheel_checks.py",
+      "module": "scripts.agent.real2sim.wheel_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check promoted wheel response, train/native equivalence and recorded replay.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "169b78e3a9396820bd8ca1596da7dc5c3485f0987b25ed28a2a7009570b204d6"
+      "sha256": "169b78e3a9396820bd8ca1596da7dc5c3485f0987b25ed28a2a7009570b204d6",
+      "command": "scripts.agent real2sim check_shared_wheel_response"
     },
     {
       "old_path": "scripts/agent/check_smp.py",
@@ -1928,30 +1980,32 @@
     },
     {
       "old_path": "scripts/agent/check_smp_ppo.py",
-      "new_path": "scripts/agent/imitation/check_smp_ppo.py",
-      "module": "scripts.agent.imitation.check_smp_ppo",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite SMP/PPO integration and score probes; never learn/update/optimizer.step.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "d56529b58eb52f3de6efebd38d9c9abfdcc9db5ddb6e46f1978cdf59f7df0339"
+      "sha256": "d56529b58eb52f3de6efebd38d9c9abfdcc9db5ddb6e46f1978cdf59f7df0339",
+      "command": "scripts.agent imitation check_smp_ppo"
     },
     {
       "old_path": "scripts/agent/check_smp_reward_scale.py",
-      "new_path": "scripts/agent/imitation/check_smp_reward_scale.py",
-      "module": "scripts.agent.imitation.check_smp_reward_scale",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Measure actual reward contributions on live student-PD teacher motion; no learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "check_smp_policy_source"
       ],
-      "sha256": "728f46d33f7b66194afcd2ac2c6059966b584f69777cce3b01c51e5eed8da524"
+      "sha256": "728f46d33f7b66194afcd2ac2c6059966b584f69777cce3b01c51e5eed8da524",
+      "command": "scripts.agent imitation check_smp_reward_scale"
     },
     {
       "old_path": "scripts/agent/check_smp_student_scores.py",
@@ -2215,27 +2269,29 @@
     },
     {
       "old_path": "scripts/agent/check_standing_push_schedule.py",
-      "new_path": "scripts/agent/isaac/check_standing_push_schedule.py",
-      "module": "scripts.agent.isaac.check_standing_push_schedule",
+      "new_path": "scripts/agent/isaac/standup_checks.py",
+      "module": "scripts.agent.isaac.standup_checks",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 推扰计划契约检查；无仿真，不代表抗扰行为验收。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "96ab56ed50a54c6fbf6b788ded8dff69f6908d944d6659793222ee42cbd3be63"
+      "sha256": "96ab56ed50a54c6fbf6b788ded8dff69f6908d944d6659793222ee42cbd3be63",
+      "command": "scripts.agent isaac check_standing_push_schedule"
     },
     {
       "old_path": "scripts/agent/check_standup_precision_rewards.py",
-      "new_path": "scripts/agent/isaac/check_standup_precision_rewards.py",
-      "module": "scripts.agent.isaac.check_standup_precision_rewards",
+      "new_path": "scripts/agent/isaac/standup_checks.py",
+      "module": "scripts.agent.isaac.standup_checks",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 回归检查：高度奖励不再裁平、起立后膝关节保留行程余量。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "168e26c79133b5e0eb4079d2cfad4266866637f485a49d33bfe402230226fac0"
+      "sha256": "168e26c79133b5e0eb4079d2cfad4266866637f485a49d33bfe402230226fac0",
+      "command": "scripts.agent isaac check_standup_precision_rewards"
     },
     {
       "old_path": "scripts/agent/check_standup_pushes.py",
@@ -2251,15 +2307,16 @@
     },
     {
       "old_path": "scripts/agent/check_standup_termination.py",
-      "new_path": "scripts/agent/isaac/check_standup_termination.py",
-      "module": "scripts.agent.isaac.check_standup_termination",
+      "new_path": "scripts/agent/isaac/standup_checks.py",
+      "module": "scripts.agent.isaac.standup_checks",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "CPU 检查起立任务的接地门控、持续站稳、跌倒及腾空终止；不创建仿真。",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "6ee99ef5171ec4446cd4743d34e42d58c3e95c9f0d676b28d1dee13b7c1803ff"
+      "sha256": "6ee99ef5171ec4446cd4743d34e42d58c3e95c9f0d676b28d1dee13b7c1803ff",
+      "command": "scripts.agent isaac check_standup_termination"
     },
     {
       "old_path": "scripts/agent/check_supermimic_alternating.py",
@@ -2301,17 +2358,18 @@
     },
     {
       "old_path": "scripts/agent/check_supermimic_contact_inputs.py",
-      "new_path": "scripts/agent/supermimic/check_supermimic_contact_inputs.py",
-      "module": "scripts.agent.supermimic.check_supermimic_contact_inputs",
+      "new_path": "scripts/agent/supermimic/model_checks.py",
+      "module": "scripts.agent.supermimic.model_checks",
       "category": "supermimic",
-      "status": "active",
+      "status": "merged",
       "purpose": "V11 CPU contact encoding, fixed inputs and real V9/V10 actor compatibility; zero updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_supermimic_bptt"
       ],
-      "sha256": "7301715016456c9517f9a6d10cb18802bcdfcfc13c8dad92c2c0ee3133405a6b"
+      "sha256": "7301715016456c9517f9a6d10cb18802bcdfcfc13c8dad92c2c0ee3133405a6b",
+      "command": "scripts.agent supermimic check_supermimic_contact_inputs"
     },
     {
       "old_path": "scripts/agent/check_supermimic_loss_scaling.py",
@@ -2377,17 +2435,18 @@
     },
     {
       "old_path": "scripts/agent/check_supermimic_v11_world_only.py",
-      "new_path": "scripts/agent/supermimic/check_supermimic_v11_world_only.py",
-      "module": "scripts.agent.supermimic.check_supermimic_v11_world_only",
+      "new_path": "scripts/agent/supermimic/model_checks.py",
+      "module": "scripts.agent.supermimic.model_checks",
       "category": "supermimic",
-      "status": "active",
+      "status": "merged",
       "purpose": "Read-only CPU evidence audit for frozen-actor V11 world fitting, never training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_supermimic_training"
       ],
-      "sha256": "36024e7d0ff41a1ac9eb05b930bfae64f9788309d5431946e488e033484e4acf"
+      "sha256": "36024e7d0ff41a1ac9eb05b930bfae64f9788309d5431946e488e033484e4acf",
+      "command": "scripts.agent supermimic check_supermimic_v11_world_only"
     },
     {
       "old_path": "scripts/agent/check_supermimic_v13_continuation.py",
@@ -2420,27 +2479,29 @@
     },
     {
       "old_path": "scripts/agent/check_teacher_pd_interface.py",
-      "new_path": "scripts/agent/imitation/check_teacher_pd_interface.py",
-      "module": "scripts.agent.imitation.check_teacher_pd_interface",
+      "new_path": "scripts/agent/imitation/teacher_checks.py",
+      "module": "scripts.agent.imitation.teacher_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check real teacher torque requests against the student's physical PD interface.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "51b6105b2d1cb4b45b2c76b5d5596b1242df47bb66f44ce81d099f8c9aea7a01"
+      "sha256": "51b6105b2d1cb4b45b2c76b5d5596b1242df47bb66f44ce81d099f8c9aea7a01",
+      "command": "scripts.agent imitation check_teacher_pd_interface"
     },
     {
       "old_path": "scripts/agent/check_teacher_startup.py",
-      "new_path": "scripts/agent/imitation/check_teacher_startup.py",
-      "module": "scripts.agent.imitation.check_teacher_startup",
+      "new_path": "scripts/agent/imitation/teacher_checks.py",
+      "module": "scripts.agent.imitation.teacher_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check 200ms teacher motor hold, fresh takeover and independent reset; no training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "b857000e0954766108855b1e54655974f5d12a0edce51a00082aa15fb2b8b33a"
+      "sha256": "b857000e0954766108855b1e54655974f5d12a0edce51a00082aa15fb2b8b33a",
+      "command": "scripts.agent imitation check_teacher_startup"
     },
     {
       "old_path": "scripts/agent/check_training_resume.py",
@@ -2583,126 +2644,135 @@
     },
     {
       "old_path": "scripts/agent/check_wheel39_ppo.py",
-      "new_path": "scripts/agent/imitation/check_wheel39_ppo.py",
-      "module": "scripts.agent.imitation.check_wheel39_ppo",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Real wheel39 SMP/PPO initialization, sampling and checkpoint checks; no updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "92c80f536252f4aecd5b061d1f24bb85e63ecf5da8e6ed40bdc6a6e4f7a9621a"
+      "sha256": "92c80f536252f4aecd5b061d1f24bb85e63ecf5da8e6ed40bdc6a6e4f7a9621a",
+      "command": "scripts.agent imitation check_wheel39_ppo"
     },
     {
       "old_path": "scripts/agent/check_wheel39_ppo_entries.py",
-      "new_path": "scripts/agent/imitation/check_wheel39_ppo_entries.py",
-      "module": "scripts.agent.imitation.check_wheel39_ppo_entries",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Exercise actual wheel39 PPO entry dispatch; intercept learn before any rollout/update.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "784df1d0d9f6541445cc0e1e45fae3e142635c5b6011b62c8f431df42f6f11e0"
+      "sha256": "784df1d0d9f6541445cc0e1e45fae3e142635c5b6011b62c8f431df42f6f11e0",
+      "command": "scripts.agent imitation check_wheel39_ppo_entries"
     },
     {
       "old_path": "scripts/agent/check_wheel_angle_bc_baseline.py",
-      "new_path": "scripts/agent/imitation/check_wheel_angle_bc_baseline.py",
-      "module": "scripts.agent.imitation.check_wheel_angle_bc_baseline",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Zero-update control: preserve stable legacy39 control while ignoring wheel slots.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "assess_bc_closed_loop",
         "check_lqr_student_closed_loop",
         "eval_bc"
       ],
-      "sha256": "2387d6fe15b75cd253e5e8dad88eca3602577b3008a6aaf9240b48c9a8ecdf58"
+      "sha256": "2387d6fe15b75cd253e5e8dad88eca3602577b3008a6aaf9240b48c9a8ecdf58",
+      "command": "scripts.agent imitation check_wheel_angle_bc_baseline"
     },
     {
       "old_path": "scripts/agent/check_wheel_angle_bc_corrections.py",
-      "new_path": "scripts/agent/imitation/check_wheel_angle_bc_corrections.py",
-      "module": "scripts.agent.imitation.check_wheel_angle_bc_corrections",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit actual teacher recovery labels for wheel-angle BC; performs no update.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "1d4dff2f4a74c28121525f24ffd0f6aa8a2ed116f090d3bab02b9aa5f8b44f06"
+      "sha256": "1d4dff2f4a74c28121525f24ffd0f6aa8a2ed116f090d3bab02b9aa5f8b44f06",
+      "command": "scripts.agent imitation check_wheel_angle_bc_corrections"
     },
     {
       "old_path": "scripts/agent/check_wheel_angle_handover.py",
-      "new_path": "scripts/agent/imitation/check_wheel_angle_handover.py",
-      "module": "scripts.agent.imitation.check_wheel_angle_handover",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check first-rise wheel-angle clearing, history isolation and legacy compatibility; no learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c8dd7ffb93b05a53f58b5b1994660ea38b32ad8ccdcf4c581b884787fa4e892d"
+      "sha256": "c8dd7ffb93b05a53f58b5b1994660ea38b32ad8ccdcf4c581b884787fa4e892d",
+      "command": "scripts.agent imitation check_wheel_angle_handover"
     },
     {
       "old_path": "scripts/agent/check_wheel_angle_handover_data.py",
-      "new_path": "scripts/agent/imitation/check_wheel_angle_handover_data.py",
-      "module": "scripts.agent.imitation.check_wheel_angle_handover_data",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit actual first-recovery wheel clearing in fresh teacher records; no training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "e881348fe79ff011d1a1e4987750ee5040a7f0e47f94309e3449af6624a6cdd0"
+      "sha256": "e881348fe79ff011d1a1e4987750ee5040a7f0e47f94309e3449af6624a6cdd0",
+      "command": "scripts.agent imitation check_wheel_angle_handover_data"
     },
     {
       "old_path": "scripts/agent/check_wheel_angle_observations.py",
-      "new_path": "scripts/agent/imitation/check_wheel_angle_observations.py",
-      "module": "scripts.agent.imitation.check_wheel_angle_observations",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check reset-relative wheel-angle slots in the 39D profile; no learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "29636cbf34e812ee38203c211298b1aecc0bedfbe6809f5a307c4928846ae9b9"
+      "sha256": "29636cbf34e812ee38203c211298b1aecc0bedfbe6809f5a307c4928846ae9b9",
+      "command": "scripts.agent imitation check_wheel_angle_observations"
     },
     {
       "old_path": "scripts/agent/check_wheel_lqr_reference.py",
-      "new_path": "scripts/agent/imitation/check_wheel_lqr_reference.py",
-      "module": "scripts.agent.imitation.check_wheel_lqr_reference",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check shared wheel/LQR position resets and unchanged default controller; no training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_vmc"
       ],
-      "sha256": "afe1343a1d082288adc8a28a9182679ee646d709e0a69f57d9f7a787aedc0b9d"
+      "sha256": "afe1343a1d082288adc8a28a9182679ee646d709e0a69f57d9f7a787aedc0b9d",
+      "command": "scripts.agent imitation check_wheel_lqr_reference"
     },
     {
       "old_path": "scripts/agent/check_wheel_odometry.py",
-      "new_path": "scripts/agent/real2sim/check_wheel_odometry.py",
-      "module": "scripts.agent.real2sim.check_wheel_odometry",
+      "new_path": "scripts/agent/real2sim/wheel_checks.py",
+      "module": "scripts.agent.real2sim.wheel_checks",
       "category": "real2sim",
-      "status": "active",
+      "status": "merged",
       "purpose": "Check signed encoder observations and run 20 teacher environments, without learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "check_smp_policy_source"
       ],
-      "sha256": "696527fe2efd7614e0b7b43826aa0fb924c3cba7d45882c468abd0df1e7e3df2"
+      "sha256": "696527fe2efd7614e0b7b43826aa0fb924c3cba7d45882c468abd0df1e7e3df2",
+      "command": "scripts.agent real2sim check_wheel_odometry"
     },
     {
       "old_path": "scripts/agent/check_zero_hold_training.py",
@@ -2796,15 +2866,16 @@
     },
     {
       "old_path": "scripts/agent/compare_lqr_policy_motion.py",
-      "new_path": "scripts/agent/imitation/compare_lqr_policy_motion.py",
-      "module": "scripts.agent.imitation.compare_lqr_policy_motion",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Compare late-episode leg motion and parking from recorded teacher/student traces.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "5637cc7a986f7c2426e569f26c8f3012e2096f2ee424ca89356eff0643f6275b"
+      "sha256": "5637cc7a986f7c2426e569f26c8f3012e2096f2ee424ca89356eff0643f6275b",
+      "command": "scripts.agent imitation compare_lqr_policy_motion"
     },
     {
       "old_path": "scripts/agent/compare_multimode_eval.py",
@@ -3006,46 +3077,49 @@
     },
     {
       "old_path": "scripts/agent/compose_chuanliantui_factor_videos.py",
-      "new_path": "scripts/agent/isaac/compose_chuanliantui_factor_videos.py",
-      "module": "scripts.agent.isaac.compose_chuanliantui_factor_videos",
+      "new_path": "scripts/agent/isaac/ablation_media.py",
+      "module": "scripts.agent.isaac.ablation_media",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "Compose existing paired replay videos with their recorded support forces.",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c07fb13833508fb96d767406e285e80d951e2fd2f56ff51e842220ebfdc74b4a"
+      "sha256": "c07fb13833508fb96d767406e285e80d951e2fd2f56ff51e842220ebfdc74b4a",
+      "command": "scripts.agent isaac compose_chuanliantui_factor_videos"
     },
     {
       "old_path": "scripts/agent/diagnose_aligned_bc_braking.py",
-      "new_path": "scripts/agent/imitation/diagnose_aligned_bc_braking.py",
-      "module": "scripts.agent.imitation.diagnose_aligned_bc_braking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Train-only live student/teacher braking probes and actual takeover; no optimizer.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_local_feedback",
         "check_lqr_student_closed_loop",
         "collect_reference_bc"
       ],
-      "sha256": "1895c038f55ea2ed8ba79771bfcaeaecc316ff4edb159a689ec0ee73035fb726"
+      "sha256": "1895c038f55ea2ed8ba79771bfcaeaecc316ff4edb159a689ec0ee73035fb726",
+      "command": "scripts.agent imitation diagnose_aligned_bc_braking"
     },
     {
       "old_path": "scripts/agent/diagnose_bc_wheel_input.py",
-      "new_path": "scripts/agent/imitation/diagnose_bc_wheel_input.py",
-      "module": "scripts.agent.imitation.diagnose_bc_wheel_input",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Zero-update diagnostic: retain a legacy actor and append a zero input column.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "assess_bc_closed_loop",
         "eval_bc"
       ],
-      "sha256": "9e87fe374f7e6658c53d69f9c1cacbc89dd7698463b8dd4cce3317dd5d3eac9c"
+      "sha256": "9e87fe374f7e6658c53d69f9c1cacbc89dd7698463b8dd4cce3317dd5d3eac9c",
+      "command": "scripts.agent imitation diagnose_bc_wheel_input"
     },
     {
       "old_path": "scripts/agent/diagnose_chuanliantui_stand_v2.py",
@@ -3091,53 +3165,57 @@
     },
     {
       "old_path": "scripts/agent/diagnose_isaac_ppo_rewards.py",
-      "new_path": "scripts/agent/isaac/diagnose_isaac_ppo_rewards.py",
-      "module": "scripts.agent.isaac.diagnose_isaac_ppo_rewards",
+      "new_path": "scripts/agent/isaac/reward_diagnostics.py",
+      "module": "scripts.agent.isaac.reward_diagnostics",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "Replay a saved benchmark with exact per-term rewards; forbid learning.",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "evaluate_lqr_ppo"
       ],
-      "sha256": "a98fd6bb98ba365b6bf5be099be9e535b086e5f9f08a54344985d2970b9c559a"
+      "sha256": "a98fd6bb98ba365b6bf5be099be9e535b086e5f9f08a54344985d2970b9c559a",
+      "command": "scripts.agent isaac diagnose_isaac_ppo_rewards"
     },
     {
       "old_path": "scripts/agent/diagnose_ppo_sampling.py",
-      "new_path": "scripts/agent/imitation/diagnose_ppo_sampling.py",
-      "module": "scripts.agent.imitation.diagnose_ppo_sampling",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Frozen-policy rollout audit: episode phases and long-return value estimates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "06e5d4ee90ca715a118c9ffedcd2eed06847d8938e263b196eeec84ea68bb94d"
+      "sha256": "06e5d4ee90ca715a118c9ffedcd2eed06847d8938e263b196eeec84ea68bb94d",
+      "command": "scripts.agent imitation diagnose_ppo_sampling"
     },
     {
       "old_path": "scripts/agent/diagnose_ppo_wheel_credit.py",
-      "new_path": "scripts/agent/imitation/diagnose_ppo_wheel_credit.py",
-      "module": "scripts.agent.imitation.diagnose_ppo_wheel_credit",
+      "new_path": "scripts/agent/imitation/ppo_analysis.py",
+      "module": "scripts.agent.imitation.ppo_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Frozen 60s continuation and same-state wheel pulse/critic comparison.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "b11c81ec18ec5e5660a5e7fb528e93b65ad34e3f11efae13a890b5c4a4c6eb41"
+      "sha256": "b11c81ec18ec5e5660a5e7fb528e93b65ad34e3f11efae13a890b5c4a4c6eb41",
+      "command": "scripts.agent imitation diagnose_ppo_wheel_credit"
     },
     {
       "old_path": "scripts/agent/diagnose_smp_score_noise.py",
-      "new_path": "scripts/agent/imitation/diagnose_smp_score_noise.py",
-      "module": "scripts.agent.imitation.diagnose_smp_score_noise",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Measure score randomness on fixed late windows versus adjacent-state changes.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "e084aff8b6872a8cc529837280376fb5c1ed6fd729fa91133d2528dfb5884649"
+      "sha256": "e084aff8b6872a8cc529837280376fb5c1ed6fd729fa91133d2528dfb5884649",
+      "command": "scripts.agent imitation diagnose_smp_score_noise"
     },
     {
       "old_path": "scripts/agent/diagnose_stand_v2_cpu_launch.py",
@@ -3358,15 +3436,16 @@
     },
     {
       "old_path": "scripts/agent/diagnose_wheel_angle_bc.py",
-      "new_path": "scripts/agent/imitation/diagnose_wheel_angle_bc.py",
-      "module": "scripts.agent.imitation.diagnose_wheel_angle_bc",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Zero-update diagnosis of teacher fitting versus independent student state coverage.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "5268959b455ccffdbbfcbf0407f189c56860a751786b2e36393a3738164b0406"
+      "sha256": "5268959b455ccffdbbfcbf0407f189c56860a751786b2e36393a3738164b0406",
+      "command": "scripts.agent imitation diagnose_wheel_angle_bc"
     },
     {
       "old_path": "scripts/agent/diagnose_wheel_angle_bc_handover.py",
@@ -3415,18 +3494,19 @@
     },
     {
       "old_path": "scripts/agent/eval_wheel39_ppo_init.py",
-      "new_path": "scripts/agent/imitation/eval_wheel39_ppo_init.py",
-      "module": "scripts.agent.imitation.eval_wheel39_ppo_init",
+      "new_path": "scripts/agent/imitation/wheel_inputs.py",
+      "module": "scripts.agent.imitation.wheel_inputs",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Original40 nominal replay through the real PPO actor initialized from wheel39 BC; no updates.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "eval_bc"
       ],
-      "sha256": "b7cba03e8c1831b4a066380bba79af64509004320061ff5eeb8326507e6f192e"
+      "sha256": "b7cba03e8c1831b4a066380bba79af64509004320061ff5eeb8326507e6f192e",
+      "command": "scripts.agent imitation eval_wheel39_ppo_init"
     },
     {
       "old_path": "scripts/agent/evaluate_lqr_ppo.py",
@@ -3659,32 +3739,34 @@
     },
     {
       "old_path": "scripts/agent/plot_chuanliantui_ablation_evaluation.py",
-      "new_path": "scripts/agent/isaac/plot_chuanliantui_ablation_evaluation.py",
-      "module": "scripts.agent.isaac.plot_chuanliantui_ablation_evaluation",
+      "new_path": "scripts/agent/isaac/ablation_media.py",
+      "module": "scripts.agent.isaac.ablation_media",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "Plot recorded ablation height trajectories; needs no simulation runtime.",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "38ea2bd95e0043915e70772e4228e70cb67f3940d0e3b79ae451b9d16ce1f2f0"
+      "sha256": "38ea2bd95e0043915e70772e4228e70cb67f3940d0e3b79ae451b9d16ce1f2f0",
+      "command": "scripts.agent isaac plot_chuanliantui_ablation_evaluation"
     },
     {
       "old_path": "scripts/agent/prepare_bc_preservation.py",
-      "new_path": "scripts/agent/imitation/prepare_bc_preservation.py",
-      "module": "scripts.agent.imitation.prepare_bc_preservation",
+      "new_path": "scripts/agent/imitation/dataset_preparation.py",
+      "module": "scripts.agent.imitation.dataset_preparation",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Generate train-only successful-actor rise and local-feedback retention pairs.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop",
         "check_smp_policy_source",
         "collect_lqr_student",
         "eval_bc"
       ],
-      "sha256": "80b8b4cc28915a64c27e10e20d572846b93224a0e8827838f54ec9456b968f10"
+      "sha256": "80b8b4cc28915a64c27e10e20d572846b93224a0e8827838f54ec9456b968f10",
+      "command": "scripts.agent imitation prepare_bc_preservation"
     },
     {
       "old_path": "scripts/agent/prepare_bc_wheel_dataset.py",
@@ -3703,45 +3785,48 @@
     },
     {
       "old_path": "scripts/agent/prepare_reference_bc.py",
-      "new_path": "scripts/agent/imitation/prepare_reference_bc.py",
-      "module": "scripts.agent.imitation.prepare_reference_bc",
+      "new_path": "scripts/agent/imitation/dataset_preparation.py",
+      "module": "scripts.agent.imitation.dataset_preparation",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit recollected shared-reference pairs and assemble all original BC source classes.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "2f9bff7f47266f72dec1671a4a5f78be3625760126ce379230d68a0c61f49635"
+      "sha256": "2f9bff7f47266f72dec1671a4a5f78be3625760126ce379230d68a0c61f49635",
+      "command": "scripts.agent imitation prepare_reference_bc"
     },
     {
       "old_path": "scripts/agent/prepare_wheel_angle_bc.py",
-      "new_path": "scripts/agent/imitation/prepare_wheel_angle_bc.py",
-      "module": "scripts.agent.imitation.prepare_wheel_angle_bc",
+      "new_path": "scripts/agent/imitation/dataset_preparation.py",
+      "module": "scripts.agent.imitation.dataset_preparation",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Audit fresh wheel-angle actor39 teacher pairs and assemble fixed pose splits.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "24623b62dedf5ad2a4819cf970f6a05f819ee979840b5ed48172f548804aa99b"
+      "sha256": "24623b62dedf5ad2a4819cf970f6a05f819ee979840b5ed48172f548804aa99b",
+      "command": "scripts.agent imitation prepare_wheel_angle_bc"
     },
     {
       "old_path": "scripts/agent/prepare_wheel_angle_bc_recovery.py",
-      "new_path": "scripts/agent/imitation/prepare_wheel_angle_bc_recovery.py",
-      "module": "scripts.agent.imitation.prepare_wheel_angle_bc_recovery",
+      "new_path": "scripts/agent/imitation/dataset_preparation.py",
+      "module": "scripts.agent.imitation.dataset_preparation",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Keep full parking-qualified recoveries and separately screened early rise labels.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "prepare_bc_wheel_dataset"
       ],
-      "sha256": "6c7bf7328a4122a1159816791b91914eb576654a0f594678618fd54db4870a14"
+      "sha256": "6c7bf7328a4122a1159816791b91914eb576654a0f594678618fd54db4870a14",
+      "command": "scripts.agent imitation prepare_wheel_angle_bc_recovery"
     },
     {
       "old_path": "scripts/agent/probe_chuanliantui_stand_rewards.py",
@@ -3790,17 +3875,18 @@
     },
     {
       "old_path": "scripts/agent/probe_supermimic_contact_encoding.py",
-      "new_path": "scripts/agent/supermimic/probe_supermimic_contact_encoding.py",
-      "module": "scripts.agent.supermimic.probe_supermimic_contact_encoding",
+      "new_path": "scripts/agent/supermimic/model_checks.py",
+      "module": "scripts.agent.supermimic.model_checks",
       "category": "supermimic",
-      "status": "active",
+      "status": "merged",
       "purpose": "Frozen SOLREF-input sensitivity on already sealed V9 real-action windows.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "score_supermimic_physical_prediction"
       ],
-      "sha256": "d9e4f71a00cb83de708c9f1ccb87984e09040074c50db7c073c7b1c68a00b64a"
+      "sha256": "d9e4f71a00cb83de708c9f1ccb87984e09040074c50db7c073c7b1c68a00b64a",
+      "command": "scripts.agent supermimic probe_supermimic_contact_encoding"
     },
     {
       "old_path": "scripts/agent/record_chuanliantui_stand.py",
@@ -3901,17 +3987,18 @@
     },
     {
       "old_path": "scripts/agent/render_aligned_bc_braking.py",
-      "new_path": "scripts/agent/imitation/render_aligned_bc_braking.py",
-      "module": "scripts.agent.imitation.render_aligned_bc_braking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render actual 30s independent-student/teacher-takeover cases and source plots.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "c02f2df2bc178c006a0161da4dbdbcc36657fcca09516db80119110c3887e2c5"
+      "sha256": "c02f2df2bc178c006a0161da4dbdbcc36657fcca09516db80119110c3887e2c5",
+      "command": "scripts.agent imitation render_aligned_bc_braking"
     },
     {
       "old_path": "scripts/agent/render_bc.py",
@@ -3929,58 +4016,62 @@
     },
     {
       "old_path": "scripts/agent/render_bc_braking.py",
-      "new_path": "scripts/agent/imitation/render_bc_braking.py",
-      "module": "scripts.agent.imitation.render_bc_braking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render full accepted/rejected braking traces without re-integrating physics.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "9f046d4405374d13e35496f5c9ed0d461267390e5d6c47becbd40f69483f7fb9"
+      "sha256": "9f046d4405374d13e35496f5c9ed0d461267390e5d6c47becbd40f69483f7fb9",
+      "command": "scripts.agent imitation render_bc_braking"
     },
     {
       "old_path": "scripts/agent/render_bc_braking_takeover.py",
-      "new_path": "scripts/agent/imitation/render_bc_braking_takeover.py",
-      "module": "scripts.agent.imitation.render_bc_braking_takeover",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render actual full student/teacher histories; never splice or restore prefixes.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_bc_braking_takeover",
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "8eb15897f095ba3cf1de6b39efdca17823d8cf1d2c882049cf3c82a63c820f98"
+      "sha256": "8eb15897f095ba3cf1de6b39efdca17823d8cf1d2c882049cf3c82a63c820f98",
+      "command": "scripts.agent imitation render_bc_braking_takeover"
     },
     {
       "old_path": "scripts/agent/render_bc_parking.py",
-      "new_path": "scripts/agent/imitation/render_bc_parking.py",
-      "module": "scripts.agent.imitation.render_bc_parking",
+      "new_path": "scripts/agent/imitation/braking_analysis.py",
+      "module": "scripts.agent.imitation.braking_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render the common student prefix and four real parking continuations at60fps.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "6cf31f65f786ab5e14b3f0a126f71672310cf01b7605958455e61a5bb2b3274d"
+      "sha256": "6cf31f65f786ab5e14b3f0a126f71672310cf01b7605958455e61a5bb2b3274d",
+      "command": "scripts.agent imitation render_bc_parking"
     },
     {
       "old_path": "scripts/agent/render_chuanliantui_ablation_replay.py",
-      "new_path": "scripts/agent/isaac/render_chuanliantui_ablation_replay.py",
-      "module": "scripts.agent.isaac.render_chuanliantui_ablation_replay",
+      "new_path": "scripts/agent/isaac/ablation_media.py",
+      "module": "scripts.agent.isaac.ablation_media",
       "category": "isaac",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render recorded MuJoCo qpos into four-policy comparison videos; no simulation.",
       "environment": "Isaac Python 3.8",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "e723e72600eea85748686cb85d971ce8279a3a8a7e16928e53db9d6f972158a7"
+      "sha256": "e723e72600eea85748686cb85d971ce8279a3a8a7e16928e53db9d6f972158a7",
+      "command": "scripts.agent isaac render_chuanliantui_ablation_replay"
     },
     {
       "old_path": "scripts/agent/render_chuanliantui_stand.py",
@@ -4014,31 +4105,33 @@
     },
     {
       "old_path": "scripts/agent/render_fast_bc_screen.py",
-      "new_path": "scripts/agent/imitation/render_fast_bc_screen.py",
-      "module": "scripts.agent.imitation.render_fast_bc_screen",
+      "new_path": "scripts/agent/imitation/policy_rendering.py",
+      "module": "scripts.agent.imitation.policy_rendering",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Recorded20s baseline versus low-noise frozen BC; no simulation or learning.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "285e3ffcf3df623df8381d604316877759fa948243fdfc5f97f6b31fcd25244c"
+      "sha256": "285e3ffcf3df623df8381d604316877759fa948243fdfc5f97f6b31fcd25244c",
+      "command": "scripts.agent imitation render_fast_bc_screen"
     },
     {
       "old_path": "scripts/agent/render_frozen_bc_randomization.py",
-      "new_path": "scripts/agent/imitation/render_frozen_bc_randomization.py",
-      "module": "scripts.agent.imitation.render_frozen_bc_randomization",
+      "new_path": "scripts/agent/imitation/policy_rendering.py",
+      "module": "scripts.agent.imitation.policy_rendering",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render fixed case0 in all four frozen-BC conditions from recorded states.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "d39dbb91f5aaaad815d15490506d61ebbc99430409b851069f40889ea0e1a1a1"
+      "sha256": "d39dbb91f5aaaad815d15490506d61ebbc99430409b851069f40889ea0e1a1a1",
+      "command": "scripts.agent imitation render_frozen_bc_randomization"
     },
     {
       "old_path": "scripts/agent/render_getup_target_slew.py",
@@ -4070,51 +4163,55 @@
     },
     {
       "old_path": "scripts/agent/render_lqr_delay_compensation.py",
-      "new_path": "scripts/agent/imitation/render_lqr_delay_compensation.py",
-      "module": "scripts.agent.imitation.render_lqr_delay_compensation",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render original teacher and paired before/after 10ms-delay states; no simulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "a0736142b7b2f596daa87ab5a2f8e547e132faa5c7bc98382cc840f9edded763"
+      "sha256": "a0736142b7b2f596daa87ab5a2f8e547e132faa5c7bc98382cc840f9edded763",
+      "command": "scripts.agent imitation render_lqr_delay_compensation"
     },
     {
       "old_path": "scripts/agent/render_lqr_ppo_benchmark.py",
-      "new_path": "scripts/agent/imitation/render_lqr_ppo_benchmark.py",
-      "module": "scripts.agent.imitation.render_lqr_ppo_benchmark",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Uncut20s native-LQR / frozen-BC / trained-PPO recorded-state video.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "48e0e76105e06dd004e4d005e04f048f276f3bfab942a77ed6078722d96ca424"
+      "sha256": "48e0e76105e06dd004e4d005e04f048f276f3bfab942a77ed6078722d96ca424",
+      "command": "scripts.agent imitation render_lqr_ppo_benchmark"
     },
     {
       "old_path": "scripts/agent/render_lqr_student_comparison.py",
-      "new_path": "scripts/agent/imitation/render_lqr_student_comparison.py",
-      "module": "scripts.agent.imitation.render_lqr_student_comparison",
+      "new_path": "scripts/agent/imitation/policy_rendering.py",
+      "module": "scripts.agent.imitation.policy_rendering",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render matched recorded LQR/direct and live student-PD cases without resimulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "9313b69fe214fe5d0b7ebc92541d2796bd0da051e604e9615820d46cec7a656f"
+      "sha256": "9313b69fe214fe5d0b7ebc92541d2796bd0da051e604e9615820d46cec7a656f",
+      "command": "scripts.agent imitation render_lqr_student_comparison"
     },
     {
       "old_path": "scripts/agent/render_lqr_vmc_demo.py",
-      "new_path": "scripts/agent/imitation/render_lqr_vmc_demo.py",
-      "module": "scripts.agent.imitation.render_lqr_vmc_demo",
+      "new_path": "scripts/agent/imitation/student_analysis.py",
+      "module": "scripts.agent.imitation.student_analysis",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Render one accepted LQR+VMC demonstration from recorded states, without simulation.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "c305e9c28b724a5e7c53bd84c517cb458298ebb8dbf3de99a597e9667ead593a"
+      "sha256": "c305e9c28b724a5e7c53bd84c517cb458298ebb8dbf3de99a597e9667ead593a",
+      "command": "scripts.agent imitation render_lqr_vmc_demo"
     },
     {
       "old_path": "scripts/agent/render_multimode_leg_length.py",
@@ -4148,17 +4245,18 @@
     },
     {
       "old_path": "scripts/agent/render_ppo_smp_comparison.py",
-      "new_path": "scripts/agent/imitation/render_ppo_smp_comparison.py",
-      "module": "scripts.agent.imitation.render_ppo_smp_comparison",
+      "new_path": "scripts/agent/imitation/smp_checks.py",
+      "module": "scripts.agent.imitation.smp_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Uncut20s four-panel teacher/BC/task-only/SMP replay from recorded physical states.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [
         "check_lqr_student_closed_loop"
       ],
-      "sha256": "8f5d294637ad2e6ba1f56d68d41c4ce0a57179f858b1bc773a62a8adef341e8b"
+      "sha256": "8f5d294637ad2e6ba1f56d68d41c4ce0a57179f858b1bc773a62a8adef341e8b",
+      "command": "scripts.agent imitation render_ppo_smp_comparison"
     },
     {
       "old_path": "scripts/agent/render_preserved_bc.py",
@@ -4259,15 +4357,16 @@
     },
     {
       "old_path": "scripts/agent/replay_teacher_pd.py",
-      "new_path": "scripts/agent/imitation/replay_teacher_pd.py",
-      "module": "scripts.agent.imitation.replay_teacher_pd",
+      "new_path": "scripts/agent/imitation/teacher_checks.py",
+      "module": "scripts.agent.imitation.teacher_checks",
       "category": "imitation",
-      "status": "active",
+      "status": "merged",
       "purpose": "Finite teacher-derived PD target replay through real student physics; no training.",
       "environment": "mjlab_training/.venv/bin/python",
-      "reason": "保留现有能力；未据名称或无引用推定废弃",
+      "reason": "同类命令合并，原参数与输出规则保留",
       "dependencies": [],
-      "sha256": "6941eddb123a891c30ba460f4863298c73337b894b65ae81a4fd93d74d3014a0"
+      "sha256": "6941eddb123a891c30ba460f4863298c73337b894b65ae81a4fd93d74d3014a0",
+      "command": "scripts.agent imitation replay_teacher_pd"
     },
     {
       "old_path": "scripts/agent/report_fixed_h7_calibration.py",

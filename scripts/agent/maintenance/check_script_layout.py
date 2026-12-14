@@ -34,6 +34,25 @@ def static_path(node, names):
     return None
 
 
+def check_commands():
+    """核对命令表和实际分发位置，不调用训练或硬件操作。"""
+    from scripts.agent.__main__ import actions
+    base = ROOT / 'scripts/agent'
+    table = (base / 'COMMANDS.md').read_text()
+    listed = {}
+    for old, task, name, source in re.findall(
+            r'^\| `scripts\.agent\.([\w.]+)` \| `-m scripts\.agent (\w+) (\w+)` \| \[.*?\]\(([^)]+)\)', table, re.M):
+        assert old == (name if task == 'root' else task + '.' + name), old
+        assert (task, name) not in listed, (task, name)
+        listed[task, name] = base / source
+    actual = {}
+    for task in {'root'} | {p.name for p in base.iterdir() if p.is_dir() and not p.name.startswith('_')}:
+        for name, action in actions(task).items():
+            actual[task, name] = action if isinstance(action, Path) else Path(action.__code__.co_filename)
+    assert actual == listed, actual.items() ^ listed.items()
+    return len(actual)
+
+
 def main():
     manifest = json.loads((ROOT / 'scripts/agent/migration.json').read_text())
     entries = manifest['entries']
@@ -66,6 +85,10 @@ def main():
                 content = content.replace(
                     b'artifacts/legacy_mjlab/walk25-v8-resume2000-20261030-211315',
                     b'artifacts/walk25-v8-resume2000-20261030-211315')
+            if entry['old_path'] == 'scripts/agent/check_supermimic_v13_continuation.py':
+                # e88fecb5 moved the two split imports under the robot package.
+                content = content.replace(b'from ct_mjlab.envs.chuanliantui.chuanliantui_split.',
+                                          b'from ct_mjlab.envs.chuanliantui_split.')
             assert hashlib.sha256(content).hexdigest() == entry['live_sha256']
         elif entry.get('runtime_protected'):
             assert original.is_file() and hashlib.sha256(original.read_bytes()).hexdigest() == entry['sha256'], original
@@ -79,6 +102,11 @@ def main():
             assert (ROOT / entry['new_path']).is_file(), entry
             if entry['module']:
                 assert entry['module'].replace('.', '/') + '.py' == entry['new_path']
+            if 'command' in entry:
+                assert entry['command'] in row, entry['old_path']
+                actions = ast.parse((ROOT / entry['new_path']).read_text()).body
+                assert any(isinstance(fn, ast.FunctionDef) and fn.name == entry['command'].split()[-1]
+                           for fn in actions), entry['command']
     count = 0
     for path in sorted((ROOT / 'scripts/agent').glob('*/*.py')):
         source = path.read_text()
@@ -109,7 +137,7 @@ def main():
                     if target.is_dir():
                         for name in node.names:
                             assert (target / (name.name + '.py')).is_file(), (path, name.name)
-        for match in re.finditer(r'scripts/agent/[\w/.-]+\.(?:py|sh|json|c)', source):
+        for match in re.finditer(r'scripts/agent/[\w/.-]+\.(?:py|sh|json|cpp|c)\b', source):
             relative = match.group()
             prefix = source[max(0, match.start() - 20):match.start()]
             if 'snapshot/' in prefix or 'extractfile(' in prefix or relative in historical_suffixes:
@@ -119,7 +147,7 @@ def main():
                 continue  # 此检查显式构造旧报告路径，随后验证来源匹配。
             assert (ROOT / relative).is_file() or relative in hashes, (path, relative)
         count += 1
-    result = dict(archive_files=len(hashes), original_python_scripts=len(old_names),
+    result = dict(commands=check_commands(), archive_files=len(hashes), original_python_scripts=len(old_names),
                   checked_python_files=count,
                   archived=sum(e['status'] == 'archived' for e in entries),
                   retired=sum(e['status'] == 'retired' for e in entries),

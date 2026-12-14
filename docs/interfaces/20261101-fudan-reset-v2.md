@@ -35,7 +35,7 @@
 
 ## 正式检查与未验证项
 
-- `scripts.agent.fudan_ppo_walk.check_reset_geometry`：129组静态解及float32写回、闭合/限位/地面网格/零动作P项。
+- `scripts.agent fudan_ppo_walk check_reset_geometry`：129组静态解及float32写回、闭合/限位/地面网格/零动作P项。
 - `scripts.agent.fudan_ppo_walk.check_reset_v2`（`check_initialization`同入口）：用替代模拟器操作的夹具执行真实reset/step/默认CLI/configure/evaluator输入路径。结果为“计划热步调用1次，真实物理推进0”，包括局部复位、fresh状态/清动作、4净1噪、clip顺序、命令槽更新、严格超时/采样边界、全局课程、版本拒绝和保存标识。
 - 奖励函数、随机化函数、动作处理和16项权重/PPO配置与修正前AST核对一致。共享物理和部署代码另行按HEAD/保护清单核对。
 

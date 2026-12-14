@@ -82,7 +82,7 @@ scripts/mjlab.sh play --task 2027_wheelleg_walk --device cuda:0   --num-envs 1 -
 
 ```bash
 PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python \
-  -m scripts.agent.wheelleg_2027.check_spring_lookup \
+  -m scripts.agent wheelleg_2027 check_spring_lookup \
   --output artifacts/2027_wheelleg/<新目录>/static-check
 
 PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python \

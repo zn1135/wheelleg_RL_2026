@@ -4,6 +4,7 @@
 
 | 操作 | 入口 |
 |---|---|
+| 辅助脚本、历史命令迁移 | [统一入口用法](scripts/agent/README.md) · [旧命令对照表](scripts/agent/COMMANDS.md) |
 | SuperMimic训练／回放／导出 | `PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m ct_mjlab.supermimic`，见[SuperMimic说明](docs/mjlab-chuanliantui-supermimic.md) |
 | BC训练 | `scripts/mjlab.sh train-bc`，见[BC说明](docs/mjlab-behavior-cloning.md) |
 | SMP先验训练 | `scripts/mjlab.sh train-prior`，见[SMP说明](docs/mjlab-smp-prior.md) |

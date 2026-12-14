@@ -91,12 +91,12 @@ mjlab_training/.venv/bin/python -m scripts.agent.imitation.check_lqr_vmc \
 # 若本机cc不在PATH，追加 --cc <已有宿主gcc路径>
 
 # 20秒静站；12秒十一组固定命令；20秒二十组正常趴地；20环境局部复位
-mjlab_training/.venv/bin/python -m scripts.agent.imitation.assess_lqr_vmc --case standing --output artifacts/teacher-standing
-mjlab_training/.venv/bin/python -m scripts.agent.imitation.assess_lqr_vmc --case motion --output artifacts/teacher-motion
-mjlab_training/.venv/bin/python -m scripts.agent.imitation.assess_lqr_vmc --case ground --output artifacts/teacher-ground
-mjlab_training/.venv/bin/python -m scripts.agent.imitation.assess_lqr_vmc --case reset --output artifacts/teacher-reset
+mjlab_training/.venv/bin/python -m scripts.agent imitation assess_lqr_vmc --case standing --output artifacts/teacher-standing
+mjlab_training/.venv/bin/python -m scripts.agent imitation assess_lqr_vmc --case motion --output artifacts/teacher-motion
+mjlab_training/.venv/bin/python -m scripts.agent imitation assess_lqr_vmc --case ground --output artifacts/teacher-ground
+mjlab_training/.venv/bin/python -m scripts.agent imitation assess_lqr_vmc --case reset --output artifacts/teacher-reset
 # 七段序列压缩为70ms，只核对命令分发和轨迹字段，不判行为通过
-mjlab_training/.venv/bin/python -m scripts.agent.imitation.assess_lqr_vmc --case sequence --output artifacts/teacher-sequence
+mjlab_training/.venv/bin/python -m scripts.agent imitation assess_lqr_vmc --case sequence --output artifacts/teacher-sequence
 ```
 
 数值检查覆盖增益／状态反馈、几何／雅可比／虚功、腿长与横滚PD／补偿／限幅、正常起立切换与超时重试、速度融合／离地落地、20环境独立历史与倒置零输出；另外用当前 XML 的闭合姿态核对坐标。不代表真实物理起立或板端控制通过。

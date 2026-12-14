@@ -36,4 +36,4 @@
 
 ## 验证依据
 
-新增[共享底座检查](../../scripts/agent/fudan_ppo_walk/check_shared_base.py)用真实 GPU 环境逐项对照时序及实测执行器写入。任务正式预检报告和核验摘要保存于[本次验证报告](../../artifacts/shared_validation/20261205-fudan-shared-base-01/RESULTS.md)。这些检查覆盖环境、执行器与无学习的训练预检。板端、真机以及新底座上的训练后行为留待独立验收。
+新增[共享底座检查](../../scripts/agent/fudan_ppo_walk/plant_checks.py)用真实 GPU 环境逐项对照时序及实测执行器写入。任务正式预检报告和核验摘要保存于[本次验证报告](../../artifacts/shared_validation/20261205-fudan-shared-base-01/RESULTS.md)。这些检查覆盖环境、执行器与无学习的训练预检。板端、真机以及新底座上的训练后行为留待独立验收。

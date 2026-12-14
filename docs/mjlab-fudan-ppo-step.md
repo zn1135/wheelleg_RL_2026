@@ -53,7 +53,7 @@
 正式量测脚本只读取原版缓存，输出全场栅格、5mm剖面、0.1mm边沿采样、轮径、净空与来源指纹，不调用`mj_step`：
 
 ```bash
-PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_step.measure_arena_step \
+PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent fudan_ppo_step measure_arena_step \
   --output artifacts/fudan_ppo_step/新实验/measurement
 ```
 
@@ -161,7 +161,7 @@ scripts/rmuc2027.sh --checkpoint "$STEP_RUN/model_final.pt" \
   --spawn -5.76 -4.20 --spawn-yaw-deg -90 --viewer none \
   --command-sequence artifacts/fudan_ppo_step/新实验/commands.json \
   --output artifacts/fudan_ppo_step/新实验/arena-replay
-PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_step.check_arena_replay \
+PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent fudan_ppo_step check_arena_replay \
   --recording artifacts/fudan_ppo_step/新实验/arena-replay --output artifacts/fudan_ppo_step/新实验/arena-replay-check
 ```
 

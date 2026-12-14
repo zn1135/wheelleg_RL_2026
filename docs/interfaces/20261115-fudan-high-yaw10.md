@@ -20,7 +20,7 @@ Actor25/历史125/六动作、指令索引/缩放、奖励、PD/力矩限幅、�
 
 ```bash
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_high_yaw_commands \
+  -m scripts.agent fudan_ppo_walk check_high_yaw_commands \
   --output artifacts/fudan_ppo_walk/<新实验>/command-check.json
 ```
 

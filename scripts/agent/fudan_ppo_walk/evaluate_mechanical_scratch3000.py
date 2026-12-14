@@ -1,4 +1,4 @@
-"""Evaluate fresh3000 and previous17679 at identical mechanical wheel PD/physics."""
+"""Evaluate a fresh mechanical run and previous17679 at identical mechanical wheel PD/physics."""
 import argparse
 import hashlib
 import json
@@ -7,8 +7,7 @@ import shutil
 
 import numpy as np
 
-from scripts.agent.fudan_ppo_walk.run_torque_ablation import run_command
-from scripts.agent.fudan_ppo_walk.train_mechanical_3000 import ROOT,PYTHON,LOG
+from scripts.agent.fudan_ppo_walk.run_torque_ablation import ROOT,PYTHON,run_command
 
 
 def sha(path):return hashlib.sha256(Path(path).read_bytes()).hexdigest()
@@ -16,19 +15,25 @@ def write(path,value):Path(path).write_text(json.dumps(value,indent=2)+'\n')
 
 
 def main():
-    p=argparse.ArgumentParser(__doc__);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
-    out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);(out/'models').mkdir()
-    experiment=ROOT/'artifacts/fudan_ppo_walk/20261113-mechanical-scratch3000-01'
-    audit=json.loads((experiment/'training-audit.json').read_text());assert audit['passed'] and audit['iterations']==3000
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument('--experiment',type=Path,default=ROOT/'artifacts/fudan_ppo_walk/20261113-mechanical-scratch3000-01')
+    p.add_argument('--output',type=Path,required=True)
+    a=p.parse_args();experiment=a.experiment.resolve()
+    budget=json.loads((experiment/'budget.json').read_text())
+    LOG=Path(budget['log_dir'])
+    audit=json.loads((experiment/'training-audit.json').read_text())
+    assert audit['passed'] and audit['from_scratch'] and audit['iterations']==budget['target_iteration']
+    fresh=f"fresh{audit['iterations']}"
     assert sha(LOG/'model_final.pt')==audit['checkpoint_sha256']
     manifest=json.loads((LOG/'source_sha256.json').read_text())
     for name,digest in manifest.items():
         if name.startswith('mjlab_training/src/ct_mjlab/') or name.endswith(('.xml','wheel_mechanical.json')):
             assert sha(ROOT/name)==digest,name
+    out=a.output.resolve();out.mkdir(parents=True,exist_ok=False);(out/'models').mkdir()
     shutil.copy2(__file__,out/'evaluation-launcher.py')
     py=str(PYTHON)
     sources=(('previous17679',ROOT/'artifacts/fudan_ppo_walk/models/20261112_model17679_p60d2_armature2_wheelP045_output045.pt'),
-        ('fresh3000',LOG/'model_final.pt'))
+        (fresh,LOG/'model_final.pt'))
     for label,source in sources:
         model=out/'models'/(label+'.pt');shutil.copy2(source,model);assert sha(source)==sha(model)
         parking=out/label
@@ -42,16 +47,16 @@ def main():
             for group in groups:
                 run_command(out,label+'-'+root.name+'-'+group+'-accept',[str(ROOT/'scripts/mjlab.sh'),'accept',
                     '--task','fudan_ppo_walk','--recording',str(root/group),'--output',str(root/(group+'-acceptance'))])
-    report(out)
+    report(out,fresh)
     write(out/'status.json',dict(status='complete',trajectories=42,training_updates=0,
         full_behavior_accepted=False,comparison=str(out/'comparison.json')))
 
 
-def report(out):
+def report(out,fresh):
     rows=[];scores=[];pairs=[]
     for group,suffix in (('no_external',''),('configured_external',''),('zero','-zero')):
         folder_group='no_external' if group=='zero' else group
-        folders=[out/(name+suffix)/folder_group for name in ('previous17679','fresh3000')]
+        folders=[out/(name+suffix)/folder_group for name in ('previous17679',fresh)]
         protocols=[json.loads((folder/'protocol.json').read_text()) for folder in folders]
         assert protocols[0]['samples']==protocols[1]['samples']
         assert protocols[0]['physical_wheel_model']==protocols[1]['physical_wheel_model']
@@ -61,7 +66,7 @@ def report(out):
                 assert x.files==y.files
                 for key in x.files:assert np.array_equal(x[key],y[key]),(group,sid,key)
             pairs.append(dict(group=group,id=sid,initial_arrays_identical=True))
-        for label,folder,protocol in zip(('previous17679','fresh3000'),folders,protocols):
+        for label,folder,protocol in zip(('previous17679',fresh),folders,protocols):
             score=json.loads((folder.parent/(folder_group+'-acceptance/acceptance.json')).read_text())
             assert all(r['complete'] and r['finite'] for r in score['samples'])
             scores.append(dict(model=label,group=group,passed=score['technical_passed'],total=score['total'],

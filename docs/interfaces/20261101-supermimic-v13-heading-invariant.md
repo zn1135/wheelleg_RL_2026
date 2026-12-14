@@ -41,7 +41,7 @@
 
 ```bash
 PYTHONPATH=mjlab_training/src CUDA_VISIBLE_DEVICES='' mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_heading_inputs --output artifacts/<新的坐标检查目录>
-PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_no_history --integration --output artifacts/<新的采集检查目录>
+PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent supermimic check_supermimic_no_history --integration --output artifacts/<新的采集检查目录>
 ```
 
 [坐标报告](../../artifacts/supermimic/supermimic-v13-heading-input-check-20261101-r1/report.json)：参考特征最大差3.58e−7，整体yaw/平移输入差1.43e−6，预测路径变换差5.96e−7；包括非零世界外力/力矩、四元数q/−q等价、有限梯度和同维旧合同拒绝。随机非零网络头参与检查，避免零初始化输出使对称性检查空过。优化器更新0。

@@ -85,7 +85,7 @@ CPU评估读取GPU夹具保存的配置、实际延迟、推扰种子与力尺�
 ```bash
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_walk.check_disturbances --output /tmp/fudan-disturbances-new-check.json
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_walk.check_history_v3 --output /tmp/fudan-history-new-check.json
-PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_walk.check_isolation
+PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python -m scripts.agent fudan_ppo_walk check_isolation
 scripts/mjlab.sh fudan-ppo-walk train --help
 ```
 

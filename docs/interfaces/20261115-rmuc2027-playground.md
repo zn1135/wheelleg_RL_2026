@@ -33,9 +33,9 @@ scripts/rmuc2027.sh --terrain regions --spawn -4 4 --spin
 
 ```bash
 MUJOCO_GL=egl PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_regional_native --output artifacts/<任务>/<新实验>/regions
+  -m scripts.agent fudan_ppo_walk check_regional_native --output artifacts/<任务>/<新实验>/regions
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_arena_native_interface --terrain regions \
+  -m scripts.agent fudan_ppo_walk check_arena_native_interface --terrain regions \
   --checkpoint <区域模型PT> --output artifacts/<任务>/<新实验>/interface
 ```
 
@@ -131,7 +131,7 @@ scripts/rmuc2027.sh --viewer none --seconds 5 --command 0 0 .26 \
 
 ```bash
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_arena_native_interface \
+  -m scripts.agent fudan_ppo_walk check_arena_native_interface \
   --output artifacts/rmuc2027/<新实验>/interface-check
 ```
 
@@ -153,9 +153,9 @@ PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
 
 ```bash
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_arena_floor --output <新路面检查目录>
+  -m scripts.agent fudan_ppo_walk check_arena_floor --output <新路面检查目录>
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_arena_floor_crossing --output <新穿越检查目录>
+  -m scripts.agent fudan_ppo_walk check_arena_floor_crossing --output <新穿越检查目录>
 ```
 
 `artifacts/rmuc2027/continuous-floor-20261115-01/floor-check-08`：两条路线按5mm间隔检查1142点，原版和修复版高度逐点相同；原5cm人工跳变消失。原版独立筛出的1259处可行驶轮距区域、6295个支撑采样点无缺失，与原版高度相同。`geometry-check`还核对机器人质量/惯量/质心、关节、闭链与执行器参数相同；1953条全场射线无整条原命中丢失，远处简化细节仍有少量擦边差异，不作为全场误差上限。
@@ -174,12 +174,12 @@ PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
 
 ```bash
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.prepare_arena_voxel --output <新场地目录>
+  -m scripts.agent fudan_ppo_walk prepare_arena_voxel --output <新场地目录>
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
   -m scripts.agent.fudan_ppo_walk.check_arena_coarse \
   --arena artifacts/rmuc2027/continuous50-v8/arena.xml --output <新检查目录>
 PYTHONPATH=mjlab_training/src mjlab_training/.venv/bin/python \
-  -m scripts.agent.fudan_ppo_walk.check_arena_performance --output <新性能目录>
+  -m scripts.agent fudan_ppo_walk check_arena_performance --output <新性能目录>
 ```
 
 1953条垂直/水平射线中，无原有命中变成整条无命中，新增命中20；垂直1705条中位/95%首命中位置差约29.6/56.7mm。少量薄边、擦边射线命中不同表面，垂直最大差2.70m，全部方向最大24.26m；不能把5cm网格解释成全场5cm误差上限，也不据这些射线宣称全场可通行。原版与简化版机器人nq/nv/nu/闭链数、关节限位、惯量/阻尼/摩擦、执行器增益/限幅、机器人质量/惯量/质心逐项相等。

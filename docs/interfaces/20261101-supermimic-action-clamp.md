@@ -33,8 +33,8 @@ NaN/Inf不被转换成有限动作，采集在送入仿真前停止。有限输�
 复现命令（输出目录必须是新的）：
 
 ```bash
-PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_no_history --output artifacts/supermimic-action-restore-NEW
-PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent.supermimic.check_supermimic_action_clamp --checkpoint artifacts/supermimic-action-restore-NEW/zero-update-roundtrip.pt --legacy artifacts/supermimic/supermimic-v13-imagination-clamp-integration-20261101-r1/zero-update-roundtrip.pt --output artifacts/supermimic-action-check-NEW --integration
+PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent supermimic check_supermimic_no_history --output artifacts/supermimic-action-restore-NEW
+PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent supermimic check_supermimic_action_clamp --checkpoint artifacts/supermimic-action-restore-NEW/zero-update-roundtrip.pt --legacy artifacts/supermimic/supermimic-v13-imagination-clamp-integration-20261101-r1/zero-update-roundtrip.pt --output artifacts/supermimic-action-check-NEW --integration
 ```
 
 检查生成的饱和权重和ONNX仅为测试夹具，不能部署。未交付训练模型；真实96例行为、多种子及真机未验证。H7负责人核对：待确认，固件未修改。
