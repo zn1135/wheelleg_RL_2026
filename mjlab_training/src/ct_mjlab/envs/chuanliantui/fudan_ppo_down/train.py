@@ -8,7 +8,7 @@ from ct_mjlab.envs import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha, snapshot
 
 from ..fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
-from .config import SOURCE, SOURCE_SHA, TASK, recipe_record
+from .config import TASK, V6_SOURCE, V6_SOURCE_SHA, recipe_record
 
 
 def train(args):
@@ -32,9 +32,9 @@ def train(args):
     if args.seed is not None:
         ppo.seed = args.seed
     configure_dr_scale(cfg, args.dr_scale)
-    source = args.ppo_init or SOURCE
-    if not args.resume and not args.ppo_init and sha(source) != SOURCE_SHA:
-        raise ValueError('Default SYSID-3000 initialization SHA differs')
+    source = args.ppo_init or V6_SOURCE
+    if not args.resume and not args.ppo_init and sha(source) != V6_SOURCE_SHA:
+        raise ValueError('Default Down v6 initialization SHA differs')
     from scripts.agent.fudan_ppo_down.check import source_fingerprint
     proof = json.loads(args.precheck.read_text())
     if (not proof.get('passed') or proof.get('kind') != 'down_gpu_precheck' or

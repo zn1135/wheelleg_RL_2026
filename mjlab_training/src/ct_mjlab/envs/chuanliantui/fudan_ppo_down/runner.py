@@ -6,7 +6,7 @@ import torch
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner
 
 from ..fudan_ppo_step.runner import initialize_policy
-from .config import TASK, recipe_record
+from .config import RECIPE, V7_RECIPE, TASK, recipe_record
 
 
 CRITIC_HEIGHTS = dict(version='fudan-down-yaw-height-grid-v1', slots=[46, 123],
@@ -18,7 +18,7 @@ class DownRunner(FudanRunner):
         if self.iteration or self.alg.optimizer.state or self.alg.extra_optimizer.state:
             raise ValueError('Policy initialization requires a fresh runner')
         self.transfer = initialize_policy(self.policy, path, self.env.cfg)
-        self.initialization = 'all_networks_from_walk_fresh_optimizers'
+        self.initialization = 'all_networks_from_ppo_fresh_optimizers'
         (self.log_dir / 'initialization.json').write_text(json.dumps(self.transfer, indent=2) + '\n')
         return self.transfer
 
@@ -48,11 +48,23 @@ class DownRunner(FudanRunner):
         return result
 
     def log_task_metrics(self):
-        for level, (attempts, successes, bottom_outs, stalls) in enumerate(zip(
-                self.env.attempts.tolist(), self.env.completions.tolist(),
-                self.env.bottom_outs.tolist(), self.env.approach_stalls.tolist())):
-            self.writer.add_scalar(f'Down/level{level}_episodes', attempts, self.iteration)
+        env = self.env
+        counts = torch.stack((env.attempts, env.completions, env.bottom_outs, env.approach_stalls,
+                              env.final_floor_arrivals, env.v2_completions, env.bottom_base, env.bottom_legs,
+                              env.prelip_base_count, env.clean_full_count))
+        for level, (attempts, successes, bottom_outs, stalls, floor, v2, base, legs, prelip, full) in enumerate(counts.T.tolist()):
+            prefix = f'Down/level{level}_'
+            self.writer.add_scalar(prefix + 'episodes', attempts, self.iteration)
             if attempts:
-                self.writer.add_scalar(f'Down/level{level}_success_fraction', successes / attempts, self.iteration)
-                self.writer.add_scalar(f'Down/level{level}_bottom_out_fraction', bottom_outs / attempts, self.iteration)
-                self.writer.add_scalar(f'Down/level{level}_stall_fraction', stalls / attempts, self.iteration)
+                self.writer.add_scalar(prefix + 'success_fraction', successes / attempts, self.iteration)
+                self.writer.add_scalar(prefix + 'bottom_out_fraction', bottom_outs / attempts, self.iteration)
+                self.writer.add_scalar(prefix + 'stall_fraction', stalls / attempts, self.iteration)
+                if env.cfg.down_recipe in (V7_RECIPE, RECIPE):
+                    self.writer.add_scalar(prefix + 'prelip_base_fraction', prelip / attempts, self.iteration)
+                    self.writer.add_scalar(prefix + 'clean_full_fraction', full / attempts, self.iteration)
+            if env.final_floor_handoff:
+                self.writer.add_scalar(prefix + 'bottom_base_link_count', base, self.iteration)
+                self.writer.add_scalar(prefix + 'bottom_leg_count', legs, self.iteration)
+                if attempts:
+                    self.writer.add_scalar(prefix + 'final_floor_fraction', floor / attempts, self.iteration)
+                    self.writer.add_scalar(prefix + 'v2_handoff_fraction', v2 / attempts, self.iteration)
