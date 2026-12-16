@@ -7,6 +7,14 @@ RECIPE = 'fixed200-restart-2mps-v11'
 TIMED_RECIPE = 'fixed200-timed-restart-2mps-v12'
 SYMMETRIC_RECIPE = 'fixed200-symmetric-wait-turn-2mps-v13'
 FRICTION_RECIPE = 'fixed200-symmetric-wait-turn-friction-2mps-v14'
+SYSID_EXPLORE = 'sysid4400-explore-1p5mps-v15'
+SYSID_FIXED = 'sysid4400-fixed200-1p5mps-turn-v16'
+SYSID_STOP = 'sysid4400-fixed200-settled-1p5mps-v17'
+SYSID_ANCHOR = 'sysid4400-fixed200-park-anchor-1p5mps-v18'
+SYSID_FULL = 'sysid4400-fixed200-fulldr-1p5mps-v19'
+SYSID_RECIPES = (SYSID_EXPLORE, SYSID_FIXED, SYSID_STOP, SYSID_ANCHOR, SYSID_FULL)
+WALK4400 = 'logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/model_4400.pt'
+WALK4400_SHA = 'b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3'
 SOURCE = 'logs/mjlab/fudan_ppo_walk/20261207_sysid_com_lag_resume1000_to3000_01/model_final.pt'
 SOURCE_SHA = 'be02026e097baa965c3aec2408e07d8ea64c466ae969603488eee588ba0211dc'
 LEGACY_WALK_SOURCE = 'logs/mjlab/fudan_ppo_walk/20261114_pd200_p20d1_half_random_delay_wide_resume1000_to3000_01/model_final.pt'
@@ -75,7 +83,7 @@ def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
         restart_initial_wait_s=(.75, 2.),
         restart_stable_s=.20, restart_first_drive_s=2.5, restart_second_drive_s=3.,
     )
-    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE):
+    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, *SYSID_RECIPES):
         cfg.step.version = version
         del cfg.step.restart_stable_s
         cfg.step.restart_pause_s = (1.5, 3.)
@@ -84,7 +92,7 @@ def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
         cfg.step.down_lane_until_edge = True
     elif version != RECIPE:
         raise ValueError(f'Unknown step recipe: {version}')
-    if version in (SYMMETRIC_RECIPE, FRICTION_RECIPE):
+    if version in (SYMMETRIC_RECIPE, FRICTION_RECIPE, *SYSID_RECIPES):
         cfg.step.traversing_requires_motion_command = True
         cfg.step.zero_vx_nominal_state_scale = -1.
         cfg.step.flat_turn_of_non_restart_probability = .4
@@ -98,8 +106,65 @@ def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
         cfg.step.flat_spin_yaw_magnitude = (.5, 2.)
         cfg.step.flat_drive_turn_yaw_magnitude = (.5, 1.2)
         cfg.step.flat_turn_height_probability = .75
-    if real_plant_training:
+    if version in SYSID_RECIPES:
+        from ..fudan_ppo_walk.low_height_wheel_dr import WHEEL_FRICTION_RANGE
+        from ..fudan_ppo_walk.roll_antishake import FREQUENCY_HZ, AMPLITUDE_RAD_S, PROBABILITY
+        explore = version == SYSID_EXPLORE
+        cfg.inference.checkpoint = cfg.step.flat_teacher_path = WALK4400
+        cfg.inference.checkpoint_sha256 = cfg.step.flat_teacher_sha256 = WALK4400_SHA
+        # 复用 Walk 启动随机化的轮端开关，保留 Step 自己的命令与停车高度。
+        cfg.walk_low_height_wheel_dr = True
+        cfg.domain_rand.wheel_friction_range = list(WHEEL_FRICTION_RANGE)
+        cfg.domain_rand.ground_friction_range = [.55 if explore else .4, .95]
+        cfg.domain_rand.friction_range = list(cfg.domain_rand.ground_friction_range)
+        cfg.step.terrain_weights = (.3, .7, 0.)
+        cfg.step.curriculum = explore
+        if explore:
+            cfg.step.heights = (0., .02, .05, .08, .12, .16, .18, .20, .21, .22)
+            cfg.step.side_obstacle_level = 7
+        cfg.step.approach_speed = (.8, 1.8) if explore else (1.3, 1.7)
+        cfg.step.command_curriculum = 'uniform_forward_with_1p5_start_and_turn'
+        cfg.commands.velocity_initial = cfg.commands.velocity_max = cfg.step.approach_speed[1]
+        cfg.commands.stop_speed_range = [1.5, 1.5]
+        cfg.step.flat_drive_turn_yaw_magnitude = (.3, .8)
+        cfg.step.flat_turn_height_probability = .6
+        cfg.step.flat_turn_of_non_restart_probability = .45
+        cfg.step.zero_vx_nominal_state_scale = -1. if explore else -2.5
+        if version == SYSID_STOP:
+            cfg.step.settled_tracking_sigma = .01
+        if version == SYSID_ANCHOR:
+            cfg.step.flat_stop_preservation_weight = .5
+        # 延续 4400 的横滚陀螺仪扰动，仅在训练中注入。
+        cfg.normalization.noise_scales[0] = FudanWalkCfg.normalization.noise_scales[0]
+        cfg.step.gyro_perturbation = dict(hz=FREQUENCY_HZ, amplitude=AMPLITUDE_RAD_S, probability=PROBABILITY)
+    if real_plant_training or version in SYSID_RECIPES:
         real_car_training_plant(cfg)
+    if version == SYSID_FULL:
+        # 与冻结 Walk 4400 的实机随机化范围对齐，保留台阶地面摩擦和任务奖励。
+        walk = FudanWalkCfg()
+        for name in ('kp_range', 'kd_range', 'motor_strength_range', 'mass_scale_range',
+                     'nominal_offset_range', 'restitution_range'):
+            setattr(cfg.domain_rand, name, getattr(walk.domain_rand, name))
+        cfg.normalization.noise_scales = walk.normalization.noise_scales
+    return cfg
+
+
+def nominal_sysid(cfg):
+    """在训练底座上固定名义参数，避免普通 play 移除增重、气弹簧和髋滞后。"""
+    from copy import deepcopy
+    from ..fudan_ppo_walk.wheel_physics import record
+    cfg = deepcopy(cfg)
+    d = cfg.domain_rand
+    for key, value in dict(added_mass_range=3.7054, mass_scale_range=1., com_range=0.,
+            kp_range=1., kd_range=1., motor_strength_range=1., nominal_offset_range=0.,
+            delay_ms_range=15., sensor_delay_ms_range=3., restitution_range=.7,
+            friction_range=.8, ground_friction_range=.8, hip_friction_range=1.,
+            spring_force_bias_range=122.5, spring_force_bias_diff_range=0.,
+            wheel_friction_range=record(cfg.sim.wheel_model)['frictionloss'][0]).items():
+        setattr(d, key, [value, value])
+    d.hip_torque_delay_ms = [[v, v] for v in (7.218, 11.485)]
+    d.hip_torque_tau_ms = [[v, v] for v in (13.129, 11.454)]
+    cfg.normalization.noise_scales = [0.] * 25
     return cfg
 
 

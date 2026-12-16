@@ -1,5 +1,86 @@
 # fudan_ppo_step：无视觉单级平台候选
 
+## v19 全幅随机化与双模型交接
+
+`sysid4400-fixed200-fulldr-1p5mps-v19` 从 v16 第 2400 轮显式迁移。台阶奖励、命令、实车底座、8–12 Hz 扰动和 0.4–0.95 地面摩擦不变。增益、电机强度、质量倍率、零位、接触恢复系数和观测噪声与 Walk 4400 训练范围一致。训练保留 v16 的任务循环，双模型切换在冻结验收时执行。[训练与检查](../artifacts/fudan_ppo_step/20261216-sysid4400-handoff-1720/commands.md)
+
+Step 只负责上台前转向对齐及登台。双轮均越沿至少 0.15 m，在目标面连续稳定承重 30 个策略拍且无非轮接触后，下一拍切到 Walk 4400，立即发零速，0.5 秒内将机高从 0.35 m 平滑降至 0.30 m。保留历史、上一动作和各延迟队列，观察 2.5 秒。按末秒水平峰速分别计算实用线 0.12 m/s 与科研线 0.05 m/s，交接触发和停车成功分列。此协议不要求 Step 做低位再起步或 987 例平地保持。交接判据取自模拟器，板端传感与判定待确认。[完整协议](../artifacts/fudan_ppo_step/20261216-sysid4400-handoff-1720/protocol.md)
+
+从仓库根目录运行 `scripts.agent.fudan_ppo_step.eval_handoff` 逐套采集，`handoff_review` 只采集 16 个 Step 转向样本。统一入口根据 `handoff-manifest.json` 选择双模型口径，原 `step-protocol.json` 仍按旧单策略规则读取。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+run=logs/mjlab/fudan_ppo_step/20261216-173314_sysid4400_1p5_v19_1000_l40
+pt="$run/model_3300.pt"
+out=artifacts/fudan_ppo_step/$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)_handoff
+mkdir "$out"
+for suite in nominal extra refit dr red blue; do
+  "$py" -m scripts.agent.fudan_ppo_step.eval_handoff --suite "$suite" --checkpoint "$pt" \
+    --deadline "$(( $(date +%s)+2400 ))" --output "$out/$suite" >"$out/$suite.log" 2>&1 || break
+done
+"$py" -m scripts.agent.fudan_ppo_step.handoff_review --checkpoint "$pt" --output "$out/turns" \
+  --deadline "$(( $(date +%s)+1800 ))" >"$out/turns.log" 2>&1
+scripts/mjlab.sh accept --task fudan_ppo_step --recording "$out" --output "$out/accept" >"$out/accept.log" 2>&1
+```
+
+## Walk 4400 实车底座的 1.5 m/s 上台
+
+v15 `sysid4400-explore-1p5mps-v15` 用 20–220 mm 课程，v16 `sysid4400-fixed200-1p5mps-turn-v16` 固定 200 mm。两者只通过对应的预检报告选择，保留原 v11–v14 默认行为。初始化和低位平地教师都核对 Walk 4400 的 SHA-256。仅平地且站高指令≤0.30 m 时模仿教师。4096 个环境分配为 1229 平地、2867 上台。v15 上台速度 0.8–1.8 m/s、地面摩擦 0.55–0.95。v16 聚焦 1.3–1.7 m/s，摩擦扩至 0.4–0.95，零纵速摆角差权重由 −1 调为 −2.5。平地行进微调、等待后起步和再起步都发 1.5 m/s。
+
+启动随机化复用 `real_car_training_plant` 和 Walk 的左右轮独立干摩擦写入，实测核对两轮 `dof_frictionloss`。训练中保留 Walk 的 8–12 Hz 横滚陀螺仪扰动，策略输入、历史和控制时序不变。冻结名义回放固定 17.10 kg、质心 X +21 mm、气弹簧上限 250 N 与前后髋辨识延迟。训练偏置弹簧和 `--refit` 实测拟合弹簧分别记录。台阶脚本根据双轮越沿后持续承重发出停车指令，模型本身不使用地形或距离输入。
+
+v17 `sysid4400-fixed200-settled-1p5mps-v17` 与 v18 `sysid4400-fixed200-park-anchor-1p5mps-v18` 均从 v16 分别派生。v17 只在完全零指令满 0.75 秒后，将线速度跟踪项改为双轮正常支撑时的 exp(−平面速度²/0.01)，失去正常支撑时该项为零。v18 保留 v16 原奖励，低位平地完全零指令时将教师动作模仿权重从 0.1 调到 0.5。
+
+### 预检、迁移与有限预算
+
+所有命令从仓库根目录运行。每次使用新的输出目录。预检依次执行 20 环境物理与奖励检查、4096 环境 48 拍采样及双优化器各 20 个小批次反传，在实际更新前拦截，并用正式导出器验证零更新存档。远端可通过 `--local-proof` 复用相同源码、相同网络权重的本机 ONNX 验证，两个 GPU 检查仍要重跑。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+dir=artifacts/fudan_ppo_step/$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)_sysid4400
+mkdir "$dir"
+walk=logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/model_4400.pt
+version=sysid4400-explore-1p5mps-v15
+input="$walk"
+mode=--ppo-init
+
+# 跨配方时先指定已筛选的同底座 Step 存档，将下面四行替换上面的 version、input 和 mode。
+# version=sysid4400-fixed200-1p5mps-turn-v16
+# "$py" -m scripts.agent.fudan_ppo_step.prepare_sysid --source "$BEST_STEP" --target "$version" --output "$dir/migrate" >"$dir/migrate.log" 2>&1
+# input="$dir/migrate/resume.pt"
+# mode=--resume
+
+"$py" -m scripts.agent.fudan_ppo_step.check_sysid --version "$version" --source "$input" \
+  --deadline "$(( $(date +%s)+1200 ))" --output "$dir/checks" >"$dir/checks.log" 2>&1
+: "${STEP_ITERATIONS:?本段明确授权的新增轮数}"
+run=logs/mjlab/fudan_ppo_step/$(TZ=Asia/Shanghai date +%Y%m%d-%H%M%S)_sysid4400_1p5
+scripts/mjlab.sh train --task fudan_ppo_step --device cuda:0 --num-envs 4096 "$mode" "$input" \
+  --iterations "$STEP_ITERATIONS" --precheck "$dir/checks/report.json" --log-dir "$run" >"$dir/train.log" 2>&1
+# 另一个终端使用同一 run 的实际路径
+mjlab_training/.venv/bin/python -m tensorboard.main --logdir "$run" --port 6021
+```
+
+### 冻结验收
+
+`evaluate_sysid --suite screen` 支持按空格给出多个存档，同批检查 15 例登台、3 例台前等待、16 例小转向与 10 例平地。正式 `full` 扩充等待和边界速度，`dr` 按同一随机种子逐个存档重放 150 例。用 `probe` 记录 1 ms 原始状态、力矩和轮载，可叠加 `--field red` 或 `--field blue` 复核原版场地局部碰撞体和射线。记录子目录为 `p序号-轮数`。原始失败保留，`metrics.json` 中区分首次停稳和固定末 2 秒。历史 540 项低速协议与这里的高速协议分别判读。平地 987 例需要本工作区中已有的 Walk SYSID 夹具。抗抖频响需要两段已归档的真机观测。
+
+```bash
+"$py" -m scripts.agent.fudan_ppo_step.evaluate_sysid --suite full --checkpoint "$BEST_STEP" \
+  --deadline "$(( $(date +%s)+2700 ))" --output "$dir/full" >"$dir/full.log" 2>&1
+"$py" -m scripts.agent.fudan_ppo_step.walk_regression --sysid4400 --checkpoint "$BEST_STEP" \
+  --deadline "$(( $(date +%s)+5400 ))" --output "$dir/flat" >"$dir/flat.log" 2>&1
+"$py" -m scripts.agent.fudan_ppo_step.walk_regression --sysid4400 --checkpoint "$walk" \
+  --deadline "$(( $(date +%s)+5400 ))" --output "$dir/walk" >"$dir/walk.log" 2>&1
+scripts/mjlab.sh accept --task fudan_ppo_step --recording "$dir/full/p00-$BEST_ITERATION" \
+  --flat-recording "$dir/flat" --flat-baseline "$dir/walk" --output "$dir/accept" >"$dir/accept.log" 2>&1
+"$py" -m scripts.agent.fudan_ppo_step.sysid_frequency --checkpoint "$BEST_STEP" --output "$dir/frequency.json" >"$dir/frequency.log" 2>&1
+"$py" -m scripts.agent.fudan_ppo_step.verify_sysid_export --checkpoint "$BEST_STEP" --output "$dir/onnx" >"$dir/onnx.log" 2>&1
+```
+
+`verify_sysid_export` 仅在诊断目录做两次独立导出、逐节点比对和 256 组向量校验。正式模型交付另按[部署约定](deployment-contract.md)核对行为门槛、来源、回退及负责人复查。
+
 **v14 正常速度转向与摩擦候选** `fixed200-symmetric-wait-turn-friction-2mps-v14` 从 v13 第 5800 轮完整迁移，预检使用 `--turn-friction`。训练摩擦范围 0.4～0.95，零纵速对齐权重 -2.5。非等待平地回合的 45% 抽取转向，转向回合 75% 为 0.35 m，原地与行进的偏航幅值分别为 0.5～2.0 和 0.5～1.2 rad/s。原生 STEP 左右键原地 ±2、行进 ±1 rad/s。[迁移、命令和新转向验收](../artifacts/fudan_ppo_step/20261205-v14-turn-friction-from5800-01/README.md)。
 
 **v13 高站姿对齐与平地转向候选** `fixed200-symmetric-wait-turn-2mps-v13` 直接从 v11 第 5700 轮完整迁移，沿用 v12 定时放行和边界规则。预检使用 `--symmetric-wait-turn`，训练由预检报告选择配方。平地非再起步回合约 40% 用于双向原地转向和 2 m/s 行驶微调，台阶偏航为零。纵向零指令时的对齐权重为 -1.0，训练面板按平地、沿前、越沿后记录完全零指令满 0.75 s 的错轮距离与 ≤5 cm 占比。固定 2 m/s 的登台停车、切模达速、平地再起步和转向均逐百轮对照 5700。[迁移、三条命令及验收](../artifacts/fudan_ppo_step/20261204-symmetric-wait-turn-v13-01/README.md)。

@@ -87,7 +87,11 @@ def score(sample, trace, *, dt=.01, duration=20., max_approach_speed=.8,
 
 def assess_recording(directory):
     from scripts.agent.motion.acceptance import envelope
-    directory=Path(directory);protocol=json.loads((directory/'step-protocol.json').read_text())
+    directory=Path(directory)
+    if (directory/'handoff-manifest.json').exists():
+        from .handoff_review import assess_handoff
+        return assess_handoff(directory)
+    protocol=json.loads((directory/'step-protocol.json').read_text())
     if protocol.get('backend')!='mujoco_warp_gpu' or protocol.get('task')!=TASK:
         raise ValueError('Step acceptance requires an identified Warp GPU recording')
     rows=[]

@@ -7,6 +7,7 @@ from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot, sha
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import (
     TASK, SOURCE, SOURCE_SHA, TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, FudanStepCfg, recipe_record,
+    SYSID_RECIPES, SYSID_EXPLORE, WALK4400, WALK4400_SHA,
 )
 
 
@@ -31,7 +32,7 @@ def train(args):
         train_cfg.seed = args.seed
     proof = json.loads(args.precheck.read_text())
     version = proof.get('recipe', {}).get('step', {}).get('version')
-    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE):
+    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, *SYSID_RECIPES):
         cfg = FudanStepCfg(version, real_plant_training=True)
     configure_dr_scale(cfg, args.dr_scale)
     if (not proof.get('passed') or proof.get('kind') != 'step_gpu_precheck' or
@@ -41,8 +42,13 @@ def train(args):
     from scripts.agent.fudan_ppo_step.check import source_fingerprint
     if proof.get('source_fingerprint') != source_fingerprint():
         raise ValueError('Step precheck source differs from the current implementation')
-    source = args.ppo_init or SOURCE
-    if not args.resume and not args.ppo_init and sha(source) != SOURCE_SHA:
+    source = args.ppo_init or (WALK4400 if version in SYSID_RECIPES else SOURCE)
+    if version in SYSID_RECIPES:
+        from scripts.agent.fudan_ppo_step.check_sysid import verify_proof
+        if not args.resume and (version != SYSID_EXPLORE or sha(source) != WALK4400_SHA):
+            raise ValueError('SYSID Step requires Walk 4400 initialization or a migrated Step checkpoint')
+        verify_proof(proof, args.resume or source, args.num_envs)
+    elif not args.resume and not args.ppo_init and sha(source) != SOURCE_SHA:
         raise ValueError('Default SYSID-3000 initialization SHA differs')
     args.log_dir.mkdir(parents=True, exist_ok=False)
     snapshot(args.log_dir)

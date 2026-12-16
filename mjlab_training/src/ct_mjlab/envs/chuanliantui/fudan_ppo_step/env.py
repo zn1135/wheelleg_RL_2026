@@ -10,7 +10,7 @@ from mjlab.terrains.terrain_generator import TerrainGeneratorCfg
 from mjlab.utils.spec_config import GeomCfg
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv, make_env_cfg, randomize, reset_pose
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, FudanStepCfg
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, SYSID_RECIPES, FudanStepCfg, nominal_sysid
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.terrain import PlatformCfg, ElevatedGrid
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.contacts import ContactMonitor, sample_contacts
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.reference_motion import MotionHint
@@ -123,11 +123,15 @@ class StepEnv(FudanEnv):
     def __init__(self, num_envs=4096, seed=1, device='cuda:0', randomized=True,
                  cfg=None, reset_contract=RESET_CONTRACT, **kwargs):
         cfg = FudanStepCfg() if cfg is None else cfg
-        physics = ManagerBasedRlEnv(make_step_env_cfg(cfg, randomized=randomized,
+        sysid = cfg.step.version in SYSID_RECIPES
+        if sysid and not randomized:
+            cfg = nominal_sysid(cfg)
+        physics = ManagerBasedRlEnv(make_step_env_cfg(cfg, randomized=randomized or sysid,
                                     num_envs=num_envs, seed=seed), device=device)
         try:
-            super().__init__(num_envs=num_envs, seed=seed, device=device, randomized=randomized,
+            super().__init__(num_envs=num_envs, seed=seed, device=device, randomized=randomized or sysid,
                 cfg=cfg, reset_contract=reset_contract, physics_env=physics, **kwargs)
+            self.randomized = randomized
         except BaseException:
             physics.close()
             raise
@@ -136,10 +140,17 @@ class StepEnv(FudanEnv):
         self.reverse = torch.zeros(num_envs, device=device, dtype=torch.bool)
         physics._step_reverse = self.reverse
         self.terrain = physics.scene.terrain
-        # 固定20/40/40环境类型，避免下台的课程等级串到上台。
+        # 各类型独立升级。历史配方仍按 20/40/40 分组。
         types = (torch.arange(num_envs, device=device)*10//num_envs)
-        self.terrain.terrain_types[:] = torch.where(types < 2, 0, torch.where(types < 6, 1, 2))
+        flat, up, _ = cfg.step.terrain_weights
+        self.terrain.terrain_types[:] = torch.where(types < round(10*flat), 0,
+            torch.where(types < round(10*(flat+up)), 1, 2))
         self.terrain.terrain_levels.fill_(cfg.step.start_level)
+        if sysid:
+            self.terrain.terrain_levels[self.modes == 0] = 0
+            if randomized and getattr(cfg.step, 'gyro_perturbation', None):
+                from ..fudan_ppo_walk.roll_antishake import RollGyroPerturbation
+                self._roll_antishake = RollGyroPerturbation(self)
         self._set_origins(torch.arange(num_envs, device=device))
         self.parking_time = torch.zeros(num_envs, device=device)
         self.parking_ticks = torch.zeros(num_envs, dtype=torch.long, device=device)
@@ -342,7 +353,7 @@ class StepEnv(FudanEnv):
                     self.commands[turn, 2] = torch.where(tall, step.turn_height, height)
                 spin = torch.rand(len(turn), device=self.device) < .5
                 self.command_mode[turn] = 0
-                self.commands[turn, 0] = torch.where(spin, 0., step.approach_speed[0])
+                self.commands[turn, 0] = torch.where(spin, 0., self.cfg.commands.stop_speed_range[0])
                 for selected, bounds in ((turn[spin], step.flat_spin_yaw_magnitude),
                                          (turn[~spin], step.flat_drive_turn_yaw_magnitude)):
                     magnitude = torch.empty(len(selected), device=self.device).uniform_(*bounds)
@@ -370,7 +381,7 @@ class StepEnv(FudanEnv):
         self.command_mode[second] = self.SECOND_DRIVE
         self.command_mode[brake] = self.WAIT_TO_RESTART
         self.command_mode[finish] = self.FINAL_STOP
-        self.commands[first|second, 0] = step.approach_speed[0]
+        self.commands[first|second, 0] = self.cfg.commands.stop_speed_range[0]
         self.commands[brake|finish, 0] = 0.
         self.command_elapsed[first|second|brake|finish] = 0
 
@@ -416,6 +427,14 @@ class StepEnv(FudanEnv):
         if motion_only:
             zero_cmd = self.commands[:, :2].abs().amax(-1) < 1e-6
             near_edge &= ~self.crossed & ~zero_cmd
+            if hasattr(self.cfg.step, 'settled_tracking_sigma'):
+                # 计数器在奖励后更新。第 75 拍起只对双轮正常承重的低平面速度给停车分。
+                parking = zero_cmd & (self.zero_command_ticks+1 >= math.ceil(.75/self.dt))
+                speed2 = self.robot.data.root_link_lin_vel_w[:, :2].square().sum(-1)
+                stopped = self.dt*torch.exp(-speed2/self.cfg.step.settled_tracking_sigma)*self.normal_support
+                original = terms['tracking_lin_vel']
+                terms['tracking_lin_vel'] = torch.where(parking, stopped, original)
+                self.sums[:, 0] += terms['tracking_lin_vel']-original
         if hasattr(self.cfg.step, 'zero_vx_nominal_state_scale'):
             # 原地转向也加强摆角差罚项，越障掩码随后保留运动自由度。
             zero_vx = self.commands[:, 0].abs() < 1e-6

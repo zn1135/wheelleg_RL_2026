@@ -10,7 +10,7 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import sect
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import FITTED_G1_SYMMETRIC, record as wheel_record
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_record, from_task_config
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, SYSID_RECIPES, WALK4400_SHA, recipe_record
 
 
 def validate_source(saved, cfg, *, allow_legacy_initialization=False):
@@ -76,7 +76,14 @@ class StepRunner(FudanRunner):
             reference,_=self.flat_teacher.act_inference(obs[flat],history[flat])
             latent=self.policy.encode(history[flat])
         current=self.policy.actor(torch.cat((obs[flat],latent),-1))
-        return self.env.cfg.step.flat_preservation_weight*((current-reference)/self.flat_teacher.std).square().mean()
+        cfg=self.env.cfg.step
+        squared=((current-reference)/self.flat_teacher.std).square()
+        if hasattr(cfg,'flat_stop_preservation_weight'):
+            # 仅加强低位平地完全零指令，行进、转向与台阶保持原有约束。
+            stopped=obs[flat,6:8].abs().amax(-1)<1e-6
+            weights=torch.where(stopped,cfg.flat_stop_preservation_weight,cfg.flat_preservation_weight)
+            return (squared.mean(-1)*weights).mean()
+        return cfg.flat_preservation_weight*squared.mean()
 
     def optimizer_step(self,optimizer,counter):
         if counter=='primary_updates' and self.flat_teacher is not None:
@@ -89,6 +96,8 @@ class StepRunner(FudanRunner):
         return super().optimizer_step(optimizer,counter)
 
     def initialize_from_ppo(self, path):
+        if self.env.cfg.step.version in SYSID_RECIPES and sha(path) != WALK4400_SHA:
+            raise ValueError('Step SYSID initialization requires the frozen Walk 4400 weights')
         if self.iteration or self.alg.optimizer.state or self.alg.extra_optimizer.state:
             raise ValueError('Policy initialization requires a fresh runner')
         self.transfer = initialize_policy(self.policy, path, self.env.cfg)
