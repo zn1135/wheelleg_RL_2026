@@ -1,0 +1,225 @@
+{
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "checkpoint_sha256": "27f8e37c8ac628df4525a2cff781a3bfff0165b827cb9377fbd983b38ff1f1c3",
+  "onnx_sha256": "5a56c2165261f402975e38782d03a4b8b2143b57eb9e0d22db14522ecf6291eb",
+  "checkpoint_iterations": 3300,
+  "pd_dt_s": 0.005,
+  "policy_dt_s": 0.01,
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0
+  },
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "task": "fudan_ppo_step",
+  "recipe": "sysid4400-fixed200-fulldr-1p5mps-v19",
+  "source_checkpoint": "logs/mjlab/fudan_ppo_step/20261216-173314_sysid4400_1p5_v19_1000_l40/model_3300.pt",
+  "samples": 256,
+  "max_abs_error": 7.62939453125e-06,
+  "mean_abs_error": 7.30186608658793e-07,
+  "tolerance": 0.0001,
+  "max_abs_error_by_action": [
+    2.7418136596679688e-06,
+    2.384185791015625e-06,
+    6.198883056640625e-06,
+    2.86102294921875e-06,
+    2.6226043701171875e-06,
+    7.62939453125e-06
+  ],
+  "worst_vector_and_action_zero_based": [
+    244,
+    5
+  ],
+  "nonfinite_counts": {
+    "inputs": 0,
+    "pytorch": 0,
+    "onnxruntime": 0
+  },
+  "optimizer_updates": 0,
+  "weights_sha256_before": "6a9b42beaf357f116b1e4eec13c020c66f096fa8c987c4ae6184ab7bb8b9d207",
+  "weights_sha256_after": "6a9b42beaf357f116b1e4eec13c020c66f096fa8c987c4ae6184ab7bb8b9d207",
+  "provider": [
+    "CPUExecutionProvider"
+  ],
+  "onnxruntime": "1.26.0",
+  "python": "3.12.3",
+  "onnx": "1.23.2",
+  "torch": "2.14.0+cu130",
+  "numpy": "2.4.6",
+  "onnx_full_checker_passed": true,
+  "graph_signature": {
+    "input": [
+      {
+        "name": "obs",
+        "shape": [
+          1,
+          25
+        ],
+        "dtype": "FLOAT"
+      },
+      {
+        "name": "obs_history",
+        "shape": [
+          1,
+          125
+        ],
+        "dtype": "FLOAT"
+      }
+    ],
+    "output": [
+      {
+        "name": "actions",
+        "shape": [
+          1,
+          6
+        ],
+        "dtype": "FLOAT"
+      }
+    ],
+    "opset": {
+      "ai.onnx": 17
+    },
+    "ir_version": 8
+  },
+  "graph_operator_counts": {
+    "Gemm": 7,
+    "Elu": 5,
+    "Concat": 1
+  },
+  "baseline_comparisons": {
+    "exports/fudan_ppo_walk/20261211_walk_lowh_wheeldr_model4400_v3": {
+      "different_fields": [
+        "checkpoint_iterations",
+        "checkpoint_sha256",
+        "cpu_onnx_max_abs_error",
+        "onnx_sha256",
+        "training_command_sampling",
+        "training_posture_reward"
+      ],
+      "topology_and_attributes_equal": true,
+      "runtime_interface_difference_count": 0,
+      "onnx_sha256": "c7dfbdec68647809912eba8198de5dd5adde977acf8de9a29e4e6229540e5c4b"
+    },
+    "exports/fudan_ppo_down/20261215_center_opening_v8_model800_v3": {
+      "different_fields": [
+        "checkpoint_iterations",
+        "checkpoint_sha256",
+        "cpu_onnx_max_abs_error",
+        "onnx_sha256",
+        "training_command_sampling",
+        "training_posture_reward"
+      ],
+      "topology_and_attributes_equal": true,
+      "runtime_interface_difference_count": 0,
+      "onnx_sha256": "8af504fe1e5cea55c69fa5524459f138ce8ea7ac396c3f2686494bf00f5e3896"
+    }
+  },
+  "topology_and_attributes_equal": true,
+  "baseline_reference_vectors": "exports/fudan_ppo_walk/20261211_walk_lowh_wheeldr_model4400_v3/reference-vectors-256.npz",
+  "baseline_reference_vectors_sha256": "9de2d5317b504d3472fbcb9755a106ff15e0f04f4a3759b2a4a57810d78b1e72",
+  "reference_inputs_byte_equal": true,
+  "reference_actions": "PyTorch FP32, one inference per input pair",
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "deterministic_export": {
+    "byte_identical": true,
+    "onnx_sha256": [
+      "5a56c2165261f402975e38782d03a4b8b2143b57eb9e0d22db14522ecf6291eb",
+      "5a56c2165261f402975e38782d03a4b8b2143b57eb9e0d22db14522ecf6291eb"
+    ],
+    "exporter_source_sha256": "6e747c26c654a918e545a288857becfe462aff3117b7c6ab76117d493d5ae74a",
+    "command": "scripts/mjlab.sh fudan-ppo-walk export --checkpoint logs/mjlab/fudan_ppo_step/20261216-173314_sysid4400_1p5_v19_1000_l40/model_3300.pt --output <new-directory>",
+    "previous_diagnostic_onnx_sha256": "5a56c2165261f402975e38782d03a4b8b2143b57eb9e0d22db14522ecf6291eb"
+  },
+  "runtime_interface_difference_count": 0,
+  "git_head": "c5d3d930ddff5a6c3a38e14994dd757c76af1d11",
+  "git_branch": "26_wheelleg",
+  "workspace_dirty": true,
+  "hardware_verification": "H7/Jetson 负责人复查、板端引擎复验与真机结果均待确认",
+  "scope": "Host FP32 and graph checks only. No hardware or behavioral release.",
+  "training_snapshot_sha256": "0ec3220e88f65b926142968b5f0cab4bbe423675a2581b4046dec456b181b9c2",
+  "training_input_manifest_sha256": "1e3c1aa577e1b564c8042228c0cc6201dc56ebf2ff1c5442ba48fc24471c7760",
+  "training_config_sha256": "b2ca5d3ba76b9a2364610c702c45cbac333a2d48799d1b12275a7ea3408f1ae7",
+  "release_status": "RED",
+  "use_restriction": "仅在机械承载、板端、交接复核与现场放行后，允许保护绳下限定首测。保留 Walk 4400 用于平地和回退。",
+  "offline_evidence": {
+    "path": "artifacts/fudan_ppo_step/20261216-sysid4400-handoff-1720/RESULTS.md",
+    "sha256": "de5fa3e27b0461fd055d9dcc437f324787f2b811158893f89357b4cd622490bb",
+    "acceptance_sha256": "60abd556362d90dccdd6e9a196e0d4fb5dcfc500a6cfd15551be09e6d79cb0e0",
+    "walk_checkpoint_sha256": "b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3",
+    "full_dr": {
+      "samples": 150,
+      "crossed": 141,
+      "switched": 128,
+      "complete": 109,
+      "practical": 4,
+      "research": 0,
+      "falls": 1
+    }
+  },
+  "interface_error_source": "max_abs_error over all 256 original Walk 4400 input pairs, CPUExecutionProvider"
+}
