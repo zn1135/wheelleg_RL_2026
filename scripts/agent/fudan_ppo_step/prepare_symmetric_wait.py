@@ -151,7 +151,7 @@ def check_symmetric(env, runner):
     def check(value, expected):
         torch.testing.assert_close(value, torch.full_like(value, expected), atol=1e-6, rtol=1e-5)
     dt = env.dt
-    stronger = env.cfg.step.zero_vx_nominal_state_scale * .60**2 * dt
+    stronger = max(-dt, env.cfg.step.zero_vx_nominal_state_scale * .60**2 * dt)
     check(terms['nominal_state'][zero], stronger)
     check(terms['nominal_state'][drive], -.1*.60**2*dt)
     check(terms['nominal_state'][clipped], -dt)
@@ -205,7 +205,7 @@ def check_symmetric(env, runner):
     assert not env.align_totals.any()
     env.reset()
     return dict(zero_vx_symmetric=True, in_place_spin_uses_stronger_penalty=True,
-                tested_zero_vx_scale=env.cfg.step.zero_vx_nominal_state_scale, tested_spin_yaw_rad_s=spin_yaw, moving_traversal_free=True, near_edge_parking_checked=True,
+                tested_zero_vx_scale=env.cfg.step.zero_vx_nominal_state_scale, tested_spin_yaw_rad_s=spin_yaw, moving_traversal_free=not hasattr(env.cfg.step, 'handoff_s'), near_edge_parking_checked=True,
                 height_enhance_mask_checked=True, clipped_and_invalid_checked=True, tensorboard=measured)
 
 

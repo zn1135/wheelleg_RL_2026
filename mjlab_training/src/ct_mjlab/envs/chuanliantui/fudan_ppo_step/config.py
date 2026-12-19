@@ -12,7 +12,8 @@ SYSID_FIXED = 'sysid4400-fixed200-1p5mps-turn-v16'
 SYSID_STOP = 'sysid4400-fixed200-settled-1p5mps-v17'
 SYSID_ANCHOR = 'sysid4400-fixed200-park-anchor-1p5mps-v18'
 SYSID_FULL = 'sysid4400-fixed200-fulldr-1p5mps-v19'
-SYSID_RECIPES = (SYSID_EXPLORE, SYSID_FIXED, SYSID_STOP, SYSID_ANCHOR, SYSID_FULL)
+SYSID_HANDOFF = 'sysid4400-fixed200-nosplit-handoff-1p5mps-v20'
+SYSID_RECIPES = (SYSID_EXPLORE, SYSID_FIXED, SYSID_STOP, SYSID_ANCHOR, SYSID_FULL, SYSID_HANDOFF)
 WALK4400 = 'logs/mjlab/fudan_ppo_walk/20261210_walk_lowh_wheeldr_resume4000_to5000_01/model_4400.pt'
 WALK4400_SHA = 'b4bbcc90b528184ee46870bd677c97a676f8039b3322ffe8f5aab391e34746b3'
 SOURCE = 'logs/mjlab/fudan_ppo_walk/20261207_sysid_com_lag_resume1000_to3000_01/model_final.pt'
@@ -139,13 +140,24 @@ def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
         cfg.step.gyro_perturbation = dict(hz=FREQUENCY_HZ, amplitude=AMPLITUDE_RAD_S, probability=PROBABILITY)
     if real_plant_training or version in SYSID_RECIPES:
         real_car_training_plant(cfg)
-    if version == SYSID_FULL:
+    if version in (SYSID_FULL, SYSID_HANDOFF):
         # 与冻结 Walk 4400 的实机随机化范围对齐，保留台阶地面摩擦和任务奖励。
         walk = FudanWalkCfg()
         for name in ('kp_range', 'kd_range', 'motor_strength_range', 'mass_scale_range',
                      'nominal_offset_range', 'restitution_range'):
             setattr(cfg.domain_rand, name, getattr(walk.domain_rand, name))
         cfg.normalization.noise_scales = walk.normalization.noise_scales
+    if version == SYSID_HANDOFF:
+        cfg.step.zero_vx_nominal_state_scale = -5.
+        cfg.step.split_swing_rad = .12
+        cfg.step.split_length_m = .025
+        cfg.step.handoff_s = .8
+        cfg.step.handoff_support_s = .3
+        cfg.step.handoff_rate_deg_s = 30.
+        cfg.step.approach_band_mps = (-.05, .10)
+        cfg.rewards.scales.update(split_swing=-.6, split_length=-60., align_length=-200.,
+            handoff_support=.35, handoff_unloaded=-.45, handoff_tilt=-.08,
+            handoff_rate=-.035, handoff_saturation=-.08, approach_band=-6.)
     return cfg
 
 

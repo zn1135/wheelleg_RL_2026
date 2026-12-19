@@ -18,7 +18,7 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import StepRunner
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, timing_record
 from ct_mjlab.fudan_ppo_walk.contract import MOTORS, RESET_CONTRACT
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner, sha
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import SYSID_FULL, SYSID_FIXED
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import SYSID_FULL, SYSID_FIXED, SYSID_HANDOFF
 from .check import contact_friction, source_fingerprint, scoring_checks
 from .prepare_symmetric_wait import check_symmetric
 from .prepare_turn_friction import check_random_friction
@@ -208,8 +208,16 @@ def full_randomization_check(env, teacher):
         if k not in ('ground_friction_range','friction_range'):
             assert getattr(d,k) == value,k
     fixed = FudanStepCfg(SYSID_FIXED)
-    assert vars(fixed.commands)==vars(env.cfg.commands) and vars(fixed.rewards)==vars(env.cfg.rewards)
-    assert vars(fixed.step) | {'version':SYSID_FULL} == vars(env.cfg.step)
+    assert vars(fixed.commands)==vars(env.cfg.commands)
+    handoff = env.cfg.step.version == SYSID_HANDOFF
+    if handoff:
+        old, new = recipe_record(FudanStepCfg(SYSID_FULL)), recipe_record(env.cfg)
+        assert all(old[k]==new[k] for k in old if k not in ('step','rewards'))
+        assert all(new['step'][k]==v for k,v in old['step'].items() if k not in ('version','zero_vx_nominal_state_scale'))
+        assert all(new['rewards']['scales'][k]==v for k,v in old['rewards']['scales'].items())
+    else:
+        assert vars(fixed.rewards)==vars(env.cfg.rewards)
+        assert vars(fixed.step) | {'version':SYSID_FULL} == vars(env.cfg.step)
     bands = {}
     for name,field in (('kp_scale','kp_range'),('kd_scale','kd_range'),
                        ('motor_strength','motor_strength_range'),('nominal_offset','nominal_offset_range')):
@@ -229,7 +237,7 @@ def full_randomization_check(env, teacher):
     assert (delta<=2*scales+1.e-5).all() and (delta[scales>0]>0).all()
     assert (delta[scales==0]==0).all()
     return dict(actual=bands,noise_delta=delta.tolist(),gyro_hz=span(gyro.frequency),
-                gyro_amplitude=span(gyro.amplitude),walk_dr_verified=True,v16_commands_rewards_unchanged=True)
+                gyro_amplitude=span(gyro.amplitude),walk_dr_verified=True,v16_commands_rewards_unchanged=not handoff)
 
 
 def probe(version, source, n, dest, deadline):
@@ -280,7 +288,10 @@ def probe(version, source, n, dest, deadline):
             obs,critic,history = runner.initialize_rollout()
             assert torch.equal(history,obs.repeat(1,5))
             result['physical'] = physics(env)
-            if version==SYSID_FULL:
+            if version == SYSID_HANDOFF and n == 20:
+                from .check_handoff_rewards import check_handoff_rewards
+                result['handoff_rewards'] = check_handoff_rewards(env)
+            if version in (SYSID_FULL, SYSID_HANDOFF):
                 result['full_randomization'] = full_randomization_check(env,teacher)
             for tick in range(extra+runner.num_steps_per_env):
                 if time.time()>deadline:
@@ -347,6 +358,8 @@ def smoke(checkpoint, output):
 def verify_proof(proof, source, n):
     if n!=4096 or proof.get('kind')!='step_gpu_precheck' or proof.get('physics_steps',0)<2000:
         raise ValueError('Missing SYSID physics precheck')
+    if proof['recipe']['step']['version'] == SYSID_HANDOFF and not proof.get('handoff_rewards',{}).get('passed'):
+        raise ValueError('Missing v20 handoff reward checks')
     for item,count in ((proof,20),(proof['capacity'],4096)):
         if not (item['num_envs']==count and item['passed'] and not item['capacity_overflow']
                 and item['ray_failure_worlds']==item['optimizer_updates']==0 and item['physics_steps']>=480

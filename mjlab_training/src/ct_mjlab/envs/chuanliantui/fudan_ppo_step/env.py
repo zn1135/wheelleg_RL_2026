@@ -158,6 +158,10 @@ class StepEnv(FudanEnv):
         self.ray_failed = torch.zeros(num_envs,device=device,dtype=torch.bool)
         self.max_approach_speed = torch.zeros_like(self.parking_time)
         self.crossed = torch.zeros(num_envs, device=device, dtype=torch.bool)
+        if hasattr(cfg.step, 'handoff_s'):
+            self.handoff_ticks = torch.zeros_like(self.parking_ticks)
+            self.handoff_support_ticks = torch.zeros_like(self.parking_ticks)
+            self.handoff_limit_ticks = torch.zeros_like(self.parking_ticks)
         self.success = torch.zeros_like(self.crossed)
         self.finished = torch.zeros_like(self.crossed)
         self.episode_rows = []
@@ -265,6 +269,11 @@ class StepEnv(FudanEnv):
         self.ray_failed[ids] = False
         self.max_approach_speed[ids] = 0.
         self.crossed[ids] = False
+        if hasattr(self, 'handoff_ticks'):
+            self.handoff_ticks[ids] = 0
+            self.handoff_support_ticks[ids] = 0
+            self.handoff_limit_ticks[ids] = 0
+            self.contacts.top_all_substeps[ids] = False
         self.success[ids] = False
         self.finished[ids] = False
         if hasattr(self, 'down_edge_passed'):
@@ -472,6 +481,9 @@ class StepEnv(FudanEnv):
             dist=(self.env.sim.data.xpos[:,self.wheel_ids,0]-edge[:,None])*direction[:,None]
             loaded=((dist>.06)&((self.support_height-target_h[:,None]).abs()<.01)&self.contacts.supported)
             terms['target_support']=loaded.float().mean(-1)*allowed*self.cfg.rewards.scales['target_support']*self.dt
+        if hasattr(self, 'handoff_ticks'):
+            from .handoff import handoff_rewards
+            terms.update(handoff_rewards(self, dist, terms['nominal_state']))
         if hasattr(self.cfg.step, 'focus_yaw_commands'):
             focus = ((self.modes==0)&(self.commands[:,2]==self.cfg.step.turn_height)&
                      (self.commands[:,1,None]==self.commands.new_tensor(self.cfg.step.focus_yaw_commands)).any(-1))
@@ -537,6 +549,8 @@ class StepEnv(FudanEnv):
 
     def step(self, actions, *, auto_reset=True, resample=True):
         self.contacts.step_contact.zero_()
+        if hasattr(self, 'handoff_ticks'):
+            self.contacts.top_all_substeps.fill_(True)
         self.contacts.step_speed_peak.zero_()
         self.contacts.step_forces.clear()
         self.contacts.step_positions.clear()
@@ -544,6 +558,11 @@ class StepEnv(FudanEnv):
         obs, critic, reward, done, info, history = super().step(actions, auto_reset=False, resample=False)
         if self.contacts.capacity_overflow.any():
             raise RuntimeError('Step simulation contact/constraint capacity overflow; cannot train with truncated contacts')
+        if hasattr(self, 'handoff_ticks'):
+            # _progress 在奖励之后置 crossed。首个过沿后的策略拍从 0 开始。
+            self.handoff_ticks += self.crossed
+            self.handoff_support_ticks = torch.where(self.handoff_loaded, self.handoff_support_ticks+1, 0)
+            self.handoff_limit_ticks = torch.where(self.handoff_limited, self.handoff_limit_ticks+1, 0)
         outside = self._progress()
         contact_failure=self._contact_failure()
         failure = contact_failure | outside | (self.max_approach_speed>self.cfg.step.max_approach_speed) | self.ray_failed

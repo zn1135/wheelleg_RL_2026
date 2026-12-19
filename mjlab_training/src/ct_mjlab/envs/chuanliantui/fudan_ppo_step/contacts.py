@@ -20,6 +20,8 @@ class ContactMonitor:
         self.step_contact = zeros().bool()
         self.supported = zeros(2).bool()
         self.side_contact = zeros().bool()
+        if hasattr(cfg, 'handoff_s'):
+            self.top_all_substeps = zeros().bool()
         self.step_speed_peak = zeros()
         self.record_substeps = False
         self.step_forces = []
@@ -84,6 +86,11 @@ class ContactMonitor:
         loaded = found & (wheel_force.norm(dim=-1) > self.cfg.contact_threshold_N)
         self.supported = (loaded & (normal[..., 2].abs() > .7)).any(-1)
         self.side_contact = (loaded & (normal[..., 2].abs() < .7)).any(dim=(1, 2))
+        if hasattr(self, 'top_all_substeps'):
+            # v20 只在固定 200 mm 台面上计连续承重，任一 1 ms 子步失载均打断。
+            z = wheels.pos.reshape(self.env.num_envs, 2, 4, 3)[..., 2]
+            top = loaded & (normal[..., 2].abs() > .7) & ((z-self.cfg.heights[1]).abs() <= .015)
+            self.top_all_substeps &= top.any(-1).all(-1) & ~self.side_contact & ~self.step_contact
         return force.amax(-1)
 
     def metrics(self, ids):
