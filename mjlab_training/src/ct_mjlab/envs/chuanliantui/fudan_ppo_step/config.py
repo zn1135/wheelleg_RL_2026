@@ -22,7 +22,15 @@ LEGACY_WALK_SOURCE = 'logs/mjlab/fudan_ppo_walk/20261114_pd200_p20d1_half_random
 LEGACY_WALK_SHA = 'dfb221c09648d278d5c5e5c7b78e4d729b7a7a5a56458762b7313dc50831c4f8'
 
 
-def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
+def FudanStepCfg(
+    version=RECIPE,
+    *,
+    real_plant_training=False,
+    enable_d430=False,
+    d430_mount=None,
+    d430_width=48,
+    d430_height=27,
+):
     # 创建独立实例，不能修改正在使用的平地类属性。
     cfg = FudanWalkCfg()
     cfg.inference.checkpoint = LEGACY_WALK_SOURCE
@@ -158,6 +166,16 @@ def FudanStepCfg(version=RECIPE, *, real_plant_training=False):
         cfg.rewards.scales.update(split_swing=-.6, split_length=-60., align_length=-200.,
             handoff_support=.35, handoff_unloaded=-.45, handoff_tilt=-.08,
             handoff_rate=-.035, handoff_saturation=-.08, approach_band=-6.)
+    if enable_d430:
+        from ct_mjlab.sensors import D430MountCfg, D430SensorCfg
+        cfg.step.d430 = D430SensorCfg(
+            enabled=True,
+            width=int(d430_width),
+            height=int(d430_height),
+            mount=d430_mount if d430_mount is not None else D430MountCfg.cad_measured(),
+        )
+    else:
+        cfg.step.d430 = None
     return cfg
 
 

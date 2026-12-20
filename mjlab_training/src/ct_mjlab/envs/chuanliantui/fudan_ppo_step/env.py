@@ -111,6 +111,18 @@ def make_step_env_cfg(cfg, *, randomized, num_envs, seed):
         ObjRef(type='body', name=n, entity='robot') for n in ('lfwheel', 'rfwheel')),
         pattern=ElevatedGrid(size=(0., 0.), resolution=.1), ray_alignment='world',
         max_distance=3., include_geom_groups=(0,)))
+    d430_cfg = getattr(step, 'd430', None)
+    if d430_cfg is not None and d430_cfg.enabled:
+        from ct_mjlab.sensors import make_d430_raycast_sensor_cfg
+        sensors.append(make_d430_raycast_sensor_cfg(
+            name=d430_cfg.name,
+            width=d430_cfg.width,
+            height=d430_cfg.height,
+            max_distance=d430_cfg.max_distance,
+            mount=d430_cfg.mount,
+            profile_path=d430_cfg.profile_path,
+            include_geom_groups=d430_cfg.include_geom_groups,
+        ))
     physics.scene.sensors = tuple(sensors)
     physics.metrics['platform_contacts'] = MetricsTermCfg(func=sample_contacts, per_substep=True, reduce='max')
     return physics
@@ -156,6 +168,29 @@ class StepEnv(FudanEnv):
         self.parking_ticks = torch.zeros(num_envs, dtype=torch.long, device=device)
         self.landing_ticks = torch.zeros_like(self.parking_ticks)
         self.ray_failed = torch.zeros(num_envs,device=device,dtype=torch.bool)
+        self.d430_cfg = getattr(cfg.step, 'd430', None)
+        self.d430_processor = None
+        self.d430_buffer = None
+        self.d430_depth = None
+        if self.d430_cfg is not None and self.d430_cfg.enabled and self.d430_cfg.name in physics.scene.sensors:
+            from ct_mjlab.sensors import D430AsyncBuffer, D430DegradationCfg, D430DepthProcessor
+            self.d430_processor = D430DepthProcessor(
+                height=self.d430_cfg.height,
+                width=self.d430_cfg.width,
+                cfg=D430DegradationCfg.from_profile(self.d430_cfg.profile_path),
+            )
+            self.d430_buffer = D430AsyncBuffer(
+                num_envs=num_envs,
+                height=self.d430_cfg.height,
+                width=self.d430_cfg.width,
+                device=device,
+                hold_steps_range=self.d430_cfg.frame_hold_steps_range,
+                delay_steps_range=self.d430_cfg.delay_steps_range,
+                randomized=randomized,
+            )
+            self.d430_depth = torch.zeros(
+                (num_envs, self.d430_cfg.height, self.d430_cfg.width), device=device
+            )
         self.max_approach_speed = torch.zeros_like(self.parking_time)
         self.crossed = torch.zeros(num_envs, device=device, dtype=torch.bool)
         if hasattr(cfg.step, 'handoff_s'):
@@ -281,6 +316,11 @@ class StepEnv(FudanEnv):
         if hasattr(self, 'zero_command_ticks'):
             self.zero_command_ticks[ids] = 0
         super().reset_idx(ids)
+        if getattr(self, 'd430_buffer', None) is not None:
+            raw_init = self.env.scene[self.d430_cfg.name].data.distances[ids]
+            init_frame = self.d430_processor.simulate_degradation(raw_init)
+            self.d430_buffer.reset(ids, initial_frame=init_frame)
+            self.d430_depth[ids] = init_frame
 
     def resample(self, ids):
         if not hasattr(self, '_step_ready'):
@@ -640,4 +680,13 @@ class StepEnv(FudanEnv):
         info['step_success'] = success
         info['terrain_valid'] = terrain_valid
         info['step_failure'] = failure.clone()
+        if self.d430_buffer is not None:
+            raw_depth = self.env.scene[self.d430_cfg.name].data.distances
+            degraded = self.d430_processor.simulate_degradation(
+                raw_depth,
+                apply_extrinsic_jitter=self.randomized and self.d430_cfg.apply_extrinsic_jitter,
+                max_shift_px=self.d430_cfg.extrinsic_shift_px,
+            )
+            self.d430_depth = self.d430_buffer.step(degraded)
+            info['d430_depth'] = self.d430_depth
         return obs, critic, reward, done, info, self.history

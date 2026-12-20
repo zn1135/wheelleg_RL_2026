@@ -1,0 +1,92 @@
+{
+  "schema_version": 1,
+  "model": "Intel RealSense D430",
+  "serial": "116622071784",
+  "firmware": "5.17.0.10",
+  "usb_type": "3.2",
+  "status": "tare_calibrated_baseline_noise_pending_wall_sweep",
+  "calibration_note": "2026-12-19 已在 realsense-viewer 完成 Tare Calibration（1000mm 墙面误差从 13.2785% 拉回 -0.0383% 并 Apply New 写入闪存），固件已升至 5.17.0.10；已实测 29.99 FPS / 33.34±0.04 ms 稳定出流。中远距白墙噪声曲线待采集后更新 a, b, c。",
+  "streaming_848x480_30fps": {
+    "actual_fps": 29.99,
+    "host_dt_mean_ms": 33.34,
+    "host_dt_std_ms": 0.04,
+    "host_dt_max_ms": 33.50,
+    "hw_dt_mean_ms": 33.34,
+    "hw_dt_std_ms": 0.00,
+    "observed_edge_hole_rate": 0.173
+  },
+  "depth_scale_m_per_unit": 0.001,
+  "stereo_baseline_m": 0.05000881850719452,
+  "factory_intrinsics_848x480": {
+    "width": 848,
+    "height": 480,
+    "fx": 421.406005859375,
+    "fy": 421.406005859375,
+    "ppx": 421.18951416015625,
+    "ppy": 238.35630798339844,
+    "hfov_deg": 90.35160490673464,
+    "vfov_deg": 59.324931083439644,
+    "model": "distortion.brown_conrady",
+    "coeffs": [0.0, 0.0, 0.0, 0.0, 0.0]
+  },
+  "noise_model_quadratic": {
+    "formula": "sigma_z(Z) = a*Z^2 + b*Z + c (meters)",
+    "source": "measured_near_board_plus_d430_baseline_scaling_placeholder",
+    "a": 0.0045,
+    "b": 0.0,
+    "c": 0.0002
+  },
+  "measured_near_samples": [
+    {
+      "label": "board_1_pre_tare",
+      "z_meas_m": 0.400,
+      "spatial_rms_m": 0.00076,
+      "temporal_std_m": 0.00032,
+      "fill_rate": 0.995
+    },
+    {
+      "label": "board_2_pre_tare",
+      "z_meas_m": 0.285,
+      "spatial_rms_m": 0.00047,
+      "temporal_std_m": 0.00018,
+      "fill_rate": 0.985
+    }
+  ],
+  "default_degradation": {
+    "z_min_m": 0.25,
+    "z_max_m": 2.50,
+    "left_blind_zone_fraction": 0.07,
+    "scale_jitter_range": [0.98, 1.02],
+    "bias_jitter_m_range": [-0.01, 0.01],
+    "random_hole_prob": 0.015,
+    "edge_gradient_threshold_m": 0.08,
+    "edge_hole_prob": 0.25,
+    "frame_hold_steps_range": [2, 3],
+    "delay_steps_range": [2, 5]
+  },
+  "mount_presets_base_link": {
+    "cad_measured": {
+      "pos_m": [0.19853, 0.0, 0.0],
+      "roll_deg": 0.0,
+      "pitch_deg": 10.0,
+      "yaw_deg": 0.0,
+      "mass_kg": 0.1474,
+      "source": "base-camera-01.urdf (joint camera-01: xyz=[0, 0.19853, -0.052062], rpy=[-0.17453, 0, 0]) 换算到 chuanliantui base_link",
+      "note": "2026-12-20 用户确认的 CAD 实测装车位（X≈+0.199m, Y=0, Z≈0.00m±0.01m, 低头 10°）。"
+    },
+    "front_top_recommended": {
+      "pos_m": [0.22, 0.0, 0.13],
+      "roll_deg": 0.0,
+      "pitch_deg": 30.0,
+      "yaw_deg": 0.0,
+      "note": "前装甲板正上方横梁居中略前探，低头 30°，58°/59° 垂直视场无遮挡（装车后需核对云台低头不干涉）。"
+    },
+    "front_bottom_backup": {
+      "pos_m": [0.24, 0.0, -0.09],
+      "roll_deg": 0.0,
+      "pitch_deg": 10.0,
+      "yaw_deg": 0.0,
+      "note": "仅当云台干涉上方横梁时使用：前装甲板正下方两辅助小轮中间。"
+    }
+  }
+}
