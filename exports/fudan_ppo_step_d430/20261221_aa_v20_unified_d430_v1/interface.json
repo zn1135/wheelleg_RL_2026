@@ -1,0 +1,168 @@
+{
+  "contract": "aa-v20-unified-d430-physical25-state229-v1",
+  "reset_contract": "internal-5x25-gru128-fifo100-valid1-v1",
+  "teacher_checkpoint": "logs/mjlab/fudan_ppo_step_d430_aa/aa_v20_stage1_20261221_1942/teacher_100.pt",
+  "teacher_sha256": "7cfa5b53432c5fe2090e9278b8adcb8485075ce1e4a93e8bf8119fdfbebf1b22",
+  "student_checkpoint": "logs/mjlab/fudan_ppo_step_d430_aa/aa_v20_stage2_v2_20261221_2127/student_best.pt",
+  "student_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "checkpoint_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "teacher_iteration": 100,
+  "checkpoint_iterations": 100,
+  "v20_base_sha256": "6dc61b7695b7f4bd781c4faf34ec42d91380121fb4bcffcf4ec936f489c63bc7",
+  "onnx_sha256": "213269b33d0c7c5041dcec2ba223b4a2269c30b3469b7e9cbd367580af40242c",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "dtype": "float32",
+  "fixed_batch": 1,
+  "sequence_length": 1,
+  "opset": 17,
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "cpu_onnx_max_abs_error": 1.5497207641601562e-05,
+  "history_preprocessing": {
+    "external_history": false,
+    "frames": 5,
+    "frame_size": 25,
+    "order": "oldest_to_newest",
+    "state_layout": {
+      "0:128": "GRU 128",
+      "128:228": "four previous scaled clipped obs, oldest first",
+      "228": "valid bit, 0 on reset, 1 after first call"
+    },
+    "reset": "Clear all 229 values and previous action on new episode or re-entry. First clipped obs repeated five times.",
+    "update": "Feed h_out unchanged into next h_in every 10 ms, including stopped and held-image ticks."
+  },
+  "parking_depth_gate": {
+    "rule": "有效停车命令 abs(cmd_vx) < 1e-4 且 abs(cmd_yaw) < 1e-4 时，图外将 depth 全置 0；任一项不再满足即恢复最新有效深度。保持 h_in/h_out 连续推进，不复位 GRU 与五帧本体历史。",
+    "location": "outside ONNX",
+    "threshold": 0.0001,
+    "condition": "valid_stop && abs(cmd_vx) < 1e-4 && abs(cmd_yaw) < 1e-4",
+    "command_units": [
+      "m/s",
+      "rad/s"
+    ],
+    "unscaled": true,
+    "mask_value": 0.0,
+    "reset_state": false,
+    "resume": "abs(cmd_vx) >= 1e-4 OR abs(cmd_yaw) >= 1e-4: restore latest valid image",
+    "invalid_command": "Do not infer validity from zeros. Follow deployment fault interlock."
+  },
+  "observation": {
+    "clip": [
+      -100,
+      100
+    ],
+    "axes": "+X forward +Y left +Z up",
+    "fields": {
+      "0:3": "body gyro rad/s * 0.25",
+      "3:6": "projected unit gravity",
+      "6:9": "vx * 2, yaw rate * 0.25, height * 5",
+      "9:13": "four leg angles minus nominal rad",
+      "13:19": "motor velocities rad/s * 0.05",
+      "19:25": "previous clipped action"
+    }
+  },
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0,
+    "leg_position_scale": 0.5,
+    "wheel_velocity_scale": 10.0,
+    "max_wheel_velocity": 150.0,
+    "nominal_leg_positions": [
+      -0.6047205544565015,
+      0.6083241726212976,
+      0.6047205544560037,
+      -0.6083241726229305
+    ]
+  },
+  "action_semantics": {
+    "graph": "raw",
+    "external_clip": [
+      -100,
+      100
+    ],
+    "leg_indices": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "wheel_indices": [
+      2,
+      5
+    ]
+  },
+  "depth_preprocessing": {
+    "sensor": "D430",
+    "preset": "cad_measured",
+    "layout": "NCHW",
+    "outside_graph": true,
+    "position_m": [
+      0.19853,
+      0.0,
+      0.0
+    ],
+    "pitch_deg": 10.0,
+    "source": "native 848x480 Z16, axial Z in m = raw * active scale (profile 0.001)",
+    "resize": "reference nearest center: floor((i+.5)*480/27), floor((j+.5)*848/48); no stretch",
+    "blind_mask": "left 7%, first 59 source columns, first 3 output columns",
+    "normalization": "finite 0.25 <= Z <= 2.50: (Z-0.25)/2.25; else 0. Mask invalid and blind pixels.",
+    "simulation_only": "Do not add simulated noise, delay, jitter, or contour holes on hardware."
+  },
+  "evidence": {
+    "source": "artifacts/fudan_ppo_step_d430_aa/aa_v20_mask_probe_20261221_2215/RESULTS.md",
+    "sha256": "193288d4c3c429349cab1fee7f20fa4478dc310c5704224d231b10a3df80e9a9",
+    "zero_after_stop": {
+      "aa": "48/64",
+      "after_stop": "48/51",
+      "single": "32/32",
+      "flat_falls": 0,
+      "flat_boundary": 7
+    },
+    "limits": "仅仿真 zero_after_stop 验证。上台触发后双零阈值 1e-6，平地先运动后双零，遮挡锁存到回合结束。1e-4 和再次非零恢复仅数值检查，未做闭环验证。持续推杆自动判停与真机效果待确认。"
+  },
+  "release": "红灯，仅供离线联调及保护绳首测候选，不放行带动力测试",
+  "h7": "待确认",
+  "jetson": "待确认"
+}

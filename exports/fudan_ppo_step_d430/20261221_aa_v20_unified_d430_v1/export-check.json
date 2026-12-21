@@ -1,0 +1,179 @@
+{
+  "contract": "aa-v20-unified-d430-physical25-state229-v1",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "teacher_sha256": "7cfa5b53432c5fe2090e9278b8adcb8485075ce1e4a93e8bf8119fdfbebf1b22",
+  "student_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "onnx_sha256": "213269b33d0c7c5041dcec2ba223b4a2269c30b3469b7e9cbd367580af40242c",
+  "opset": 17,
+  "dtype": "float32",
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "samples": 256,
+  "recursive_steps": 256,
+  "reset_indices": [
+    0
+  ],
+  "tolerance": 0.0001,
+  "max_abs_error": 1.5497207641601562e-05,
+  "single_step": {
+    "action": {
+      "max_abs_error": 1.5497207641601562e-05,
+      "mean_abs_error": 1.2631635399884544e-06,
+      "worst_index": [
+        19,
+        2
+      ]
+    },
+    "h_out": {
+      "max_abs_error": 8.940696716308594e-07,
+      "mean_abs_error": 3.317724051044024e-08,
+      "worst_index": [
+        96,
+        0,
+        69
+      ]
+    },
+    "max_abs_error_by_action": [
+      4.172325134277344e-06,
+      2.8908252716064453e-06,
+      1.5497207641601562e-05,
+      2.86102294921875e-06,
+      5.7220458984375e-06,
+      1.4543533325195312e-05
+    ]
+  },
+  "recurrent": {
+    "action": {
+      "max_abs_error": 1.4781951904296875e-05,
+      "mean_abs_error": 1.275016984436661e-06,
+      "worst_index": [
+        197,
+        2
+      ]
+    },
+    "h_out": {
+      "max_abs_error": 1.9073486328125e-06,
+      "mean_abs_error": 6.053299017594327e-08,
+      "worst_index": [
+        248,
+        0,
+        101
+      ]
+    },
+    "max_abs_error_by_action": [
+      4.649162292480469e-06,
+      2.7418136596679688e-06,
+      1.4781951904296875e-05,
+      3.0994415283203125e-06,
+      5.7220458984375e-06,
+      1.4543533325195312e-05
+    ]
+  },
+  "reference_vectors_sha256": "143054eb2c5bae6f2df502f9fa2f683a604c3341860d3b5b960add634898e2cc",
+  "reference": "native PyTorch FP32, synthetic, i:i+1",
+  "depth_gate": {
+    "zero_ticks_inclusive": [
+      96,
+      159
+    ],
+    "threshold_equal_ticks": [
+      94,
+      95
+    ],
+    "resume_yaw": 160,
+    "resume_forward": 184,
+    "continuous_state": true,
+    "location": "outside ONNX"
+  },
+  "depth_sensitivity_at_zero_command": {
+    "action": 1.125093936920166,
+    "state": 1.9521865844726562
+  },
+  "nonfinite_counts": {
+    "inputs": 0,
+    "pytorch": 0,
+    "onnxruntime": 0
+  },
+  "deterministic_export": {
+    "byte_identical": true,
+    "onnx_sha256": [
+      "213269b33d0c7c5041dcec2ba223b4a2269c30b3469b7e9cbd367580af40242c",
+      "213269b33d0c7c5041dcec2ba223b4a2269c30b3469b7e9cbd367580af40242c"
+    ]
+  },
+  "ir_version": 8,
+  "onnx_full_checker_passed": true,
+  "graph_operator_counts": {
+    "Constant": 40,
+    "Gather": 6,
+    "Slice": 10,
+    "Greater": 1,
+    "ConstantOfShape": 1,
+    "Expand": 1,
+    "Tile": 1,
+    "Where": 1,
+    "Concat": 4,
+    "Conv": 3,
+    "Elu": 10,
+    "Flatten": 1,
+    "Gemm": 12,
+    "Unsqueeze": 4,
+    "Shape": 2,
+    "Add": 7,
+    "Div": 2,
+    "Mul": 8,
+    "Sigmoid": 2,
+    "Tanh": 1,
+    "Sub": 1,
+    "Squeeze": 1,
+    "MatMul": 1
+  },
+  "optimizer_updates": 0,
+  "provider": [
+    "CPUExecutionProvider"
+  ],
+  "python": "3.12.3",
+  "numpy": "2.4.6",
+  "torch": "2.14.0+cu130",
+  "onnx": "1.23.2",
+  "onnxruntime": "1.26.0",
+  "git_head": "ec157544b6b4691dda1409b8d40299e6529bd22d",
+  "git_branch": "26_wheelleg",
+  "source_sha256": "d25805012d78ee10d69fae5efe70862a62fed14b300dfcca9c4988297d228f95",
+  "helpers_sha256": "4102e965ce797efac68688aefd23fc309f82aefda87749de1e038727a85cda22",
+  "hardware_verification": "待确认",
+  "scope": "numerical only"
+}
