@@ -1,0 +1,105 @@
+{
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "checkpoint_sha256": "a6d64e8a5285310f57cfd65722e88706fea9e1afdf58e91cbdb503a2cb82324a",
+  "onnx_sha256": "2c176826d95b1be6a3f695a98592e3ae37b71039779f4ded791e600925e4a74a",
+  "checkpoint_iterations": 7000,
+  "double_export_byte_identical": true,
+  "onnx_full_check_passed": true,
+  "pd_dt_s": 0.005,
+  "policy_dt_s": 0.01,
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0
+  },
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "samples": 256,
+  "max_abs_error": 5.7220458984375e-06,
+  "mean_abs_error": 6.145467636997637e-07,
+  "ref_max_abs_error": 9.059906005859375e-06,
+  "tolerance": 0.0001,
+  "max_abs_error_by_action": [
+    2.86102294921875e-06,
+    1.9073486328125e-06,
+    4.76837158203125e-06,
+    2.384185791015625e-06,
+    1.5795230865478516e-06,
+    5.7220458984375e-06
+  ],
+  "nonfinite_counts": {
+    "obs": {
+      "nan": 0,
+      "inf": 0
+    },
+    "obs_history": {
+      "nan": 0,
+      "inf": 0
+    },
+    "pytorch_actions": {
+      "nan": 0,
+      "inf": 0
+    },
+    "onnxruntime_actions": {
+      "nan": 0,
+      "inf": 0
+    }
+  }
+}
