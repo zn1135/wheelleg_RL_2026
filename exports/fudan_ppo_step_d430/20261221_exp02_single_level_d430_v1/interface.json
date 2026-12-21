@@ -1,0 +1,400 @@
+{
+  "contract": "fudan-step-exp02-d430-physical25-state229-v1",
+  "reset_contract": "internal-5x25-gru128-fifo100-valid1-v1",
+  "teacher_contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "teacher_reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "scope": "一级 20 cm 台阶 + D430/Jetson 视觉推理链路联调包",
+  "restrictions": [
+    "禁止用于 A-A 双段凸唇高台首测",
+    "非真机验收或动力放行",
+    "不能直接替换原 v19 双输入引擎"
+  ],
+  "h7": "待确认",
+  "jetson": "待确认",
+  "task": "fudan_ppo_step",
+  "recipe": "sysid4400-fixed200-fulldr-1p5mps-v19",
+  "architecture": "history_residual_v1",
+  "checkpoint_sha256": "30111df7c94ff35beee3930640a7988ee2597202f49262f631c4d1d6ed01c91e",
+  "checkpoint_iterations": 240,
+  "student_checkpoint": "logs/mjlab/fudan_ppo_step_d430/20261221_1632_exp02/depth_encoder_best.pt",
+  "student_sha256": "30111df7c94ff35beee3930640a7988ee2597202f49262f631c4d1d6ed01c91e",
+  "teacher_checkpoint": "logs/mjlab/fudan_ppo_step/20261216-173314_sysid4400_1p5_v19_1000_l40/model_final.pt",
+  "teacher_sha256": "dfafb43b898f8e8eee13bc262e5ec9a869a96993ceb579f68968f58e2da377ee",
+  "teacher_iterations": 3400,
+  "onnx_sha256": "c195981588958d4f345a03b6f4943f56b233e428a5ef157a083097840b8c0ec4",
+  "cpu_onnx_max_abs_error": 7.62939453125e-06,
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "dtype": "float32",
+  "opset": 17,
+  "fixed_batch": 1,
+  "sequence_length": 1,
+  "input_dtype": {
+    "obs": "float32",
+    "depth": "float32",
+    "h_in": "float32"
+  },
+  "output_dtype": {
+    "action": "float32",
+    "h_out": "float32"
+  },
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "training_control": {
+    "decimation": 10,
+    "pd_decimation": 5,
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "leg_position_scale": 0.5,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0,
+    "wheel_velocity_scale": 10.0,
+    "max_wheel_velocity": 150.0,
+    "nominal_leg_positions": [
+      -0.6047205544565015,
+      0.6083241726212976,
+      0.6047205544560037,
+      -0.6083241726229305
+    ]
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "training_disturbances": {
+    "version": "fudan-optional-disturbances-v1",
+    "action_delay": true,
+    "sensor_delay": true,
+    "pushes": false,
+    "action_delay_ms": [
+      10.0,
+      20.0
+    ],
+    "sensor_delay_ms": [
+      0.0,
+      5.0
+    ],
+    "push_interval_s": 7.0,
+    "max_push_vel": 0.3,
+    "external_force_range": [
+      0.0,
+      0.0
+    ],
+    "external_torque_range": [
+      0.0,
+      0.0
+    ]
+  },
+  "training_command_sampling": {
+    "version": "sysid4400-fixed200-fulldr-1p5mps-v19",
+    "standstill_env_ratio": 0.0,
+    "stop_env_ratio": 0.0,
+    "stop_drive_time_s": [
+      3.0,
+      5.0
+    ],
+    "stop_speed_range": [
+      1.5,
+      1.5
+    ],
+    "parking_heights": [
+      0.22,
+      0.26,
+      0.3
+    ],
+    "terrain_probabilities": [
+      0.3,
+      0.7,
+      0.0
+    ],
+    "terrain_assignment": "fixed_types",
+    "command_curriculum": "uniform_forward_with_1p5_start_and_turn",
+    "approach_speed_min": 1.3,
+    "speed_cap_initial": 1.7,
+    "speed_cap_max": 1.7,
+    "speed_cap_increment": 0.1,
+    "reverse_probability": 0.0,
+    "platform_height_range": [
+      0.35,
+      0.35
+    ],
+    "height_sampling": "uniform_independent_of_terrain_level",
+    "flat_behavior_probabilities": {
+      "cruise_then_stop": 0.5,
+      "stand": 0.25,
+      "early_stop": 0.25
+    },
+    "legacy_mode_sampling": false,
+    "flat_cruise_s": 7.0,
+    "flat_target_vx": 1.5,
+    "target_yaw": 0.0,
+    "flat_tall_height_probability": 0.5,
+    "flat_tall_height": 0.35,
+    "flat_forward_limit_m": 18.0,
+    "restart_flat_probability": 0.5,
+    "delayed_up_probability": 0.25,
+    "restart_initial_wait_s": [
+      0.75,
+      2.0
+    ],
+    "restart_first_drive_s": 2.5,
+    "restart_second_drive_s": 3.0,
+    "flat_turn_of_non_restart_probability": 0.45,
+    "flat_spin_yaw_magnitude": [
+      0.5,
+      1.5
+    ],
+    "flat_drive_turn_yaw_magnitude": [
+      0.3,
+      0.8
+    ],
+    "flat_turn_height_probability": 0.6,
+    "restart_pause_s": [
+      1.5,
+      3.0
+    ]
+  },
+  "training_posture_reward": {
+    "version": "fudan-orientation-gravity-xy-v1"
+  },
+  "additional_action_delay_s": null,
+  "additional_sensor_delay_s": null,
+  "runtime_disturbances": "No simulated noise, dropout, queues or extra delay on hardware.",
+  "observation": {
+    "frame": "+X forward, +Y left, +Z up",
+    "indices": "zero-based, half-open",
+    "clip": [
+      -100.0,
+      100.0
+    ],
+    "fields": [
+      [
+        "0:3",
+        "body gyro xyz rad/s",
+        0.25
+      ],
+      [
+        "3:6",
+        "unit gravity projected to body",
+        1.0
+      ],
+      [
+        "6:9",
+        "vx m/s, yaw rate rad/s, height m",
+        [
+          2.0,
+          0.25,
+          5.0
+        ]
+      ],
+      [
+        "9:13",
+        "four physical leg angles minus nominal rad",
+        1.0
+      ],
+      [
+        "13:19",
+        "six motor velocities rad/s",
+        0.05
+      ],
+      [
+        "19:25",
+        "previous clipped policy action, zero on reset",
+        1.0
+      ]
+    ]
+  },
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "action_semantics": {
+    "graph": "raw deterministic Actor output",
+    "external_clip": [
+      -100.0,
+      100.0
+    ],
+    "leg_indices": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "wheel_indices": [
+      2,
+      5
+    ],
+    "training_effort_limit_Nm": [
+      40,
+      40,
+      3.9,
+      40,
+      40,
+      3.9
+    ],
+    "hardware_mapping": "待确认"
+  },
+  "history_preprocessing": {
+    "external_history": false,
+    "frames": 5,
+    "frame_size": 25,
+    "order": "oldest_to_newest",
+    "clip": 100.0,
+    "history_before_clip": false,
+    "initial_fill": "repeat same first clipped obs 5 times",
+    "state_layout": {
+      "0:128": "GRU",
+      "128:228": "previous 4 clipped obs, oldest first",
+      "228": "valid (0 or 1)"
+    },
+    "reset": "Zero all 229 values AND previous action on reset/re-entry/switch. First call sets valid=1.",
+    "update": "Return h_out unchanged as h_in at next 10 ms tick, including held depth frames. No external FIFO."
+  },
+  "depth_preprocessing": {
+    "sensor": "D430",
+    "serial": "116622071784",
+    "firmware": "5.17.0.10",
+    "preset": "cad_measured",
+    "position_m": [
+      0.19853,
+      0.0,
+      0.0
+    ],
+    "pitch_deg": 10.0,
+    "source": "848x480 native Z16, HxW, zero-based pixels",
+    "scale_m_per_unit": 0.001,
+    "metric": "z = raw * active_depth_scale_m_per_unit",
+    "layout": "NCHW",
+    "outside_graph": true,
+    "left_blind_zone_fraction": 0.07,
+    "source_mask_columns": 59,
+    "mask_columns": 3,
+    "resize": "Mask without horizontal stretch. For row i, col j use floor((i+0.5)*480/27), floor((j+0.5)*848/48).",
+    "valid_m": [
+      0.25,
+      2.5
+    ],
+    "invalid_fill_value": 0.0,
+    "normalization": "(z - 0.25) / 2.25 for finite z in [0.25,2.50] outside blind zone; else 0",
+    "invalid": "blind, missing, nonfinite, zero or out of range -> 0. Valid z=0.25 also maps to 0.",
+    "output_range": [
+      0.0,
+      1.0
+    ],
+    "refresh": "Use most recent valid frame, update recurrent state at every policy tick. Stale-frame fallback pending owner confirmation.",
+    "training": {
+      "preset": "cad_measured",
+      "ray_shape": [
+        27,
+        48
+      ],
+      "randomized": true,
+      "random_hole_prob": 0.015,
+      "edge_hole_prob": 0.25,
+      "max_shift_px": [
+        2,
+        2
+      ],
+      "delay": [
+        2,
+        5
+      ],
+      "hold": [
+        2,
+        3
+      ]
+    },
+    "training_geometry": "exp02 used ray distances; raw camera Z is axial. No v2 projection correction was trained. Hardware parity pending."
+  },
+  "evidence": {
+    "seeds": [
+      42,
+      100
+    ],
+    "terrain": "single 0.20 m",
+    "nominal": {
+      "up_success": 88,
+      "up_n": 88,
+      "flat_fall": 0,
+      "flat_boundary": 10,
+      "flat_n": 40
+    },
+    "stress": {
+      "up_success": 88,
+      "up_n": 88,
+      "flat_fall": 0,
+      "flat_boundary": 10,
+      "flat_n": 40
+    },
+    "source": "artifacts/fudan_ppo_step_d430/20261221_1632_exp02/eval_summary.json",
+    "sha256": "0d9a6861fbc4e3c8e3bfc3443514754a80394800d248ce9dded53b4a1e7c973d",
+    "scope": "Prior PyTorch GPU rollout only; no ONNX behavior test or hardware validation."
+  }
+}

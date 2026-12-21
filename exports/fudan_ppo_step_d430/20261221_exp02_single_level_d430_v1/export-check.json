@@ -1,0 +1,257 @@
+{
+  "contract": "fudan-step-exp02-d430-physical25-state229-v1",
+  "reset_contract": "internal-5x25-gru128-fifo100-valid1-v1",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "task": "fudan_ppo_step",
+  "recipe": "sysid4400-fixed200-fulldr-1p5mps-v19",
+  "checkpoint_sha256": "30111df7c94ff35beee3930640a7988ee2597202f49262f631c4d1d6ed01c91e",
+  "checkpoint_iterations": 240,
+  "teacher_sha256": "dfafb43b898f8e8eee13bc262e5ec9a869a96993ceb579f68968f58e2da377ee",
+  "teacher_iterations": 3400,
+  "student_sha256": "30111df7c94ff35beee3930640a7988ee2597202f49262f631c4d1d6ed01c91e",
+  "onnx_sha256": "c195981588958d4f345a03b6f4943f56b233e428a5ef157a083097840b8c0ec4",
+  "opset": 17,
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "training_control": {
+    "decimation": 10,
+    "pd_decimation": 5,
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "leg_position_scale": 0.5,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0,
+    "wheel_velocity_scale": 10.0,
+    "max_wheel_velocity": 150.0,
+    "nominal_leg_positions": [
+      -0.6047205544565015,
+      0.6083241726212976,
+      0.6047205544560037,
+      -0.6083241726229305
+    ]
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "source_checkpoint": "logs/mjlab/fudan_ppo_step_d430/20261221_1632_exp02/depth_encoder_best.pt",
+  "source_teacher": "logs/mjlab/fudan_ppo_step/20261216-173314_sysid4400_1p5_v19_1000_l40/model_final.pt",
+  "samples": 256,
+  "max_abs_error": 7.62939453125e-06,
+  "mean_abs_error": 6.832494060896958e-07,
+  "max_abs_error_by_action": [
+    4.112720489501953e-06,
+    1.6689300537109375e-06,
+    6.67572021484375e-06,
+    3.2186508178710938e-06,
+    2.384185791015625e-06,
+    7.62939453125e-06
+  ],
+  "worst_vector_and_action_zero_based": [
+    143,
+    5
+  ],
+  "tolerance": 0.0001,
+  "comparison": "FP32 max_abs_error < tolerance for both outputs in both modes",
+  "single_step": {
+    "action": {
+      "max_abs_error": 7.62939453125e-06,
+      "mean_abs_error": 6.832494060896958e-07,
+      "worst_index": [
+        143,
+        5
+      ]
+    },
+    "h_out": {
+      "max_abs_error": 5.960464477539063e-08,
+      "mean_abs_error": 4.550847504755663e-09,
+      "worst_index": [
+        194,
+        0,
+        9
+      ]
+    },
+    "max_abs_error_by_action": [
+      4.112720489501953e-06,
+      1.6689300537109375e-06,
+      6.67572021484375e-06,
+      3.2186508178710938e-06,
+      2.384185791015625e-06,
+      7.62939453125e-06
+    ]
+  },
+  "recurrent": {
+    "action": {
+      "max_abs_error": 7.510185241699219e-06,
+      "mean_abs_error": 6.863562399909521e-07,
+      "worst_index": [
+        127,
+        5
+      ]
+    },
+    "h_out": {
+      "max_abs_error": 6.705522537231445e-08,
+      "mean_abs_error": 7.028721139319434e-09,
+      "worst_index": [
+        89,
+        0,
+        20
+      ]
+    },
+    "max_abs_error_by_action": [
+      3.4570693969726562e-06,
+      1.6689300537109375e-06,
+      6.67572021484375e-06,
+      2.9802322387695312e-06,
+      2.384185791015625e-06,
+      7.510185241699219e-06
+    ]
+  },
+  "native_vs_expanded_max_abs_error": 0.0,
+  "reset_indices": [
+    0,
+    64,
+    128,
+    192
+  ],
+  "vector_seed": 20261221,
+  "reference_vectors": "Synthetic: zero, constant, stepped with holes, random. NPZ axis 0 indexes samples; use i:i+1.",
+  "reference_vectors_sha256": "56e7c5a9cf846ca10d9ccb495c1d862a0b5dbf00d01959a36c728f1353eb4e0d",
+  "depth_sensitivity": {
+    "action_max": 0.014122962951660156,
+    "state_max": 0.029263004660606384
+  },
+  "preprocessing_checked": true,
+  "nonfinite_counts": {
+    "inputs": 0,
+    "pytorch": 0,
+    "onnxruntime": 0
+  },
+  "weights_unchanged": true,
+  "optimizer_updates": 0,
+  "provider": [
+    "CPUExecutionProvider"
+  ],
+  "onnxruntime": "1.26.0",
+  "python": "3.12.3",
+  "torch": "2.14.0+cu130",
+  "numpy": "2.4.6",
+  "onnx": "1.23.2",
+  "onnx_full_checker_passed": true,
+  "ir_version": 8,
+  "graph_operator_counts": {
+    "Constant": 48,
+    "Slice": 12,
+    "Conv": 3,
+    "Elu": 10,
+    "Flatten": 1,
+    "Concat": 5,
+    "Gemm": 12,
+    "Unsqueeze": 4,
+    "Gather": 6,
+    "Shape": 2,
+    "Add": 7,
+    "Div": 2,
+    "Mul": 8,
+    "Sigmoid": 2,
+    "Tanh": 1,
+    "Sub": 1,
+    "Squeeze": 1,
+    "Greater": 1,
+    "ConstantOfShape": 1,
+    "Expand": 1,
+    "Tile": 1,
+    "Where": 1
+  },
+  "deterministic_export": {
+    "byte_identical": true,
+    "onnx_sha256": [
+      "c195981588958d4f345a03b6f4943f56b233e428a5ef157a083097840b8c0ec4",
+      "c195981588958d4f345a03b6f4943f56b233e428a5ef157a083097840b8c0ec4"
+    ],
+    "exporter_source_sha256": "4102e965ce797efac68688aefd23fc309f82aefda87749de1e038727a85cda22"
+  },
+  "source_hashes": {
+    "artifacts/fudan_ppo_step_d430/20261221_iterations/history.py": "f9eabc03b8c940acc4041a26ae700c5c821cd6cbc40a1836f67c3d6d3bcf62fc",
+    "logs/mjlab/fudan_ppo_step_d430/20261221_1632_exp02/config.json": "980073e2540c2dd5f2eddea023826b97048293ba7346f60947853c7a4aef03bc",
+    "mjlab_training/src/ct_mjlab/sensors/depth_encoder.py": "17465291b2a89408e6a17ef1b7c5beea98b404a4d7733ff7b48beb7faa500b1c",
+    "mjlab_training/src/ct_mjlab/sensors/d430_profile.json": "da5973f727847e5616204c3a365c92a9419e78100c61e037cee571c9a91c58fd"
+  },
+  "git_head": "5b9692dee674e70d89bd43c581c61103f060f368",
+  "git_branch": "26_wheelleg",
+  "workspace_dirty": true,
+  "hardware_verification": "待确认",
+  "scope": "Numerical export only. Single 20 cm D430/Jetson link validation. No A-A use."
+}
