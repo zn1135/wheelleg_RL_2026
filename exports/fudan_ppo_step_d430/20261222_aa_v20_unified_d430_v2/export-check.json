@@ -1,0 +1,61 @@
+{
+  "onnx_sha256": "4fa0e229934d951b1fe920cb73ad1a810a28f82463979c2836f392effcc20ba9",
+  "teacher_sha256": "7cfa5b53432c5fe2090e9278b8adcb8485075ce1e4a93e8bf8119fdfbebf1b22",
+  "student_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "residual_sha256": "9de8e0c7cdafb949ada16c054874902e1d019062c31349ff3210bf2f58a73100",
+  "contract": "aa-v20-unified-d430-physical25-state229-v1",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "opset": 17,
+  "ir_version": 8,
+  "preflight": {
+    "steps": 256,
+    "inactive": 199,
+    "full": 25,
+    "gate_zero_max_abs": 0,
+    "unchanged_state": true,
+    "expanded_gru_max_action": 0.0,
+    "expanded_gru_max_state": 0.0
+  },
+  "byte_identical": true,
+  "onnx_full_check": true,
+  "reference_vectors_sha256": "ecd7d3bdbbaaad69709c23b19d9cfeb9d29b76cea8d9a129524f1a773a21c802",
+  "tolerance": 0.0001,
+  "nan": 0,
+  "inf": 0,
+  "optimizer_updates": 0,
+  "single_step": {
+    "action": 1.5497207641601562e-05,
+    "h_out": 8.046627044677734e-07
+  },
+  "recurrent": {
+    "action": 1.430511474609375e-05,
+    "h_out": 1.6689300537109375e-06
+  }
+}

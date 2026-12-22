@@ -1,0 +1,1549 @@
+{
+  "contract": "aa-v20-unified-d430-physical25-state229-v1",
+  "reset_contract": "internal-5x25-gru128-fifo100-valid1-v1",
+  "teacher_checkpoint": "logs/mjlab/fudan_ppo_step_d430_aa/aa_v20_stage1_20261221_1942/teacher_100.pt",
+  "teacher_sha256": "7cfa5b53432c5fe2090e9278b8adcb8485075ce1e4a93e8bf8119fdfbebf1b22",
+  "student_checkpoint": "logs/mjlab/fudan_ppo_step_d430_aa/aa_v20_stage2_v2_20261221_2127/student_best.pt",
+  "student_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "checkpoint_sha256": "66f53f023b366b52f9f4a3fd78ed2c6dcc3330b9ac16755d90977ce1f36edeb3",
+  "teacher_iteration": 100,
+  "checkpoint_iterations": 100,
+  "v20_base_sha256": "6dc61b7695b7f4bd781c4faf34ec42d91380121fb4bcffcf4ec936f489c63bc7",
+  "onnx_sha256": "4fa0e229934d951b1fe920cb73ad1a810a28f82463979c2836f392effcc20ba9",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "depth": [
+      1,
+      1,
+      27,
+      48
+    ],
+    "h_in": [
+      1,
+      1,
+      229
+    ]
+  },
+  "output": {
+    "action": [
+      1,
+      6
+    ],
+    "h_out": [
+      1,
+      1,
+      229
+    ]
+  },
+  "dtype": "float32",
+  "fixed_batch": 1,
+  "sequence_length": 1,
+  "opset": 17,
+  "action_order": [
+    "lf0",
+    "lf00",
+    "lfwheel",
+    "rf0",
+    "rf00",
+    "rfwheel"
+  ],
+  "policy_dt_s": 0.01,
+  "pd_dt_s": 0.005,
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "cpu_onnx_max_abs_error": 1.5497207641601562e-05,
+  "history_preprocessing": {
+    "external_history": false,
+    "frames": 5,
+    "frame_size": 25,
+    "order": "oldest_to_newest",
+    "state_layout": {
+      "0:128": "GRU 128",
+      "128:228": "four previous scaled clipped obs, oldest first",
+      "228": "valid bit, 0 on reset, 1 after first call"
+    },
+    "reset": "Clear all 229 values and previous action on new episode or re-entry. First clipped obs repeated five times.",
+    "update": "Feed h_out unchanged into next h_in every 10 ms, including stopped and held-image ticks."
+  },
+  "parking_depth_gate": {
+    "rule": "有效停车命令 abs(cmd_vx) < 1e-4 且 abs(cmd_yaw) < 1e-4 时，图外将 depth 全置 0；任一项不再满足即恢复最新有效深度。保持 h_in/h_out 连续推进，不复位 GRU 与五帧本体历史。",
+    "location": "outside ONNX",
+    "threshold": 0.0001,
+    "condition": "valid_stop && abs(cmd_vx) < 1e-4 && abs(cmd_yaw) < 1e-4",
+    "command_units": [
+      "m/s",
+      "rad/s"
+    ],
+    "unscaled": true,
+    "mask_value": 0.0,
+    "reset_state": false,
+    "resume": "abs(cmd_vx) >= 1e-4 OR abs(cmd_yaw) >= 1e-4: restore latest valid image",
+    "invalid_command": "Do not infer validity from zeros. Follow deployment fault interlock."
+  },
+  "observation": {
+    "clip": [
+      -100,
+      100
+    ],
+    "axes": "+X forward +Y left +Z up",
+    "fields": {
+      "0:3": "body gyro rad/s * 0.25",
+      "3:6": "projected unit gravity",
+      "6:9": "vx * 2, yaw rate * 0.25, height * 5",
+      "9:13": "four leg angles minus nominal rad",
+      "13:19": "motor velocities rad/s * 0.05",
+      "19:25": "previous clipped action"
+    }
+  },
+  "training_control": {
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0,
+    "leg_position_scale": 0.5,
+    "wheel_velocity_scale": 10.0,
+    "max_wheel_velocity": 150.0,
+    "nominal_leg_positions": [
+      -0.6047205544565015,
+      0.6083241726212976,
+      0.6047205544560037,
+      -0.6083241726229305
+    ]
+  },
+  "action_semantics": {
+    "graph": "raw",
+    "external_clip": [
+      -100,
+      100
+    ],
+    "leg_indices": [
+      0,
+      1,
+      3,
+      4
+    ],
+    "wheel_indices": [
+      2,
+      5
+    ]
+  },
+  "depth_preprocessing": {
+    "sensor": "D430",
+    "preset": "cad_measured",
+    "layout": "NCHW",
+    "outside_graph": true,
+    "position_m": [
+      0.19853,
+      0.0,
+      0.0
+    ],
+    "pitch_deg": 10.0,
+    "source": "native 848x480 Z16, axial Z in m = raw * active scale (profile 0.001)",
+    "resize": "reference nearest center: floor((i+.5)*480/27), floor((j+.5)*848/48); no stretch",
+    "blind_mask": "left 7%, first 59 source columns, first 3 output columns",
+    "normalization": "finite 0.25 <= Z <= 2.50: (Z-0.25)/2.25; else 0. Mask invalid and blind pixels.",
+    "simulation_only": "Do not add simulated noise, delay, jitter, or contour holes on hardware."
+  },
+  "evidence": {
+    "source": "aa_v20_dir50_holdout_20261222_0339/eval_summary.json",
+    "sha256": "b4052c38b27b93d274f13eb919bc2dcd186d34172cb6d59d42a6f15fd7c26392",
+    "early": {
+      "n": 288,
+      "released": 288,
+      "at300": 288,
+      "side_triggers": 288,
+      "event": 0,
+      "long": 0,
+      "negative": 0,
+      "severe": 0,
+      "teacher_event": 0,
+      "same_event": 0,
+      "teacher_long": 0,
+      "success": 0,
+      "crossed": 24,
+      "lip": 0,
+      "fail": 0,
+      "fall": 0,
+      "boundary": 0,
+      "outside": 0,
+      "timeout": 0,
+      "earlydone": 0,
+      "censored": 0,
+      "at300q_mean": 0.5879644342801638,
+      "at300q_median": 0.6477099657058716,
+      "at300w_mean": 30.728686426041854,
+      "at300w_median": 35.20808410644531,
+      "at300real_mean": 35.93682061798043,
+      "at300real_median": 39.094770431518555,
+      "at300out_mean": -0.17980929221893246,
+      "at300out_median": -0.19134142249822617,
+      "duration_mean": 0.0,
+      "duration_median": 0.0,
+      "peakq_mean": 1.0602031886163685,
+      "peakq_median": 1.0334312319755554,
+      "peakw_mean": 73.8985029856364,
+      "peakw_median": 74.54352188110352,
+      "peakreal_mean": 57.827624917030334,
+      "peakreal_median": 59.16339874267578,
+      "event_rate": 0.0,
+      "hit_tick_median": 206.0,
+      "actual_gt50": 84,
+      "actual_abs_mean": 36.40879331363572,
+      "target_abs_mean": 33.857021455756495,
+      "active_ticks": 30585,
+      "closed_ticks": 93541,
+      "live_ticks": 124126,
+      "action_changed": 30585,
+      "out_to_in": 6578,
+      "active_ids": [
+        [
+          42,
+          16
+        ],
+        [
+          42,
+          17
+        ],
+        [
+          42,
+          18
+        ],
+        [
+          42,
+          19
+        ],
+        [
+          42,
+          20
+        ],
+        [
+          42,
+          21
+        ],
+        [
+          42,
+          22
+        ],
+        [
+          42,
+          23
+        ],
+        [
+          42,
+          24
+        ],
+        [
+          42,
+          25
+        ],
+        [
+          42,
+          26
+        ],
+        [
+          42,
+          27
+        ],
+        [
+          42,
+          28
+        ],
+        [
+          42,
+          29
+        ],
+        [
+          42,
+          30
+        ],
+        [
+          42,
+          31
+        ],
+        [
+          42,
+          32
+        ],
+        [
+          42,
+          33
+        ],
+        [
+          42,
+          34
+        ],
+        [
+          42,
+          35
+        ],
+        [
+          42,
+          36
+        ],
+        [
+          42,
+          37
+        ],
+        [
+          42,
+          38
+        ],
+        [
+          42,
+          39
+        ],
+        [
+          42,
+          40
+        ],
+        [
+          42,
+          41
+        ],
+        [
+          42,
+          42
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          42,
+          44
+        ],
+        [
+          42,
+          45
+        ],
+        [
+          42,
+          46
+        ],
+        [
+          42,
+          47
+        ],
+        [
+          42,
+          48
+        ],
+        [
+          42,
+          49
+        ],
+        [
+          42,
+          50
+        ],
+        [
+          42,
+          51
+        ],
+        [
+          42,
+          52
+        ],
+        [
+          42,
+          53
+        ],
+        [
+          42,
+          54
+        ],
+        [
+          42,
+          55
+        ],
+        [
+          42,
+          56
+        ],
+        [
+          42,
+          57
+        ],
+        [
+          42,
+          58
+        ],
+        [
+          42,
+          59
+        ],
+        [
+          42,
+          60
+        ],
+        [
+          42,
+          61
+        ],
+        [
+          42,
+          62
+        ],
+        [
+          42,
+          63
+        ],
+        [
+          42,
+          16
+        ],
+        [
+          42,
+          17
+        ],
+        [
+          42,
+          18
+        ],
+        [
+          42,
+          19
+        ],
+        [
+          42,
+          20
+        ],
+        [
+          42,
+          21
+        ],
+        [
+          42,
+          22
+        ],
+        [
+          42,
+          23
+        ],
+        [
+          42,
+          24
+        ],
+        [
+          42,
+          25
+        ],
+        [
+          42,
+          26
+        ],
+        [
+          42,
+          27
+        ],
+        [
+          42,
+          28
+        ],
+        [
+          42,
+          29
+        ],
+        [
+          42,
+          30
+        ],
+        [
+          42,
+          31
+        ],
+        [
+          42,
+          32
+        ],
+        [
+          42,
+          33
+        ],
+        [
+          42,
+          34
+        ],
+        [
+          42,
+          35
+        ],
+        [
+          42,
+          36
+        ],
+        [
+          42,
+          37
+        ],
+        [
+          42,
+          38
+        ],
+        [
+          42,
+          39
+        ],
+        [
+          42,
+          40
+        ],
+        [
+          42,
+          41
+        ],
+        [
+          42,
+          42
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          42,
+          44
+        ],
+        [
+          42,
+          45
+        ],
+        [
+          42,
+          46
+        ],
+        [
+          42,
+          47
+        ],
+        [
+          42,
+          48
+        ],
+        [
+          42,
+          49
+        ],
+        [
+          42,
+          50
+        ],
+        [
+          42,
+          51
+        ],
+        [
+          42,
+          52
+        ],
+        [
+          42,
+          53
+        ],
+        [
+          42,
+          54
+        ],
+        [
+          42,
+          55
+        ],
+        [
+          42,
+          56
+        ],
+        [
+          42,
+          57
+        ],
+        [
+          42,
+          58
+        ],
+        [
+          42,
+          59
+        ],
+        [
+          42,
+          60
+        ],
+        [
+          42,
+          61
+        ],
+        [
+          42,
+          62
+        ],
+        [
+          42,
+          63
+        ],
+        [
+          42,
+          16
+        ],
+        [
+          42,
+          17
+        ],
+        [
+          42,
+          18
+        ],
+        [
+          42,
+          19
+        ],
+        [
+          42,
+          20
+        ],
+        [
+          42,
+          21
+        ],
+        [
+          42,
+          22
+        ],
+        [
+          42,
+          23
+        ],
+        [
+          42,
+          24
+        ],
+        [
+          42,
+          25
+        ],
+        [
+          42,
+          26
+        ],
+        [
+          42,
+          27
+        ],
+        [
+          42,
+          28
+        ],
+        [
+          42,
+          29
+        ],
+        [
+          42,
+          30
+        ],
+        [
+          42,
+          31
+        ],
+        [
+          42,
+          32
+        ],
+        [
+          42,
+          33
+        ],
+        [
+          42,
+          34
+        ],
+        [
+          42,
+          35
+        ],
+        [
+          42,
+          36
+        ],
+        [
+          42,
+          37
+        ],
+        [
+          42,
+          38
+        ],
+        [
+          42,
+          39
+        ],
+        [
+          42,
+          40
+        ],
+        [
+          42,
+          41
+        ],
+        [
+          42,
+          42
+        ],
+        [
+          42,
+          43
+        ],
+        [
+          42,
+          44
+        ],
+        [
+          42,
+          45
+        ],
+        [
+          42,
+          46
+        ],
+        [
+          42,
+          47
+        ],
+        [
+          42,
+          48
+        ],
+        [
+          42,
+          49
+        ],
+        [
+          42,
+          50
+        ],
+        [
+          42,
+          51
+        ],
+        [
+          42,
+          52
+        ],
+        [
+          42,
+          53
+        ],
+        [
+          42,
+          54
+        ],
+        [
+          42,
+          55
+        ],
+        [
+          42,
+          56
+        ],
+        [
+          42,
+          57
+        ],
+        [
+          42,
+          58
+        ],
+        [
+          42,
+          59
+        ],
+        [
+          42,
+          60
+        ],
+        [
+          42,
+          61
+        ],
+        [
+          42,
+          62
+        ],
+        [
+          42,
+          63
+        ],
+        [
+          100,
+          16
+        ],
+        [
+          100,
+          17
+        ],
+        [
+          100,
+          18
+        ],
+        [
+          100,
+          19
+        ],
+        [
+          100,
+          20
+        ],
+        [
+          100,
+          21
+        ],
+        [
+          100,
+          22
+        ],
+        [
+          100,
+          23
+        ],
+        [
+          100,
+          24
+        ],
+        [
+          100,
+          25
+        ],
+        [
+          100,
+          26
+        ],
+        [
+          100,
+          27
+        ],
+        [
+          100,
+          28
+        ],
+        [
+          100,
+          29
+        ],
+        [
+          100,
+          30
+        ],
+        [
+          100,
+          31
+        ],
+        [
+          100,
+          32
+        ],
+        [
+          100,
+          33
+        ],
+        [
+          100,
+          34
+        ],
+        [
+          100,
+          35
+        ],
+        [
+          100,
+          36
+        ],
+        [
+          100,
+          37
+        ],
+        [
+          100,
+          38
+        ],
+        [
+          100,
+          39
+        ],
+        [
+          100,
+          40
+        ],
+        [
+          100,
+          41
+        ],
+        [
+          100,
+          42
+        ],
+        [
+          100,
+          43
+        ],
+        [
+          100,
+          44
+        ],
+        [
+          100,
+          45
+        ],
+        [
+          100,
+          46
+        ],
+        [
+          100,
+          47
+        ],
+        [
+          100,
+          48
+        ],
+        [
+          100,
+          49
+        ],
+        [
+          100,
+          50
+        ],
+        [
+          100,
+          51
+        ],
+        [
+          100,
+          52
+        ],
+        [
+          100,
+          53
+        ],
+        [
+          100,
+          54
+        ],
+        [
+          100,
+          55
+        ],
+        [
+          100,
+          56
+        ],
+        [
+          100,
+          57
+        ],
+        [
+          100,
+          58
+        ],
+        [
+          100,
+          59
+        ],
+        [
+          100,
+          60
+        ],
+        [
+          100,
+          61
+        ],
+        [
+          100,
+          62
+        ],
+        [
+          100,
+          63
+        ],
+        [
+          100,
+          16
+        ],
+        [
+          100,
+          17
+        ],
+        [
+          100,
+          18
+        ],
+        [
+          100,
+          19
+        ],
+        [
+          100,
+          20
+        ],
+        [
+          100,
+          21
+        ],
+        [
+          100,
+          22
+        ],
+        [
+          100,
+          23
+        ],
+        [
+          100,
+          24
+        ],
+        [
+          100,
+          25
+        ],
+        [
+          100,
+          26
+        ],
+        [
+          100,
+          27
+        ],
+        [
+          100,
+          28
+        ],
+        [
+          100,
+          29
+        ],
+        [
+          100,
+          30
+        ],
+        [
+          100,
+          31
+        ],
+        [
+          100,
+          32
+        ],
+        [
+          100,
+          33
+        ],
+        [
+          100,
+          34
+        ],
+        [
+          100,
+          35
+        ],
+        [
+          100,
+          36
+        ],
+        [
+          100,
+          37
+        ],
+        [
+          100,
+          38
+        ],
+        [
+          100,
+          39
+        ],
+        [
+          100,
+          40
+        ],
+        [
+          100,
+          41
+        ],
+        [
+          100,
+          42
+        ],
+        [
+          100,
+          43
+        ],
+        [
+          100,
+          44
+        ],
+        [
+          100,
+          45
+        ],
+        [
+          100,
+          46
+        ],
+        [
+          100,
+          47
+        ],
+        [
+          100,
+          48
+        ],
+        [
+          100,
+          49
+        ],
+        [
+          100,
+          50
+        ],
+        [
+          100,
+          51
+        ],
+        [
+          100,
+          52
+        ],
+        [
+          100,
+          53
+        ],
+        [
+          100,
+          54
+        ],
+        [
+          100,
+          55
+        ],
+        [
+          100,
+          56
+        ],
+        [
+          100,
+          57
+        ],
+        [
+          100,
+          58
+        ],
+        [
+          100,
+          59
+        ],
+        [
+          100,
+          60
+        ],
+        [
+          100,
+          61
+        ],
+        [
+          100,
+          62
+        ],
+        [
+          100,
+          63
+        ],
+        [
+          100,
+          16
+        ],
+        [
+          100,
+          17
+        ],
+        [
+          100,
+          18
+        ],
+        [
+          100,
+          19
+        ],
+        [
+          100,
+          20
+        ],
+        [
+          100,
+          21
+        ],
+        [
+          100,
+          22
+        ],
+        [
+          100,
+          23
+        ],
+        [
+          100,
+          24
+        ],
+        [
+          100,
+          25
+        ],
+        [
+          100,
+          26
+        ],
+        [
+          100,
+          27
+        ],
+        [
+          100,
+          28
+        ],
+        [
+          100,
+          29
+        ],
+        [
+          100,
+          30
+        ],
+        [
+          100,
+          31
+        ],
+        [
+          100,
+          32
+        ],
+        [
+          100,
+          33
+        ],
+        [
+          100,
+          34
+        ],
+        [
+          100,
+          35
+        ],
+        [
+          100,
+          36
+        ],
+        [
+          100,
+          37
+        ],
+        [
+          100,
+          38
+        ],
+        [
+          100,
+          39
+        ],
+        [
+          100,
+          40
+        ],
+        [
+          100,
+          41
+        ],
+        [
+          100,
+          42
+        ],
+        [
+          100,
+          43
+        ],
+        [
+          100,
+          44
+        ],
+        [
+          100,
+          45
+        ],
+        [
+          100,
+          46
+        ],
+        [
+          100,
+          47
+        ],
+        [
+          100,
+          48
+        ],
+        [
+          100,
+          49
+        ],
+        [
+          100,
+          50
+        ],
+        [
+          100,
+          51
+        ],
+        [
+          100,
+          52
+        ],
+        [
+          100,
+          53
+        ],
+        [
+          100,
+          54
+        ],
+        [
+          100,
+          55
+        ],
+        [
+          100,
+          56
+        ],
+        [
+          100,
+          57
+        ],
+        [
+          100,
+          58
+        ],
+        [
+          100,
+          59
+        ],
+        [
+          100,
+          60
+        ],
+        [
+          100,
+          61
+        ],
+        [
+          100,
+          62
+        ],
+        [
+          100,
+          63
+        ]
+      ]
+    },
+    "normal": {
+      "flat": {
+        "n": 32,
+        "released": 22,
+        "at300": 22,
+        "side_triggers": 0,
+        "event": 0,
+        "long": 0,
+        "negative": 0,
+        "severe": 0,
+        "teacher_event": 0,
+        "same_event": 0,
+        "teacher_long": 0,
+        "success": 0,
+        "crossed": 0,
+        "lip": 0,
+        "fail": 0,
+        "fall": 0,
+        "boundary": 7,
+        "outside": 0,
+        "timeout": 32,
+        "earlydone": 10,
+        "censored": 0,
+        "at300q_mean": 0.5037905912507664,
+        "at300q_median": 0.4895439147949219,
+        "at300w_mean": 4.03084694255482,
+        "at300w_median": 3.9177056550979614,
+        "at300real_mean": 17.546022540466353,
+        "at300real_median": 19.88638210296631,
+        "at300out_mean": -0.10438237982717427,
+        "at300out_median": -0.14078576862812042,
+        "duration_mean": 0.0,
+        "duration_median": 0.0,
+        "peakq_mean": 0.5196950747208162,
+        "peakq_median": 0.5180685520172119,
+        "peakw_mean": 49.94549127058549,
+        "peakw_median": 51.06367301940918,
+        "peakreal_mean": 38.48484173688021,
+        "peakreal_median": 40.129323959350586,
+        "event_rate": 0.0,
+        "hit_tick_median": -1.0,
+        "actual_gt50": 0,
+        "actual_abs_mean": 17.55379872362722,
+        "target_abs_mean": 4.03084694255482,
+        "active_ticks": 717,
+        "closed_ticks": 52472,
+        "live_ticks": 53189,
+        "action_changed": 717,
+        "out_to_in": 0,
+        "active_ids": [
+          [
+            42,
+            2
+          ],
+          [
+            42,
+            8
+          ],
+          [
+            42,
+            14
+          ],
+          [
+            100,
+            7
+          ],
+          [
+            100,
+            9
+          ],
+          [
+            100,
+            12
+          ],
+          [
+            100,
+            13
+          ]
+        ]
+      },
+      "single": {
+        "n": 32,
+        "released": 32,
+        "at300": 32,
+        "side_triggers": 0,
+        "event": 0,
+        "long": 0,
+        "negative": 0,
+        "severe": 0,
+        "teacher_event": 0,
+        "same_event": 0,
+        "teacher_long": 0,
+        "success": 32,
+        "crossed": 32,
+        "lip": 0,
+        "fail": 0,
+        "fall": 0,
+        "boundary": 0,
+        "outside": 0,
+        "timeout": 0,
+        "earlydone": 0,
+        "censored": 0,
+        "at300q_mean": 0.26698191463947296,
+        "at300q_median": 0.2758863568305969,
+        "at300w_mean": -8.166902467608452,
+        "at300w_median": -7.944273471832275,
+        "at300real_mean": -0.6101480149663985,
+        "at300real_median": -1.0398650169372559,
+        "at300out_mean": 0.03706351748405723,
+        "at300out_median": -0.0004348858492448926,
+        "duration_mean": 0.0,
+        "duration_median": 0.0,
+        "peakq_mean": 0.32466139271855354,
+        "peakq_median": 0.3110724091529846,
+        "peakw_mean": 16.108109906315804,
+        "peakw_median": 15.447221755981445,
+        "peakreal_mean": 11.813938021659851,
+        "peakreal_median": 10.750737190246582,
+        "event_rate": 0.0,
+        "hit_tick_median": -1.0,
+        "actual_gt50": 0,
+        "actual_abs_mean": 1.679038539994508,
+        "target_abs_mean": 8.166902467608452,
+        "active_ticks": 0,
+        "closed_ticks": 20313,
+        "live_ticks": 20313,
+        "action_changed": 0,
+        "out_to_in": 0,
+        "active_ids": []
+      },
+      "aa": {
+        "n": 64,
+        "released": 49,
+        "at300": 48,
+        "side_triggers": 0,
+        "event": 0,
+        "long": 0,
+        "negative": 0,
+        "severe": 0,
+        "teacher_event": 0,
+        "same_event": 0,
+        "teacher_long": 0,
+        "success": 48,
+        "crossed": 49,
+        "lip": 53,
+        "fail": 6,
+        "fall": 2,
+        "boundary": 0,
+        "outside": 6,
+        "timeout": 8,
+        "earlydone": 16,
+        "censored": 0,
+        "at300q_mean": 0.3597235170503457,
+        "at300q_median": 0.3797166645526886,
+        "at300w_mean": -3.0349901976684728,
+        "at300w_median": -3.035766363143921,
+        "at300real_mean": 10.077080480754375,
+        "at300real_median": 10.390899658203125,
+        "at300out_mean": 0.0636035847965104,
+        "at300out_median": 0.02097396831959486,
+        "duration_mean": 0.0,
+        "duration_median": 0.0,
+        "peakq_mean": 0.3973297829530677,
+        "peakq_median": 0.3979741930961609,
+        "peakw_mean": 53.12070184824418,
+        "peakw_median": 57.96222686767578,
+        "peakreal_mean": 34.90783321614168,
+        "peakreal_median": 37.467041015625,
+        "event_rate": 0.0,
+        "hit_tick_median": -1,
+        "actual_gt50": 0,
+        "actual_abs_mean": 10.185390857358774,
+        "target_abs_mean": 4.133234775314729,
+        "active_ticks": 0,
+        "closed_ticks": 62088,
+        "live_ticks": 62088,
+        "action_changed": 0,
+        "out_to_in": 0,
+        "active_ids": []
+      }
+    },
+    "scope": "L40 PyTorch simulation only; Jetson/H7 and physical validation pending"
+  },
+  "release": "红灯，仅供离线联调及保护绳首测候选，不放行带动力测试",
+  "h7": "待确认",
+  "jetson": "待确认",
+  "model_revision": "aa_v20_unified_d430_v2_dir50",
+  "residual_checkpoint": "logs/mjlab/fudan_ppo_step_d430_aa/aa_v20_early_release_dir_20261222_0307/dir_50.pt",
+  "residual_sha256": "9de8e0c7cdafb949ada16c054874902e1d019062c31349ff3210bf2f58a73100",
+  "residual_rule": "obs25 only, abs(obs[6])<2e-4 and abs(obs[7])<2.5e-5, ramp max(abs(obs[9:13])) from 0.6 to 1.2 rad, add to raw action"
+}
