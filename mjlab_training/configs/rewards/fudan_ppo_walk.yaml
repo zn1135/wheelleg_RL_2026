@@ -1,0 +1,82 @@
+# fudan_ppo_walk 奖励配置（仅独有项与相对 common.yaml 的覆盖项）
+# 来源：mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk_config.py
+
+extends: "common.yaml"
+task: "fudan_ppo_walk"
+include_shared_walk_and_step: true
+source_file: "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk_config.py"
+
+params:
+  pitch_soft_range_deg: [0.0, 5.0]
+  pitch_inner_penalty_ratio: 0.05
+  tracking_sigma: 0.25
+  tracking_enhance_sigma: 2.5
+  height_sigma: 0.01
+  soft_limit_half_span: 0.485
+
+# 相对 common.yaml 的覆盖值（基础版与 common.yaml 一致）
+overrides: {}
+
+# 条件覆盖：训练开启 hip_spring_dr 时覆盖
+conditional_additions:
+  gentle_contact:
+    collision: -4.0
+  gentle:
+    tracking_lin_vel: 0.75
+    tracking_lin_vel_enhance: 0.75
+    pitch_band: 2.5
+    pitch_ratio: 0.18
+    pitch: -115.
+    ang_vel_xy: -0.26
+  parking_hip_hold:
+    parking_hip_vel: -1.5
+    parking_vel_fine: -1.3
+  parking_damping:
+    parking_wheel_action_rate: -600.0
+    parking_vel_fine: -2.5
+  hip_spring_dr:
+    action_rate: -0.03
+    action_smooth: -0.03
+
+# Walk 独有奖励项
+task_specific:
+  roll: -100.0
+  pitch: -100.0
+
+# 复旦 plane 8204e853 的完整奖励，独立于公用权重和实车动作平滑覆盖。
+fudan_plane:
+  height_sigma: 0.001
+  scales:
+    tracking_lin_vel: 1.0
+    tracking_lin_vel_enhance: 1.0
+    tracking_ang_vel: 1.0
+    tracking_ang_vel_enhance: 1.0
+    base_height: 1.0
+    nominal_state: -1.0
+    lin_vel_z: -1.0
+    ang_vel_xy: -0.2
+    orientation: -100.0
+    dof_vel: -5.0e-5
+    dof_acc: -2.5e-7
+    torques: -1.0e-4
+    action_rate: -0.01
+    action_smooth: -0.01
+    collision: -1.0
+    dof_pos_limits: -1.0
+
+# 开关与当前基线（Walk 5400）备注
+variants:
+  walk_5400_current:
+    enabled:
+      - "pitch_step3 (大俯仰对数尾 + 5% 满幅反向阶跃)"
+    disabled:
+      - "parking_fix (5400 已去除)"
+
+# 仅当显式启用 walk_slope_trial 时，drop_slope 关卡才叠加以下斜坡/横坡项。
+slope_trial:
+  slope_contact: -6.0
+  slope_speed: -1.0
+  slope_drift: -1.0
+  cross_level: -2.0
+  cross_heading: -2.0
+  cross_support: -1.0

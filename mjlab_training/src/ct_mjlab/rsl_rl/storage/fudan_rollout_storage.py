@@ -143,6 +143,7 @@ class RolloutStorage:
                 start = i * mini_batch_size
                 end = (i + 1) * mini_batch_size
                 batch_idx = indices[start:end]
+                self.sample_env_ids = batch_idx % self.num_envs
                 obs_batch = observations[batch_idx]
                 obs_history_batch = observations_history[batch_idx]
                 critic_observations_batch = critic_observations[batch_idx]

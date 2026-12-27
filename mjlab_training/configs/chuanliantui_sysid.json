@@ -1,0 +1,52 @@
+{
+  "robot": "chuanliantui_new_1",
+  "total_mass_kg": 17.1,
+  "mjcf_sha256": "ed817cf8b0d41bc3625021c97deef33549f0c8aef7ec4e98a49d6d6a9ac2bb11",
+  "wheel_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+  "source": "2026-12-07 mass1710 + refit180 + CoM + Stage 0, frozen Walk 4000/4400/5400 GPU protocols",
+  "physical_plant": {
+    "name": "mass1710_refit180_full_com_stage0",
+    "hip_friction_nm": [
+      1.66,
+      1.54,
+      1.29,
+      1.1
+    ],
+    "spring_force_limit_n": 250.0,
+    "spring_reference_compression_m": 0.005,
+    "spring_reference_force_n": [
+      131.51968075756727,
+      107.78053034763899
+    ],
+    "spring_stiffness_n_m": [
+      1821.850836438674,
+      3080.7204311388155
+    ],
+    "spring_damping_ns_m": [
+      1152.967443318998,
+      706.5565579693573
+    ],
+    "spring_30mm_n": [
+      177.06595166853413,
+      184.7985411261094
+    ],
+    "action_delay_ms": 15.0,
+    "sensor_delay_ms": 3.0,
+    "separate_wheel_request_delay_ms": 2.7132669228886384,
+    "base_mass_add_kg": 3.7054,
+    "com_offset_m": [
+      0.021,
+      0.0,
+      0.0
+    ],
+    "hip_torque_delay_ms": [
+      7.218,
+      11.485
+    ],
+    "hip_torque_tau_ms": [
+      13.129,
+      11.454
+    ],
+    "gyro_x_lowpass": false
+  }
+}

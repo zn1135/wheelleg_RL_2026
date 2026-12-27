@@ -116,7 +116,7 @@ def gpu(args):
                     references.append(reference_angles(step*.01,starts,target).cpu().numpy() if starts is not None else np.zeros(len(batch)))
                     rows.extend(torch.stack(env.action.substep_rows).cpu().numpy())
                     poses.append(env.env.sim.data.qpos.cpu().numpy().copy())
-                    term.extend([(env.fail_ticks>100).cpu().numpy().copy()]*task.control.decimation)
+                    term.extend([(env.fail_ticks>env.cfg.env.fail_ticks).cpu().numpy().copy()]*task.control.decimation)
                     if step%100==0:print(json.dumps(dict(engine='mjlab',batch_start=offset,step=step,total=max_steps)),flush=True)
         finally:
             rows=np.asarray(rows);poses=np.asarray(poses);term=np.asarray(term)
@@ -141,8 +141,16 @@ def gpu(args):
 
 
 def main():
+    import sys
+    if '--legacy' not in sys.argv:
+        from ct_mjlab.playback.cli import main as playback
+        argv = sys.argv[1:]
+        if argv[:1] == ['gpu']:
+            argv = argv[1:]
+        return playback('accept', ['--task', 'fudan_ppo_walk', *argv])
     p=argparse.ArgumentParser(__doc__);p.add_argument('engine',nargs='?',choices=('gpu',),default='gpu');p.add_argument('--checkpoint',type=Path,
         help='Explicit checkpoint uses its original inputs; omit to use the adopted8000+2deg recipe')
+    p.add_argument('--legacy',action='store_true',help='Explicitly request the historical 987-case protocol or diagnostics')
     p.add_argument('--output',type=Path,required=True);p.add_argument('--deadline',type=float,required=True)
     p.add_argument('--diagnostic',action='store_true');p.add_argument('--batch-size',type=int,default=512)
     p.add_argument('--diagnostic-height',type=float,choices=(.22,.26,.30))

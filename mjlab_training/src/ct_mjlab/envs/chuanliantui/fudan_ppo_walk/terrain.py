@@ -33,6 +33,17 @@ def record(cfg):
     terrain = cfg.terrain
     if terrain.mode == 'plane':
         return dict(PLANE)
+    if terrain.mode == 'drop_slope':
+        from .drop_slope import record as course_record
+        info = course_record(cfg)
+        if getattr(cfg, 'walk_fast_approach', False):
+            from .drop_slope import DROP_SPEED, SLOPE_SPEED
+            info.pop('approach_speed')
+            info.update(drop_speed=list(DROP_SPEED), slope_speed=list(SLOPE_SPEED),
+                        flat_only_parking=True, fast_approach=True)
+        if getattr(cfg, 'walk_drop_contact', False):
+            info.update(drop_speed=[.5,1.], drop_contact_threshold_n=3.)
+        return info
     if terrain.mode != 'regions':
         raise ValueError('Unsupported walk terrain mode')
     if not (terrain.size >= 8 and 0 < terrain.resolution <= .25
@@ -93,6 +104,9 @@ class RegionalTerrainCfg(SubTerrainCfg):
 
     def function(self, difficulty, spec, rng):
         del difficulty, rng
+        if self.terrain.mode == "drop_slope":
+            from .drop_slope import build
+            return build(spec, trial=getattr(self.terrain, 'slope_trial', False))
         axis, height, centres = height_map(self.terrain)
         size = self.terrain.size
         body = spec.body('terrain')
@@ -145,12 +159,24 @@ def reset_regions(env, env_ids):
     if env_ids is None:
         env_ids = torch.arange(env.num_envs, device=env.device)
     if not hasattr(env, '_region_spawns'):
-        _, _, centres = height_map(env.cfg._fudan_task_cfg.terrain)
+        terrain = env.cfg._fudan_task_cfg.terrain
         index = torch.arange(env.num_envs, device=env.device)
         kind = torch.where(index*4 < env.num_envs*2, 0,
                            torch.where(index*4 < env.num_envs*3, 1, 2))
         env._region_kind = kind
-        env._region_spawns = torch.as_tensor(centres, device=env.device, dtype=torch.float32)[kind*4+index%4]
+        if terrain.mode == 'drop_slope':
+            if getattr(env.cfg._fudan_task_cfg, 'walk_slope_trial', False):
+                from .slope_trial import layout
+                layout(env, .15)
+            else:
+                from .drop_slope import centres
+                env._region_spawns = torch.as_tensor(centres(env.num_envs), device=env.device, dtype=torch.float32)
+        else:
+            points = height_map(terrain)[2]
+            env._region_spawns = torch.as_tensor(points, device=env.device, dtype=torch.float32)[kind*4+index%4]
+    if getattr(env.cfg._fudan_task_cfg, 'walk_slope_trial', False):
+        from .slope_trial import origins
+        origins(env, env_ids)
     env.scene.terrain.env_origins[env_ids] = env._region_spawns[env_ids]
     reset_pose(env, env_ids)
 

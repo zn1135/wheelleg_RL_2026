@@ -1,0 +1,153 @@
+{
+  "task": "supermimic_walk6000",
+  "robot": "chuanliantui_new_1",
+  "role": "offline verification and shadow inference only",
+  "steps": 4500,
+  "contract": "walk6000-supermimic-course-direct-v2",
+  "stop_decel_profile": "direct-height-stop-v2",
+  "model": "policy.onnx",
+  "sha256": "95216e125954c3c897c856f21d1895fe16e80b852c6ceb7b97f01bb700422f86",
+  "source_sha256": "decae5fa6c9539aa31a6523dcefdb011fd253869f0e1e08a448876314452569e",
+  "parent_sha256": "eaedce12b491168e59c97c562a2f75b496cc1fa4c8ebab7421933921a3edd141",
+  "opset": 17,
+  "ir_version": 8,
+  "dtype": "float32",
+  "inputs": {
+    "obs": [
+      1,
+      25
+    ],
+    "memory_in": [
+      1,
+      139
+    ]
+  },
+  "outputs": {
+    "actions": [
+      1,
+      6
+    ],
+    "memory_out": [
+      1,
+      139
+    ]
+  },
+  "observation": {
+    "gyro": [
+      0,
+      3
+    ],
+    "gravity": [
+      3,
+      6
+    ],
+    "commands": [
+      6,
+      9
+    ],
+    "hip_position_offset": [
+      9,
+      13
+    ],
+    "joint_velocity": [
+      13,
+      19
+    ],
+    "unused": [
+      19,
+      25
+    ],
+    "indexing": "zero-based half-open",
+    "command_scale": [
+      2.0,
+      0.25,
+      5.0
+    ],
+    "gyro_scale": 0.25,
+    "joint_velocity_scale": 0.05,
+    "prior_gravity_adjustment_deg": -2.0,
+    "default_hip_angles_rad": [
+      -0.604720554,
+      0.608324173,
+      0.604720554,
+      -0.608324173
+    ]
+  },
+  "action_order": [
+    "LF",
+    "LR",
+    "LW",
+    "RF",
+    "RR",
+    "RW"
+  ],
+  "action_scale": [
+    0.5,
+    0.5,
+    10.0,
+    0.5,
+    0.5,
+    10.0
+  ],
+  "network_abs_limit": [
+    6.0,
+    6.0,
+    15.0,
+    6.0,
+    6.0,
+    15.0
+  ],
+  "units_after_scale": [
+    "rad",
+    "rad",
+    "rad/s",
+    "rad",
+    "rad",
+    "rad/s"
+  ],
+  "policy_period_ms": 10,
+  "controller_period_ms": 5,
+  "never_add_simulator_delays_on_device": true,
+  "memory": {
+    "size": 139,
+    "zero_on_reset": true,
+    "update": "once per in-order accepted request",
+    "no_in_place_alias": true,
+    "history": [
+      0,
+      125
+    ],
+    "internal_vx": 125,
+    "internal_yaw": 126,
+    "height_trim": 127,
+    "wheel_average": 128,
+    "vx_integral": 129,
+    "yaw_integral": 130,
+    "phase": 131,
+    "ready": 132,
+    "previous_internal_action": [
+      133,
+      139
+    ]
+  },
+  "auto_stop": {
+    "min_command_height_m": 0.26,
+    "zero_forward_and_yaw_required": true,
+    "jump_inactive_required": true,
+    "internal_limit_range_m_s2": [
+      0.9,
+      4.0
+    ],
+    "simulation_test_height_m": [
+      0.26,
+      0.35
+    ],
+    "legacy_walk_config_height_max_m": 0.3
+  },
+  "jump_trigger_height_gt_m": 0.45,
+  "allow_motor_command": false,
+  "validation_limit_max_abs": 0.0001,
+  "test_vectors_sha256": "872799fc5c8094caeaed0a00bc9e203100e598e01311a64f8fa1b9744cf5500d",
+  "test_simulation_frames": 10400,
+  "contains_raw_vehicle_logs": false
+}

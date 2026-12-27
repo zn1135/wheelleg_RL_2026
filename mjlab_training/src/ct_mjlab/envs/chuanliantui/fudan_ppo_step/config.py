@@ -3,6 +3,14 @@ from types import SimpleNamespace
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import FudanWalkCfg, FudanWalkCfgPPO, real_car_training_plant
 
 TASK = 'fudan_ppo_step'
+UPSTAIRS3 = 'fudan-upstairs3-walk3000-v1'
+UPSTAIRS3_STRAIGHT = 'fudan-upstairs3-straight-v2'
+UPSTAIRS3_SINGLE50 = 'fudan-upstairs3-single50-v3'
+UPSTAIRS3_STOP50 = 'fudan-upstairs3-single50-stop-v4'
+SINGLE50_RECIPES = (UPSTAIRS3_SINGLE50, UPSTAIRS3_STOP50)
+UPSTAIRS3_RECIPES = (UPSTAIRS3, UPSTAIRS3_STRAIGHT, *SINGLE50_RECIPES)
+PLANE3000 = 'logs/mjlab/fudan_ppo_walk/20261226_fudan_plane_scratch3000_01_resume91/model_final.pt'
+PLANE3000_SHA = '0ffb8837dab3707d4523587930bdfb030626dcbc4585122a6b5bead3430d07cb'
 RECIPE = 'fixed200-restart-2mps-v11'
 TIMED_RECIPE = 'fixed200-timed-restart-2mps-v12'
 SYMMETRIC_RECIPE = 'fixed200-symmetric-wait-turn-2mps-v13'
@@ -30,9 +38,47 @@ def FudanStepCfg(
     d430_mount=None,
     d430_width=48,
     d430_height=27,
+    d430_debug_vis=False,
+    scan_debug_vis=False,
 ):
     # 创建独立实例，不能修改正在使用的平地类属性。
     cfg = FudanWalkCfg()
+    if version in UPSTAIRS3_RECIPES:
+        from ct_mjlab.utils.reward_yaml import load_reward_section
+        cfg.inference.checkpoint, cfg.inference.checkpoint_sha256 = PLANE3000, PLANE3000_SHA
+        cfg.env.num_envs = 4096
+        cfg.commands.velocity_initial = cfg.commands.velocity_max = 2.3
+        cfg.commands.yaw_range = [-2., 2.]
+        cfg.commands.height_range = [.23, .33]
+        cfg.commands.parking_heights = [.23, .28, .33]
+        cfg.commands.standstill_env_ratio = cfg.commands.stop_env_ratio = 0.
+        cfg.rewards.scales = load_reward_section(TASK, 'upstairs3', 'scales')
+        cfg.rewards.height_sigma = load_reward_section(TASK, 'upstairs3')['height_sigma']
+        # 上游地形生成器将标称 0.7 m 和各级高度向下取整到网格。
+        tread = int(.7/.1)*.1
+        cfg.step = SimpleNamespace(version=version, curriculum=True, start_level=5,
+            patch_size=(8., 8.), columns=20, border_width=25., tread=tread,
+            count=4, heights=tuple(int((.05+.18*(i/10))/.005)*.005 for i in range(10)),
+            height_reference='mean_scan_77', reward_profile='fudan-upstairs3',
+            flat_preservation_weight=0.)
+        if version in SINGLE50_RECIPES:
+            cfg.commands.velocity_initial = cfg.commands.velocity_max = 1.2
+            cfg.commands.yaw_range = [0., 0.]
+            cfg.commands.height_range = [.33, .33]
+            cfg.commands.parking_heights = [.33]
+            # 20 秒行程内只有一道上沿，不在台面末端引入下台任务。
+            cfg.step = SimpleNamespace(version=version, curriculum=False, start_level=0,
+                patch_size=(36.,4.), columns=1, border_width=32., count=1, heights=(.05,),
+                approach_distance=1.2, width=64., depth=32., up_forward_speed=(1.,1.2), up_yaw_rate=0.,
+                height_reference='mean_scan_77', reward_profile='fudan-upstairs3', flat_preservation_weight=0.)
+            if version == UPSTAIRS3_STOP50:
+                cfg.step.landing_clearance_m = .15
+                cfg.step.landing_s = .1
+                cfg.step.contact_threshold_N = 1.
+        elif version == UPSTAIRS3_STRAIGHT:
+            cfg.step.up_forward_speed = (1.5, 2.3)
+            cfg.step.up_yaw_rate = 0.
+        return real_car_training_plant(cfg) if real_plant_training else cfg
     cfg.inference.checkpoint = LEGACY_WALK_SOURCE
     cfg.inference.checkpoint_sha256 = LEGACY_WALK_SHA
     cfg.env.num_envs = 4096  # 用户指定的正式训练并行数；仍先做零学习容量检查。
@@ -57,13 +103,9 @@ def FudanStepCfg(
     cfg.commands.standstill_env_ratio = 0.
     cfg.commands.stop_env_ratio = 0.
     cfg.rewards.height_sigma = .001
-    # 南科大原版速度式奖励；控制/闭链限位仍来自本机，不复制其机器人参数。
-    cfg.rewards.scales = dict(tracking_lin_vel=1., tracking_lin_vel_enhance=1.,
-        tracking_ang_vel=1., tracking_ang_vel_enhance=0., base_height=1., base_height_enhance=0.,
-        nominal_state=-.1, lin_vel_z=-2., ang_vel_xy=-.05, orientation=-10.,
-        dof_vel=-5e-5, dof_acc=-2.5e-7, torques=-1e-4,
-        action_rate=-.01, action_smooth=-.01, collision=-1., dof_pos_limits=-1.,
-        reference_motion=.2, target_support=1.)
+    # 奖励权重统一从 configs/rewards/common.yaml + fudan_ppo_step.yaml 加载。
+    from ct_mjlab.utils.reward_yaml import load_reward_scales
+    cfg.rewards.scales = load_reward_scales('fudan_ppo_step')
     cfg.step = SimpleNamespace(
         version=RECIPE, heights=(0., .20),
         width=1.148, depth=2.09, patch_size=(26., 4.),
@@ -147,7 +189,7 @@ def FudanStepCfg(
         cfg.normalization.noise_scales[0] = FudanWalkCfg.normalization.noise_scales[0]
         cfg.step.gyro_perturbation = dict(hz=FREQUENCY_HZ, amplitude=AMPLITUDE_RAD_S, probability=PROBABILITY)
     if real_plant_training or version in SYSID_RECIPES:
-        real_car_training_plant(cfg)
+        real_car_training_plant(cfg, direct_can=False)
     if version in (SYSID_FULL, SYSID_HANDOFF):
         # 与冻结 Walk 4400 的实机随机化范围对齐，保留台阶地面摩擦和任务奖励。
         walk = FudanWalkCfg()
@@ -166,6 +208,10 @@ def FudanStepCfg(
         cfg.rewards.scales.update(split_swing=-.6, split_length=-60., align_length=-200.,
             handoff_support=.35, handoff_unloaded=-.45, handoff_tilt=-.08,
             handoff_rate=-.035, handoff_saturation=-.08, approach_band=-6.)
+    if real_plant_training or version in SYSID_RECIPES:
+        from ..direct_can import configure
+        configure(cfg)
+    cfg.step.scan_debug_vis = bool(scan_debug_vis)
     if enable_d430:
         from ct_mjlab.sensors import D430MountCfg, D430SensorCfg
         cfg.step.d430 = D430SensorCfg(
@@ -173,6 +219,7 @@ def FudanStepCfg(
             width=int(d430_width),
             height=int(d430_height),
             mount=d430_mount if d430_mount is not None else D430MountCfg.cad_measured(),
+            debug_vis=bool(d430_debug_vis),
         )
     else:
         cfg.step.d430 = None
@@ -194,6 +241,10 @@ def nominal_sysid(cfg):
         setattr(d, key, [value, value])
     d.hip_torque_delay_ms = [[v, v] for v in (7.218, 11.485)]
     d.hip_torque_tau_ms = [[v, v] for v in (13.129, 11.454)]
+    if getattr(d, 'direct_can', None):
+        from ..direct_can import configure
+        configure(cfg, 0.)
+        cfg.dr_scale = 0.
     cfg.normalization.noise_scales = [0.] * 25
     return cfg
 
@@ -208,7 +259,7 @@ def FudanStepCfgPPO():
 def recipe_record(cfg):
     def plain(value):
         if isinstance(value, SimpleNamespace):
-            return {key: plain(val) for key, val in vars(value).items()}
+            return {key: plain(val) for key, val in vars(value).items() if not callable(val)}
         if isinstance(value, dict):
             return {key: plain(val) for key, val in value.items()}
         if isinstance(value, (tuple, list)):

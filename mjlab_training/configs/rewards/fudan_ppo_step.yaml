@@ -1,0 +1,54 @@
+# fudan_ppo_step 奖励配置（仅独有项与相对 common.yaml 的覆盖项）
+# 来源：mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_step/config.py
+
+extends: "common.yaml"
+task: "fudan_ppo_step"
+include_shared_walk_and_step: true
+source_file: "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_step/config.py"
+
+params:
+  reward_profile: "clearlab-velocity-adapted-v1"
+  height_sigma: 0.001
+
+# 相对 common.yaml 的覆盖值
+overrides:
+  tracking_ang_vel_enhance: 0.0
+  base_height: 1.0
+  nominal_state: -0.1
+  lin_vel_z: -2.0
+  ang_vel_xy: -0.05
+
+# Step 基础独有奖励项
+task_specific:
+  base_height_enhance: 0.0
+  orientation: -10.0
+  reference_motion: 0.2
+  target_support: 1.0
+
+# 仅部分配方开启的附加项（以 config.py 条件分支为准）
+conditional_additions:
+  split_and_align_recipe:
+    split_swing: -0.6
+    split_length: -60.0
+    align_length: -200.0
+
+# 复旦 plane/logs/wheel_legged/上台阶3，独立完整表，不合并旧 Step 奖励。
+upstairs3:
+  height_sigma: 0.001
+  scales:
+    tracking_lin_vel: 1.5
+    tracking_lin_vel_enhance: 1.5
+    tracking_ang_vel: 1.0
+    base_height: 1.0
+    base_height_enhance: 1.0
+    nominal_state: -1.0
+    lin_vel_z: -0.1
+    ang_vel_xy: -0.05
+    orientation: -10.0
+    dof_vel: -5.0e-5
+    dof_acc: -2.5e-7
+    torques: -1.0e-4
+    action_rate: -0.05
+    action_smooth: -0.05
+    collision: -1.0
+    dof_pos_limits: -1.0

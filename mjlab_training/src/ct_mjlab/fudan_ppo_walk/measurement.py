@@ -202,6 +202,8 @@ def configure_samples(wrapper, samples, out, *, task_domain=False):
 
 def update_evaluation_commands(wrapper, commands, obs):
     wrapper.commands.copy_(torch.as_tensor(commands, device=wrapper.device, dtype=obs.dtype))
+    if hasattr(wrapper, 'target_vx'):
+        wrapper.target_vx.copy_(wrapper.commands[:, 0])
     scaled = wrapper.commands * obs.new_tensor(wrapper.cfg.normalization.command)
     if wrapper.reset_contract == RESET_CONTRACT:
         scaled = scaled.clamp(-wrapper.cfg.normalization.clip, wrapper.cfg.normalization.clip)

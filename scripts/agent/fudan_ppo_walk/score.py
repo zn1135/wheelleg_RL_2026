@@ -15,7 +15,7 @@ def band(values,target,mae,limit):
     return dict(mae=mean,within_band=fraction,passed=bool(errors.size and mean<=mae and fraction>=.95))
 
 
-def score(sample,trace,dt=DT):
+def score(sample,trace,dt=DT,*,tracking_tail_s=None):
     case=sample['case'];duration=case['duration'];expected=round(duration/dt)+1
     required=('time','position','linear_body','linear_world','angular_body','roll_pitch_deg',
               'wheel_support','base_contact','weight','terminated','numerical_failure')
@@ -39,9 +39,11 @@ def score(sample,trace,dt=DT):
     is_stop=case['category'].startswith('stop_')
     for index,segment in enumerate(case['segments']):
         if is_stop and index==1:continue
-        lo=segment['start'];hi=lo+segment['duration'];mask=window(lo+2.,hi);response=window(lo,lo+2.)
+        lo=segment['start'];hi=lo+segment['duration']
+        start=lo+2. if tracking_tail_s is None else max(lo,hi-tracking_tail_s)
+        mask=window(start,hi);response=window(lo,min(lo+2.,hi))
         vx,yaw,h=segment['command']
-        row=dict(command=segment['command'],window=[lo+2.,hi],
+        row=dict(command=segment['command'],window=[start,hi],
             velocity=band(trace['linear_body'][mask,0],vx,.20,.30),
             yaw=band(trace['angular_body'][mask,2],yaw,.20,.30),
             height=band(trace['position'][mask,2],h,.03,.05),

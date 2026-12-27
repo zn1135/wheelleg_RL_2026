@@ -1,0 +1,52 @@
+# fudan_ppo_jump 奖励配置（仅独有项与相对 common.yaml 的覆盖项）
+# 来源：mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_jump/config.py
+
+extends: "common.yaml"
+task: "fudan_ppo_jump"
+include_shared_walk_and_step: false
+source_file: "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_jump/config.py"
+
+# 相对 common.yaml 的覆盖值（Jump 不含 dof_vel / dof_acc / action_smooth / dof_pos_limits / base_height / lin_vel_z）
+overrides:
+  nominal_state: -1.0
+  ang_vel_xy: -0.1
+  torques: -5.0e-5
+  action_rate: -0.04
+
+# Jump 基础独有奖励项
+task_specific:
+  flight: 0.15
+  encourage_jump: 1.0
+  base_height_flight: 6.0   # peak=True 且 peak_additive=False 时移除
+  leg_tuck: 1.7
+  takeoff_extend: 0.5
+  line_z: 6.0
+  pen_theta_no0: -2.0
+  orientation: -25.0
+
+# 按阶段开关启用的附加奖励项
+conditional_additions:
+  landing_or_stop_sink_or_preload:
+    landing_reach: 2.5
+    landing_level: 1.5
+    landing_upright: 1.5
+    landing_compression: 1.5
+    landing_support: 2.5
+    landing_body: -2.5
+    landing_bounce: -1.5
+  stop_sink_or_preload:
+    landing_clearance: -2.5
+    landing_sink: -2.5
+    landing_support_loss: -1.5
+  preload:
+    landing_motor_target: 2.5
+    landing_drive: 2.5
+    landing_first_drive: 2.5
+    landing_early_length: 2.0
+  peak_or_peak_additive:
+    wheel_peak_gain: 64.0
+  real_handoff:
+    landing_min_leg: -1.5
+    landing_pitch_rate: -1.5
+    air_wheel_excess: -1.0
+  collision_variant_note: "config.py 中另有一处将 collision=-9.0, nonwheel_clearance=-0.75（nominal 分支 collision=-1.0 且移除 nonwheel_clearance）"

@@ -109,7 +109,7 @@ def load_window(trace, lo, hi, name, dt=DT):
     return result
 
 
-def score(sample, trace, dt=DT):
+def score(sample, trace, dt=DT, *, tracking_tail_s=None):
     mean_ticks = tick(.02, dt)
     startup_ticks = tick(2., dt)
     expected = tick(sample['case']['duration'], dt) + 1
@@ -141,9 +141,10 @@ def score(sample, trace, dt=DT):
         result['failure_reasons'] = ['invalid_weight_or_flags']
         return result
     result.update(complete=True, observed_samples=expected, expected_samples=expected)
-    legacy = score_v1(sample, arrays, dt=dt)
+    legacy = score_v1(sample, arrays, dt=dt, tracking_tail_s=tracking_tail_s)
     # 沿用v1跟踪/停车公式，以规范tick时间选择同一测量段；不继承v1的联合否决。
-    tracking = legacy if np.array_equal(arrays['time'], canonical_time) else score_v1(sample, dict(arrays, time=canonical_time), dt=dt)
+    tracking = legacy if np.array_equal(arrays['time'], canonical_time) else score_v1(
+        sample, dict(arrays, time=canonical_time), dt=dt, tracking_tail_s=tracking_tail_s)
     result.update(segments=tracking['segments'], v1_diagnostic=legacy,
         numerical_failure=legacy['numerical_failure'], terminated=legacy['terminated'])
     if 'stop' in tracking:

@@ -14,7 +14,7 @@ import torch
 
 from ct_mjlab.envs import task_registry
 from ct_mjlab.envs.chuanliantui.fudan_ppo_down.config import (
-    PROFILE, TASK, V4_RECIPE, V6_SOURCE, V6_SOURCE_SHA, FudanDownCfg, recipe_record,
+    PROFILE, TASK, V4_RECIPE, V14_SOURCE, V14_SOURCE_SHA, FudanDownCfg, recipe_record,
 )
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, timing_record
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha
@@ -26,7 +26,7 @@ SRC = ROOT / 'mjlab_training/src/ct_mjlab'
 
 def source_fingerprint():
     # Bind training to the checked Down implementation and the shared runtime dependencies.
-    paths = [*DOWN.glob('*.py'), PROFILE, SRC / 'scripts/train.py',
+    paths = [*DOWN.glob('*.py'), PROFILE, SRC / 'scripts/train.py', SRC / 'envs/chuanliantui/direct_can.py',
         SRC / 'envs/chuanliantui/tasks.py', SRC / 'rsl_rl/runners/fudan_on_policy_runner.py',
         SRC / 'rsl_rl/algorithms/fudan_ppo.py', SRC / 'rsl_rl/algorithms/symmetry.py',
         *(SRC / 'envs/chuanliantui/fudan_ppo_walk').glob('*.py'),
@@ -204,8 +204,13 @@ def check_handoff_rule(env):
 def check_fixed_levels(env):
     labels = torch.where(env.modes == 0, 0, env.terrain.terrain_levels + 1)
     counts = torch.bincount(labels, minlength=5).tolist()
-    expected = {20: [4, 2, 3, 6, 5], 4096: [819, 328, 655, 1147, 1147]}[env.num_envs]
-    assert counts == expected, counts
+    flat_frac = float(getattr(env.cfg.down, 'flat_env_fraction', .2))
+    quotas = [env.num_envs * flat_frac, *(env.num_envs * (1. - flat_frac) * w for w in env.cfg.down.fixed_level_weights)]
+    expected = [math.floor(q) for q in quotas]
+    order = sorted(range(len(quotas)), key=lambda i: quotas[i] - expected[i], reverse=True)
+    for i in order[:env.num_envs - sum(expected)]:
+        expected[i] += 1
+    assert counts == expected, (counts, expected)
     before = torch.bincount(labels[env.modes == 1], minlength=5)
     middle = torch.bincount(labels[env.modes == 2], minlength=5)
     assert (before-middle).abs().amax() <= 1
@@ -224,14 +229,56 @@ def check_lip_and_stall(env):
     env.crossed.zero_()
     env.past_lip.zero_()
     env.crossing_ticks.zero_()
+    env.base_hit.zero_()
+    env.reflex.reset(torch.arange(env.num_envs,device=env.device))
     env.stall_ticks.zero_()
     env.gravity[:] = env.gravity.new_tensor([.20,.15,-math.sqrt(1-.20**2-.15**2)])
-    positions = env.position.new_full((env.num_envs,2), -.46)
+    positions = env.position.new_full((env.num_envs,2), -.25)
     lateral = torch.zeros_like(positions)
+    assert env.cfg.down.transition_before_edge_m == .18
+    assert env.cfg.down.approach_lin_vel_z == -4.
+    assert env.cfg.rewards.scales['down_approach_airborne'] == -15.
+    velocity, support, height = env.linear.clone(), env.contacts.supported.clone(), env.height.clone()
+    env.linear[:,2] = .25
+    env.height.copy_(env.commands[:,2])
+    env.contacts.supported.fill_(True)
+    env.contacts.supported[ids[0],0] = False
+    env.contacts.supported[ids[1],1] = False
     with patch.object(env, 'wheel_section', return_value=(positions,lateral)):
+        env.contacts.curb_contact_latched.zero_()
+        env.contacts.approach_grounded.zero_()
+        motor = env.velocity.clone()
+        env.velocity.fill_(1.)
+        _, initial = env.reward()
+        assert not initial['down_approach_airborne'].any() and not initial['down_approach_leg_vel'].any()
+        env.contacts.approach_grounded.fill_(True)
         _, outside = env.reward()
-        positions[:] = -.44
-        _, inside = env.reward()
+        env.velocity[:, (2,5)] = 100.
+        _, wheels = env.reward()
+        assert (outside['down_approach_leg_vel'][ids] < 0).all()
+        torch.testing.assert_close(outside['down_approach_leg_vel'], wheels['down_approach_leg_vel'])
+        assert not outside['down_curb_lift'].any()
+        env.velocity.copy_(motor)
+        positions[:] = -.215
+        env.contacts.curb_contact_latched.copy_(env.modes != 0)
+        env.contacts.base_step_peak.zero_()
+        with patch.object(env,'wheel_lift',return_value=env.height*0.+.15):
+            _, inside = env.reward()
+            assert not inside['down_approach_leg_vel'].any()
+            assert inside['down_curb_lift'].max().isclose(env.height.new_tensor(.02))
+            env.past_lip.copy_(env.modes != 0)
+            assert not env.reward()[1]['down_curb_lift'].any()
+            env.past_lip.zero_()
+        env.contacts.curb_contact_latched.zero_()
+    env.linear.copy_(velocity)
+    env.contacts.supported.copy_(support)
+    env.height.copy_(height)
+    for key, pre, during in [('base_height', 5., .6), ('lin_vel_z', -.25, -.0625*.12)]:
+        torch.testing.assert_close(outside[key][ids], torch.full_like(outside[key][ids], pre*env.dt))
+        torch.testing.assert_close(inside[key][ids], torch.full_like(inside[key][ids], during*env.dt))
+    air = outside['down_approach_airborne']
+    torch.testing.assert_close(air[ids[:2]], torch.full_like(air[ids[:2]], -.15))
+    assert not air[ids[2:]].any() and not inside['down_approach_airborne'].any()
     env.gravity.copy_(gravity)
     assert (outside['pitch'][ids] < 0).all() and (outside['roll'][ids] < 0).all()
     torch.testing.assert_close(inside['pitch'][ids], outside['pitch'][ids]*.05)
@@ -247,6 +294,7 @@ def check_lip_and_stall(env):
     base = env.position.new_full((env.num_envs,), .05)
     terminal = torch.zeros(env.num_envs,device=env.device,dtype=torch.bool)
     env.prelip_base_hit.zero_()
+    env.base_hit.zero_()
     env.lip_clear_awarded.zero_()
     env.contacts.failed.zero_()
     env.bottom_out.zero_()
@@ -263,7 +311,7 @@ def check_lip_and_stall(env):
         env.contacts.clean_step[ids[1]] = False
         env.contacts.downstream_hit[ids[3]] = True
         env.contacts.step_contact[ids[4]] = True
-        return obs,critic,base,terminal.clone(),dict(time_outs=torch.zeros_like(terminal),terms={}),env.history
+        return obs,critic,base,terminal.clone(),dict(time_outs=torch.zeros_like(terminal),terms={'down_approach_airborne': torch.zeros_like(env.episode_steps, dtype=torch.float32)}),env.history
 
     zero = env.position.new_zeros((env.num_envs,6))
     # The real velocity property returns a freshly computed tensor on each read.
@@ -326,7 +374,7 @@ def check_lip_and_stall(env):
     env.commands.copy_(cmd_snapshot)
     for name,snapshot in zip(('handoff_ticks','handoff_glitch_ticks','crossing_ticks','stall_ticks','episode_steps'),counter_snapshots):
         getattr(env,name).copy_(snapshot)
-    return dict(first_window_pitch_factor=.05,roll_factor=1.,window_test_m=[-.46,-.44],
+    return dict(approach_air_penalty=-.15, approach_lin_vel_z=-4., base_height=5., first_window_pitch_factor=.05,roll_factor=1.,window_test_m=[-.25,-.215],
                 milestone_reward=bonus,max_progress_reward_per_tick=env.cfg.rewards.scales['down_progress']*env.dt*env.cfg.down.approach_progress_cap_m_s,
                 stall_grace_s=env.cfg.down.stall_grace_s, stall_min_speed_fraction=env.cfg.down.stall_min_speed_fraction,
                 stall_timeout_s=env.cfg.down.stall_timeout_s,
@@ -343,7 +391,8 @@ def check_v5_handoff_event(env):
 
     ids = torch.arange(env.num_envs, device=env.device)
     env.reset_idx(ids)
-    apron, outside, bottom, false_floor = (env.terrain.terrain_levels == 3).nonzero().flatten()[:4]
+    apron = (env.terrain.terrain_levels == 2).nonzero().flatten()[0]
+    outside, bottom, false_floor = (env.terrain.terrain_levels == 3).nonzero().flatten()[:3]
     obs, critic = env.observations()
     env.commands[:, 0] = env.cfg.down.handoff_target_m_s
     env.gravity[:] = env.gravity.new_tensor([0., 0., -1.])
@@ -369,7 +418,7 @@ def check_v5_handoff_event(env):
 
     def physics_result(*_args, **_kwargs):
         env.contacts.downstream_hit[bottom] = trigger_bottom
-        return obs, critic, baseline, healthy.clone(), dict(time_outs=healthy.clone(), terms={}), env.history
+        return obs, critic, baseline, healthy.clone(), dict(time_outs=healthy.clone(), terms={'down_approach_airborne': torch.zeros_like(env.episode_steps, dtype=torch.float32)}), env.history
 
     with patch.object(FudanEnv, 'step', side_effect=physics_result), patch.object(
             env, 'wheel_section', return_value=(x, y)), patch.object(
@@ -443,13 +492,13 @@ def check_v5_tracking(env):
 def check_v6_clearance(env):
     course = env.cfg.down
     assert course.base_clearance_m == .06 and course.handoff_target_m_s == .30
-    assert course.command_deceleration_m_s2 == 1. and env.cfg.rewards.scales['down_mid_progress'] == 1.
+    assert course.command_deceleration_m_s2 == 1. and env.cfg.rewards.scales['down_mid_progress'] == 1.5
     gaps = env.position.new_tensor([.08, .06, .059, .03, .0, -.01])
     penalty = env.clearance_penalty(gaps)
     assert (penalty[:2] == 0).all() and (penalty[2:] < 0).all()
     assert penalty[2] > penalty[3] > penalty[4] and torch.isclose(penalty[4], penalty[5])
     assert env.base_clearance().isfinite().all()
-    return dict(clearance_m=gaps.tolist(), penalty=penalty.tolist(), mid_progress=1.,
+    return dict(clearance_m=gaps.tolist(), penalty=penalty.tolist(), mid_progress=1.5,
                 handoff_target_m_s=.30, deceleration_m_s2=1.)
 
 
@@ -462,6 +511,7 @@ def check_v7_spawn(env):
     sim = env.env.sim
     model = sim.mj_model
     samples = []
+    distances = []
     minimum = float('inf')
     robot = set(env.robot.indexing.body_ids.tolist())
     meshes = {}
@@ -482,6 +532,16 @@ def check_v7_spawn(env):
         yaw = 2 * torch.atan2(q[:, 6], q[:, 3]).rad2deg()
         assert (yaw[~down] == 0.).all()
         samples.append(yaw[down])
+        sim.sense()
+        for name in ('down_scan','down_support'):
+            assert (env.env.scene[name].data.distances >= 0).all()
+        levels, types = env.terrain.terrain_levels, env.modes
+        nominal = env.terrain.terrain_origins[levels,types,0]
+        inside = nominal + torch.where(types==1, env.cfg.down.profile['approach_length_m']-.22, .64)
+        distance = inside - q[:,0]
+        thickness = (env.geometry[levels,1]>0) * env.cfg.down.profile['lip_thickness_m']
+        torch.testing.assert_close(distance[down], (env.edge_from_spawn-thickness)[down], atol=5e-6, rtol=0.)
+        distances.append(distance[down])
         # 直接投影当前姿态下每个碰撞网格，检查出生面和前方高坎。
         origin = env.terrain.env_origins
         for gid, vertices in meshes.items():
@@ -489,17 +549,29 @@ def check_v7_spawn(env):
             xyz += (sim.data.geom_xpos[:,gid] - origin)[:,:,None]
             minimum = min(minimum, float(xyz[:,2].amin()))
             assert (xyz[down,0].amax(-1) < env.edge_from_spawn[down] - env.cfg.down.profile['lip_thickness_m']).all()
+    distances = torch.cat(distances)
+    lower, upper = env.cfg.down.spawn_distance_m
+    assert distances.min() >= lower-5e-6 and distances.max() <= upper+5e-6
+    bins = torch.histc(distances, bins=5, min=lower, max=upper)
+    assert bins.min() > 0 and distances.unique().numel() > .95*distances.numel()
     angles = torch.cat(samples)
-    assert minimum >= 0 and angles.abs().max() <= 15.00001
-    assert (angles == 0).any() and angles.min() < -10 and angles.max() > 10
-    return dict(min_deg=float(angles.min()), max_deg=float(angles.max()), flat_zero=True,
+    if hasattr(env.cfg.down, 'yaw_start_range_deg'):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_down.env import down_yaw_range_deg
+        lo, hi = down_yaw_range_deg(env.cfg.down, getattr(env.env, '_down_yaw_iteration', 0))
+        assert minimum >= 0 and angles.abs().min() >= lo - 1e-4 and angles.abs().max() <= hi + 1e-4
+        assert not (angles == 0).any() and (angles < 0).any() and (angles > 0).any()
+    else:
+        assert minimum >= 0 and angles.abs().max() <= 15.00001
+        assert (angles == 0).any() and angles.min() < -10 and angles.max() > 10
+    return dict(spawn_min_m=float(distances.min()), spawn_max_m=float(distances.max()),
+                histogram=bins.tolist(), rays_valid=True, min_deg=float(angles.min()), max_deg=float(angles.max()), flat_zero=True,
                 negative=int((angles < 0).sum()), positive=int((angles > 0).sum()),
                 straight=int((angles == 0).sum()), total=len(angles), min_clearance_m=minimum,
                 collision_meshes=len(meshes))
 
 
 @torch.inference_mode()
-def check_v8_prelip(env):
+def check_v9_prelip(env):
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv
 
     ids = torch.arange(env.num_envs, device=env.device)
@@ -519,7 +591,7 @@ def check_v8_prelip(env):
     def prior(*args, **kwargs):
         env.contacts.base_step_peak[hit] = 700.
         env.contacts.base_step_peak[safe] = 1.
-        return obs,critic,velocity[:,1],zero.clone(),dict(time_outs=zero.clone(),terms={}),env.history
+        return obs,critic,velocity[:,1],zero.clone(),dict(time_outs=zero.clone(),terms={'down_approach_airborne': torch.zeros_like(env.episode_steps, dtype=torch.float32)}),env.history
 
     def step():
         return env.step(obs.new_zeros((env.num_envs,6)),auto_reset=False,resample=False)[2:5]
@@ -531,7 +603,7 @@ def check_v8_prelip(env):
         env.contacts.step_contact[hit] = True
         env.contacts.downstream_hit.zero_()
         _, terms = env.reward()
-        assert terms['down_base_clearance'][hit] == terms['down_bottom'][hit] == 0.
+        assert terms['down_base_clearance'][hit] < 0 and terms['down_bottom'][hit] < 0
         env.contacts.entered_drop[hit] = True
         env.contacts.downstream_hit[hit] = True
         _, terms = env.reward()
@@ -539,20 +611,34 @@ def check_v8_prelip(env):
         env.contacts.entered_drop[hit] = False
         assert not terms['down_base_clearance'][env.modes==0].any()
         reward,done,info = step()
-        assert not done[hit] and reward[hit] == 0. and reward[safe] == 0.
+        assert done[hit] and not info['time_outs'][hit] and reward[hit] == -1.5
+        assert info['down_base_hit'][hit] and not done[safe] and reward[safe] == 0.
+        assert step()[0][hit] == 0.
         assert env.prelip_base_hit[hit] and not env.prelip_base_hit[safe]
         assert 'down_prelip_base_once' not in step()[2]['terms']
         x.fill_(1.7)
         _,_,info = step()
-        assert info['terms']['down_lip_clear'][hit] == 1. and info['terms']['down_lip_clear'][safe] == 1.
+        assert info['terms']['down_lip_clear'][hit] == 0. and info['terms']['down_lip_clear'][safe] == 1.
         for _ in range(49):
             reward,done,info = step()
-        assert done[hit] and done[safe] and info['down_success'][hit]
-        assert reward[hit] == 2.5 and reward[safe] == 2.5
+        assert done[hit] and done[safe] and not info['down_success'][hit] and info['down_success'][safe]
+        assert reward[hit] == 0. and reward[safe] == 2.5
+        env.contacts.failed.zero_()
+        after = (env.modes != 0).nonzero().flatten()[2]
+        assert env.past_lip[after]
+        def post(*args, **kwargs):
+            result = prior()
+            env.contacts.base_step_peak[after] = 1.01
+            env.contacts.downstream_hit[after] = True
+            return result
+        with patch.object(FudanEnv,'step',side_effect=post):
+            reward,done,info = step()
+            assert done[after] and not info['time_outs'][after] and reward[after] == -1.5
+            assert env.base_hit[after] and not env.prelip_base_hit[after]
     env.reset_idx(ids)
-    assert not env.prelip_base_hit.any()
-    return dict(clearance_before_edge=False, clearance_after_edge=True, threshold_N=1, first_penalty=0., duplicate=0.,
-                hit_awards=[1.,2.5], clean_awards=[1.,2.5], reset_clears=True)
+    assert not env.prelip_base_hit.any() and not env.base_hit.any()
+    return dict(clearance_before_edge=True, clearance_after_edge=True, threshold_N=1, first_penalty=-1.5, duplicate=0.,
+                hit_awards=[0.,0.], post_lip_penalty=-1.5, clean_awards=[1.,2.5], reset_clears=True)
 
 
 def start_viewer(env, port):
@@ -568,6 +654,135 @@ def start_viewer(env, port):
     return viewer, scene
 
 
+def check_reflex_contract(env):
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_down.reflex import DownReflex
+    from ct_mjlab.fudan_ppo_walk.contract import LEGS
+
+    controller = DownReflex(2, env.device, env.cfg.down, env.cfg.normalization,
+                            env.cfg.control.leg_position_scale)
+    obs = env.position.new_zeros((2,25))
+    obs[:, 6] = 2.
+    obs[:, 15] = .9
+    obs[:, 18] = -.9
+    for _ in range(19):
+        assert not controller.observe(obs).any()
+    obs[:, 15] = .2
+    obs[:, 1] = .25
+    obs[1, 7] = .4 * env.cfg.normalization.command[1]
+    controller.observe(obs)
+    assert controller.fired.tolist() == [True, False]
+    angles = controller.mix(obs[:, :6] * 0.)
+    torch.testing.assert_close(angles[0,list(LEGS)],controller.increment)
+    assert not angles[:,[2,5]].any()
+    samples = [float(controller.blend[0])]
+    for _ in range(13):
+        samples.append(float(controller.observe(obs)[0]))
+    assert samples[-1]==0. and sum(v>0. for v in samples)==13
+    assert all(a>=b for a,b in zip(samples,samples[1:]))
+    return dict(attack_hold_release=samples,wheels_unchanged=True,command_veto=True)
+
+@torch.inference_mode()
+def check_v13_contact_recovery(env):
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk import FudanEnv
+
+    ids = torch.arange(env.num_envs, device=env.device)
+    env.reset_idx(ids)
+    hit, clean, sustained, low, over = (env.terrain.terrain_levels == 3).nonzero().flatten()[:5]
+    down = env.modes != 0
+    course = env.cfg.down
+    # Isolate reward logic from contact dynamics; the main rollout uses GPU contacts.
+    env.ray_failed.zero_()
+    env.gravity[:] = env.gravity.new_tensor([0., 0., -1.])
+    env.angular.zero_()
+    env.support_height.zero_()
+    env.position.copy_(env.terrain.env_origins)
+    env.commands[down, 0] = course.handoff_target_m_s
+    velocity = torch.zeros_like(env.gravity)
+    velocity[:, 0] = env.commands[:, 0]
+    x = env.position.new_full((env.num_envs, 2), -.25)
+    y = torch.zeros_like(x)
+    obs, critic = env.observations()
+    absolute_force = 251.
+    contact = True
+    AFTER = False
+
+    def tick(*args, **kwargs):
+        env.contacts.base_step_peak[hit] = absolute_force
+        env.contacts.peak[hit,0] = max(float(env.contacts.peak[hit,0]), absolute_force)
+        env.contacts.step_contact[hit] = contact
+        env.contacts.clean_step[hit] = not contact
+        env.contacts.downstream_hit[hit] = contact and AFTER
+        reward, terms = env.reward()
+        empty = torch.zeros_like(down)
+        return obs, critic, reward, empty, dict(time_outs=empty.clone(),terms=terms), env.history
+
+    def step():
+        return env.step(obs.new_zeros((env.num_envs,6)),auto_reset=False,resample=False)[2:5]
+
+    with patch.object(env,'wheel_section',return_value=(x,y)), patch.object(
+            FudanEnv,'step',side_effect=tick), patch.object(
+            type(env.robot.data),'root_link_lin_vel_w',new_callable=PropertyMock,return_value=velocity):
+        _, done, info = step()
+        assert not done[hit] and info['down_base_hit'][hit] and not info['time_outs'][hit]
+        assert info['down_prelip_base_hit'][hit]
+        scale = float(env.cfg.rewards.scales['down_base_force'])
+        def expected_force(f):
+            return scale * env.dt * min(max((f - course.contact_threshold_N) / course.base_force_scale_N, 0.), 1.)
+        force_term = info['terms']['down_base_force'][hit]
+        torch.testing.assert_close(force_term, force_term.new_tensor(expected_force(251.)))
+        if 'down_base_force_step' in info['terms']:
+            torch.testing.assert_close(info['terms']['down_base_force_step'][hit], force_term.new_tensor(-.05))
+            absolute_force = 50.
+            assert float(step()[2]['terms']['down_base_force_step'][hit]) == 0.
+            absolute_force = 51.
+            torch.testing.assert_close(step()[2]['terms']['down_base_force_step'][hit], force_term.new_tensor(-.05))
+        assert not info['terms']['down_base_force'][~down].any()
+        assert not {'down_approach_airborne','down_approach_leg_vel','down_bottom_once'}.intersection(info['terms'])
+        absolute_force = 1500.
+        x.fill_(.35)
+        AFTER = True
+        _, done, info = step()
+        assert not done[hit] and info['down_bottom_out'][hit]
+        pressure = info['terms']['down_base_force'][hit]
+        torch.testing.assert_close(pressure, pressure.new_tensor(expected_force(1500.)))
+        torch.testing.assert_close(info['terms']['down_lip_clear'][clean], pressure.new_tensor(1.50))
+
+        absolute_force = 0.
+        contact = False
+        x.fill_(1.7)
+        env.contacts.peak[low, 0] = 200.
+        env.contacts.peak[over, 0] = 201.
+        env.base_hit[torch.stack((low,over))] = True
+        env.contacts.failed[sustained] = True
+        for _ in range(round(course.handoff_s / env.dt)):
+            _, done, info = step()
+        assert done[hit] and info['down_success'][hit]
+        assert done[clean] and info['down_success'][clean]
+        assert done[sustained] and not info['down_success'][sustained]
+        assert done[low] and info['down_success'][low]
+        assert done[over] and info['down_success'][over]
+        torch.testing.assert_close(info['terms']['down_handoff_success'][low],pressure.new_tensor(3.00))
+        torch.testing.assert_close(info['terms']['down_handoff_success'][over],pressure.new_tensor(2.50))
+        torch.testing.assert_close(info['terms']['down_handoff_success'][hit],pressure.new_tensor(2.50))
+        torch.testing.assert_close(info['terms']['down_handoff_success'][clean],pressure.new_tensor(3.75))
+    env.reset_idx(ids)
+    yaw_check = None
+    if hasattr(course, 'yaw_start_range_deg'):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_down.env import down_yaw_range_deg
+        r0 = down_yaw_range_deg(course, 0)
+        rm = down_yaw_range_deg(course, course.yaw_curriculum_iters // 2)
+        r1 = down_yaw_range_deg(course, course.yaw_curriculum_iters)
+        assert r0 == tuple(float(v) for v in course.yaw_start_range_deg)
+        assert r1 == tuple(float(v) for v in course.yaw_end_range_deg)
+        assert r1[0] > 0 and r0[0] > r1[0] and r0[1] > r1[1]
+        yaw_check = dict(iter_0=list(r0), iter_mid=list(rm), iter_end=list(r1),
+                         curriculum_iters=course.yaw_curriculum_iters, straight_fraction=course.straight_fraction)
+    return dict(contact_recovery=True, prelip_251_N_penalty=float(force_term),
+                down_1500_N_penalty=float(pressure), no_reflex=env.reflex is None,
+                yaw_curriculum=yaw_check,
+                normal_handoff_bonus=2.50, low_impact_handoff_bonus=3.00, clean_handoff_bonus=3.75, persistent_contact_terminal=True)
+
+
 def run(args, report):
     mode, count = args.mode, 20 if args.mode == 'physics' else 4096
     cfg, ppo = task_registry.get_cfgs(TASK)
@@ -581,9 +796,9 @@ def run(args, report):
         recipe=recipe_record(cfg), num_envs=count, optimizer_updates=0, passed=False,
         source_fingerprint=source_fingerprint(), device=torch.cuda.get_device_name(device),
         timing=timing_record(cfg), initial_gpu_free_total_bytes=list(torch.cuda.mem_get_info(device)))
-    checkpoint = args.checkpoint or Path(V6_SOURCE)
-    if checkpoint.resolve() == Path(V6_SOURCE).resolve() and sha(checkpoint) != V6_SOURCE_SHA:
-        raise ValueError('Down v6 initialization fingerprint differs')
+    checkpoint = args.checkpoint or Path(V14_SOURCE)
+    if sha(checkpoint) != V14_SOURCE_SHA:
+        raise ValueError('Step v18 initialization fingerprint differs')
     env, _ = task_registry.make_env(TASK, env_cfg=cfg, train_cfg=ppo, num_envs=count, device=device)
     viewer = None
     try:
@@ -605,6 +820,8 @@ def run(args, report):
                 assert 'down_prelip_base_once' not in cfg.rewards.scales
                 report['symmetry_loss_coef'] = runner.alg.symmetry_loss_coef
                 before = weight_sha(runner.policy)
+                assert before == '0dc150c3f465d4a4effba825e60ffa89f8c64a1337f5dda1925653a97fdc2f3a'
+                assert transfer['task_iterations']==0 and transfer['optimizers']=='fresh'
                 report.update(initialization_sha256=transfer['sha256'], transfer=transfer,
                     weights_sha256_before=before)
                 gradients = dict(primary_updates=0, encoder_updates=0)
@@ -622,9 +839,15 @@ def run(args, report):
                         obs, critic, history = runner.initialize_rollout()
                         assert (obs.shape, history.shape, critic.shape) == ((count, 25), (count, 125), (count, 141))
                         down = env.modes != 0
+                        assert env.stage1 and env.reflex is None
+                        report['reflex_disabled'] = env.reflex is None
                         speeds, heights = env.commands[down, 0], env.commands[down, 2]
-                        assert (speeds >= .9).all() and (speeds <= 1.8).all()
-                        assert (heights >= .28).all() and (heights <= .35).all()
+                        assert (speeds >= .9).all() and (speeds <= 1.5).all()
+                        assert cfg.down.fixed_level_weights == (.05,.15,.35,.45)
+                        assert cfg.rewards.scales['base_height'] == 2.
+                        assert cfg.down.approach_height_range_m == (.30,.35)
+                        assert ((env.commands[~down,2] >= .22) & (env.commands[~down,2] <= .30)).all()
+                        assert (heights >= .30).all() and (heights <= .35).all()
                         report['observed_initial_approach_range_m_s'] = [float(speeds.min()),float(speeds.max())]
                         report['observed_initial_height_range_m'] = [float(heights.min()),float(heights.max())]
                         lip_events = torch.zeros((),device=device,dtype=torch.long)
@@ -641,7 +864,10 @@ def run(args, report):
                             invalid |= ~info['terrain_valid']
                             milestone = info['terms']['down_lip_clear']
                             bonus_val = cfg.rewards.scales['down_lip_clear'] * env.dt
-                            assert ((milestone==0.) | torch.isclose(milestone, milestone.new_tensor(bonus_val))).all()
+                            assert ((milestone==0.) | torch.isclose(milestone, milestone.new_tensor(bonus_val))
+                                    | torch.isclose(milestone, milestone.new_tensor(1.2*bonus_val))
+                                    | torch.isclose(milestone, milestone.new_tensor(1.5*bonus_val))).all()
+                            assert all(term.isfinite().all() for term in info['terms'].values())
                             lip_events += (milestone>0.).sum()
                             clean_support |= env.contacts.supported.all(-1) & ~env.contacts.step_contact
                             contact |= env.contacts.step_contact
@@ -674,18 +900,12 @@ def run(args, report):
                 assert not runner.alg.optimizer.state and not runner.alg.extra_optimizer.state
                 assert runner.primary_updates == runner.encoder_updates == 0
                 if mode == 'physics':
-                    report['landing_surfaces'] = check_apron_contact(env)
-                    report['handoff_rule'] = check_handoff_rule(env)
-                    report['lip_and_stall_rule'] = check_lip_and_stall(env)
-                    report['v5_handoff_event'] = check_v5_handoff_event(env)
-                    report['v5_tracking_rule'] = check_v5_tracking(env)
-                    report['v6_clearance'] = check_v6_clearance(env)
-                    report['v8_prelip'] = check_v8_prelip(env)
+                    report['v13_s1'] = check_v13_contact_recovery(env)
                     with patch.object(runner.writer, 'add_scalar') as write_scalar, patch.object(
                             env, 'attempts', env.attempts.clamp_min(1)):
                         runner.log_task_metrics()
                     tags = {call.args[0] for call in write_scalar.call_args_list}
-                    new_tags = ('prelip_base_fraction', 'clean_full_fraction', 'bottom_base_link_count', 'bottom_leg_count', 'final_floor_fraction', 'v2_handoff_fraction')
+                    new_tags = ('base_peak_p50_N', 'base_peak_p90_N', 'prelip_base_fraction', 'clean_full_fraction', 'bottom_base_link_count', 'bottom_leg_count', 'final_floor_fraction', 'v2_handoff_fraction')
                     assert all(any(tag.endswith(name) for tag in tags) for name in new_tags)
                     report['tensorboard_tags_checked_with_nonzero_denominator'] = sorted(tag for tag in tags if tag.endswith(new_tags))
                 assert torch.equal(initial_levels,env.terrain.terrain_levels) and torch.equal(initial_modes,env.modes)

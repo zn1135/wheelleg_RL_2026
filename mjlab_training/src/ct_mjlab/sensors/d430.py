@@ -244,6 +244,7 @@ def make_d430_raycast_sensor_cfg(
     body_name: str = "base_link",
     entity: str = "robot",
     include_geom_groups: tuple[int, ...] = (0,),
+    debug_vis: bool = False,
 ):
     """构建可直接加入 SceneCfg.sensors 的 D430 RayCastSensorCfg。"""
     from mjlab.sensor import ObjRef, RayCastSensorCfg
@@ -259,6 +260,7 @@ def make_d430_raycast_sensor_cfg(
         max_distance=max_distance,
         exclude_parent_body=True,
         include_geom_groups=include_geom_groups,
+        debug_vis=debug_vis,
     )
 
 
@@ -379,6 +381,7 @@ class D430SensorCfg:
     apply_extrinsic_jitter: bool = True
     extrinsic_shift_px: tuple[int, int] = (2, 2)
     include_geom_groups: tuple[int, ...] = (0,)
+    debug_vis: bool = False
 
 
 class D430AsyncBuffer:

@@ -9,9 +9,11 @@ import numpy as np
 import torch
 from scipy.optimize import brentq
 from ct_mjlab.envs import task_registry
+from ct_mjlab.envs.chuanliantui.direct_can import NOISE, TIMING, source_config
 from ct_mjlab.envs.chuanliantui.model import load_model, solve_standing_joint_positions, closed_chain_residual
 from ct_mjlab.envs.chuanliantui.huananhu_poses import _front_kinematics
-from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import TASK, TUCK, EXTEND, configure_clean_contact, jump_config, recipe_record
+from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import (TASK, TUCK, EXTEND, ADDITIVE_PEAK_RECIPE,
+    SHORT_DELAY_ADDITIVE_PEAK_RECIPE, configure_clean_contact, jump_config, recipe_record)
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.train import PRELOAD_5200_SHA
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha
 from .scoring import check_scoring
@@ -48,6 +50,7 @@ def check_real_handoff(env):
     env.reset_idx(ids)
     a = env.action
     legacy = a.legacy_wheel_overlay
+    direct = bool(env.disturbance_config.direct_can)
     shared_hip = a.hip_torque_response_enabled
     delay = a.hip_torque_delays_ms if shared_hip else a.hip_delay
     tau = a.hip_torque_time_constants_ms if shared_hip else a.hip_tau
@@ -62,19 +65,25 @@ def check_real_handoff(env):
                                    env.nominal_wheel_armature*env.wheel_armature_scale)
     else:
         low, high = env.disturbance_config.action_delay_ms
-        assert min(profile['action_ms']) >= low and max(profile['action_ms']) <= high and len(set(profile['action_ms'])) > 1
+        assert min(profile['action_ms']) >= low and max(profile['action_ms']) <= high
+        assert set(profile['action_ms'])=={5} if direct else len(set(profile['action_ms']))>1
         assert a.wheel_motor.rolloff is not None and a.wheel_motor.interpolate_delay
-    assert min(profile['sensor_ms']) >= 0 and max(profile['sensor_ms']) <= 5 and len(set(profile['sensor_ms'])) > 1
+    if direct:
+        assert a.delay_legs and set(profile['sensor_ms'])=={5}
+        profile['feedback_ms'] = a.disturbances.ages.tolist()
+    else:
+        assert min(profile['sensor_ms']) >= 0 and max(profile['sensor_ms']) <= 5 and len(set(profile['sensor_ms'])) > 1
     if shared_hip:
         assert not a.hip_delay.any() and not a.hip_tau.any()
         for values, bounds in ((delay,a.cfg.hip_torque_delay_ms),(tau,a.cfg.hip_torque_tau_ms)):
             for group, (lo,hi) in enumerate(bounds):
                 part = values[:,a._hip_response_groups==group]
-                assert part.min()>=lo and part.max()<=hi and part.unique().numel()>1
+                assert part.min()>=lo and part.max()<=hi
+                assert part.unique().numel()>1 if lo!=hi else part.eq(lo).all()
     else:
         for values in (delay,tau):
             assert values.min()>=4 and values.max()<=12 and values.unique().numel()>1
-    assert env.cfg.normalization.noise_scales == (
+    assert env.cfg.normalization.noise_scales == (NOISE if direct else
         [.035]*3+[.015]*3+[0.]*3+[.008]*4+[.04]*4+[.03]*2+[0.]*6)
 
     counts = torch.zeros(4,device=env.device,dtype=torch.long)
@@ -136,20 +145,26 @@ def check_real_handoff(env):
     assert torch.equal(fifo[:,1],other_fifo) and torch.equal(a.applied_hip[1],other_hip)
 
     env.reset_idx(ids)
-    action_steps = [0,5] if legacy else [10,15] if shared_hip else [5,10]
+    action_steps = [5,5] if direct else [0,5] if legacy else [10,15] if shared_hip else [5,10]
     a.disturbances.action_steps[:2] = a.hip_delay.new_tensor(action_steps)
-    a.disturbances.sensor_steps[:6] = torch.arange(6,device=env.device)
+    if not direct:
+        a.disturbances.sensor_steps[:6] = torch.arange(6,device=env.device)
     for step in range(6):
         a.disturbances.sample(env.history.new_full((env.num_envs,16),float(step)))
-    torch.testing.assert_close(a.disturbances.observed()[:6,0],
-                               torch.arange(5,-1,-1,device=env.device,dtype=env.history.dtype))
+    if direct:
+        ages = a.disturbances.ages[:,[0]*6+[1,2,3,4,1,2,5,3,4,6]]
+        torch.testing.assert_close(a.disturbances.observed(),(5-ages).float())
+    else:
+        torch.testing.assert_close(a.disturbances.observed()[:6,0],
+                                   torch.arange(5,-1,-1,device=env.device,dtype=env.history.dtype))
     a._pd_tick = 0
     a.process_actions(torch.ones_like(a.raw_action))
     adopted = a.nominal_positions[:2,legs]
     for step in range(action_steps[-1] + 1):
         a.apply_actions()
         for i, delay in enumerate(action_steps):
-            torch.testing.assert_close(a.adopted_hip_target[i],adopted[i]+(.5 if shared_hip or step>=delay else 0.))
+            now = (shared_hip and not direct) or step>=delay
+            torch.testing.assert_close(a.adopted_hip_target[i],adopted[i]+(.5 if now else 0.))
 
     landing = env.landing
     landing.buffer.fill_(36)
@@ -334,19 +349,44 @@ def clean_contact_fixture(env):
                 checks=['transient_contact', 'bounded_body_count', 'reward_gate', 'supported_clearance', 'free_flight'])
 
 
+def check_short_delay(env):
+    action = env.action
+    delays = action.hip_torque_delays_ms
+    assert action.hip_torque_response_enabled and delays.is_cuda and delays.shape == (20,4)
+    assert str(env.env.sim.wp_data.qpos.device) == str(delays.device)
+    assert action._hip_response_groups.tolist() == [0,1,0,1]
+    torch.testing.assert_close(action._hip_torque_ticks + action._hip_torque_fraction, delays)
+    assert action._effort_limits[action._leg_action_ids].eq(40.).all()
+    assert action._effort_limits[action._wheel_action_ids].eq(3.9).all()
+    result = dict(motor_order=['LF','LB','RF','RB'], hip_torque_delays_ms=delays.tolist())
+    for group, name, lo, hi in ((0,'front',3.,9.5),(1,'rear',7.,14.)):
+        samples = delays[:,action._hip_response_groups==group]
+        if action.cfg.disturbances.direct_can:
+            assert action.delay_legs and samples.eq(TIMING['hip_torque_delay_ms'][group]).all()
+        else:
+            assert ((samples >= lo) & (samples <= hi)).all()
+        result[name] = dict(min_ms=samples.min().item(), max_ms=samples.max().item(),
+                            worlds_below_old_min=int((samples < lo+2.).any(1).sum()))
+    assert result['front']['worlds_below_old_min'] or result['rear']['worlds_below_old_min']
+    return result
+
+
 def run(output, video, landing=False, resume=None, stop_sink=False, preload=False, peak=False, peak_additive=False,
-        sensor_dr=False, real_handoff=False, dr_scale=1., clean_contact=False):
+        sensor_dr=False, real_handoff=False, dr_scale=1., clean_contact=False, short_delay=False):
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
+    if short_delay and (sensor_dr or real_handoff or clean_contact):
+        raise ValueError('Short-delay precheck changes only the additive-peak hip delay bounds')
     if real_handoff and (resume is None or sha(resume)!=PRELOAD_5200_SHA):
         raise ValueError('Real-handoff migration precheck expects the frozen preload 5200 checkpoint')
     output.mkdir(parents=True, exist_ok=False)
     geometry = leg_geometry()
     negative = check_scoring()
     torch.manual_seed(1)
+    peak_additive = peak_additive or short_delay
     preload = preload or peak or peak_additive or sensor_dr or real_handoff
     landing = landing or stop_sink or preload
     cfg = jump_config(landing=landing,stop_sink=stop_sink,preload=preload,peak=peak,peak_additive=peak_additive,
-                      sensor_dr=sensor_dr,real_handoff=real_handoff,real_plant_training=True)
+                      sensor_dr=sensor_dr,real_handoff=real_handoff,real_plant_training=True,short_delay=short_delay)
     configure_dr_scale(cfg,dr_scale)
     configure_clean_contact(cfg,clean_contact)
     peak = peak or peak_additive
@@ -364,6 +404,24 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
             if resume:
                 source = torch.load(resume,map_location='cpu',weights_only=False)
                 assert all(same_state(before[k],source[k]) for k in inherited)
+            if short_delay:
+                assert recipe['version'] == SHORT_DELAY_ADDITIVE_PEAK_RECIPE and before['jump_config'] == recipe
+                # 保存刚恢复的状态，避免预检本身推进的物理时钟及随机数混入接口样本。
+                copyfile(Path(tmp)/'before.pt',output/'interface-test.pt')
+                if resume:
+                    original = source['jump_config']
+                    assert original['version'] == source['jump_recipe'] == ADDITIVE_PEAK_RECIPE
+                    expected = recipe_record(source_config(cfg, source))
+                    if 'direct_can' in original['domain_rand']:
+                        assert expected == dict(original,version=SHORT_DELAY_ADDITIVE_PEAK_RECIPE)
+                    else:
+                        assert original['domain_rand']['hip_torque_delay_ms'] == [[5.,9.5],[9.,14.]]
+                        assert expected == dict(original,version=SHORT_DELAY_ADDITIVE_PEAK_RECIPE,
+                            domain_rand=dict(original['domain_rand'],hip_torque_delay_ms=[[3.,9.5],[7.,14.]]))
+                    assert before['policy_steps'] == source['policy_steps']
+                    copyfile(Path(tmp)/'restore_report.json',output/'restore_report.json')
+                    migration = json.loads((output/'restore_report.json').read_text())['jump_recipe_migration']
+                    assert migration['short_delay_from_additive_peak']
             if real_handoff:
                 assert source['jump_config']==recipe_record(jump_config(preload=True, legacy_plant=True))
                 assert before['speed_limit']==3. and runner.alg.learning_rate==source['optimizer_state_dict']['param_groups'][0]['lr']
@@ -380,6 +438,11 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
             early_counts = {name:0 for name in ('landing_min_leg','landing_pitch_rate','air_wheel_excess')}
             early_ranges = {name:[0.,0.] for name in early_counts}
             def check_step(done, terms):
+                if short_delay:
+                    sim = env.env.sim
+                    assert not sim.wp_data.overflow.numpy().any()
+                    assert all(torch.isfinite(t).all() for t in (sim.data.qpos,sim.data.qvel,sim.data.ctrl,
+                        sim.data.actuator_force,obs,critic,history,actions,*terms.values()))
                 if not real_handoff:
                     return
                 sim = env.env.sim
@@ -401,6 +464,8 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
                     early_ranges[name][0] = min(early_ranges[name][0],value.min().item())
             with torch.inference_mode():
                 obs, critic, history = runner.initialize_rollout()
+                if short_delay:
+                    delay_proof = check_short_delay(env)
                 frames = [env.env.sim.data.qpos.cpu().numpy().copy()]
                 for i in range(48):
                     actions = runner.alg.act(obs, history, critic)
@@ -433,7 +498,7 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
                 if landing:
                     for i in range(152):
                         actions,_ = runner.policy.act_inference(obs,history)
-                        obs, _, reward, done, info, history = env.step(actions)
+                        obs, critic, reward, done, info, history = env.step(actions)
                         assert torch.isfinite(reward).all()
                         check_step(done,info['terms'])
                         for name in active_landing:
@@ -460,18 +525,18 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
             losses = runner.alg.update()
             assert np.isfinite(losses).all() and attempts == dict(primary_updates=20,encoder_updates=20)
             assert all(torch.equal(initial[k],v) for k,v in runner.policy.state_dict().items())
-            if real_handoff or (clean_proof and resume):
+            if real_handoff or short_delay or (clean_proof and resume):
                 # Adaptive KL scheduling runs even with Adam.step blocked by the probe.
                 groups = before['optimizer_state_dict']['param_groups']
                 for group,saved_group in zip(runner.alg.optimizer.param_groups,groups,strict=True):
                     group['lr'] = saved_group['lr']
                 runner.alg.learning_rate = groups[0]['lr']
 
-            runner.save('interface-test.pt')
-            saved = torch.load(Path(tmp)/'interface-test.pt',map_location='cpu',weights_only=False)
+            probe_path = runner.save('after-probe.pt' if short_delay else 'interface-test.pt')
+            saved = torch.load(probe_path,map_location='cpu',weights_only=False)
             assert saved['task']==TASK and saved['jump_recipe']==recipe['version']
             from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.train import load_jump_policy
-            loaded, _ = load_jump_policy(Path(tmp)/'interface-test.pt',device=env.device)
+            loaded, _ = load_jump_policy(probe_path,device=env.device)
             assert all(torch.equal(v,initial[k]) for k,v in loaded.state_dict().items())
             for key in ('optimizer_state_dict','encoder_optimizer_state_dict'):
                 assert same_state(saved[key]['state'],before[key]['state'])
@@ -479,6 +544,17 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
                     assert same_state(saved[key],source[key])
             assert saved['primary_updates']==before['primary_updates']
             assert saved['encoder_updates']==before['encoder_updates']
+            if short_delay:
+                # 预检后再次核对完整优化器参数组及四个学习计数，不只比较网络权重。
+                counters = ('iterations','transitions','primary_updates','encoder_updates')
+                assert all(same_state(saved[k],before[k]) for k in (*counters,'model_state_dict',
+                           'optimizer_state_dict','encoder_optimizer_state_dict'))
+                assert saved['policy_steps'] == before['policy_steps'] + 201
+                test, reloaded = load_jump_policy(output/'interface-test.pt',device='cpu')
+                assert same_state(reloaded,before) and same_state(test.state_dict(),before['model_state_dict'])
+                if resume:
+                    legacy, original_saved = load_jump_policy(resume,device='cpu')
+                    assert same_state(original_saved,source) and same_state(legacy.state_dict(),test.state_dict())
             runner.writer.close()
             if video:
                 render(env.env.sim.mj_model,frames,output/'precheck-20.mp4',grid=True)
@@ -491,18 +567,29 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
                 video='precheck-20.mp4' if video else None)
             if clean_proof:
                 proof.update(clean_contact=clean_proof, restored_learning_state_fields=list(inherited) if resume else [])
+            if short_delay:
+                proof.update(short_delay=delay_proof,finite_states=True,capacity_overflows=0,
+                    interface_checkpoint='interface-test.pt',interface_sha256=sha(output/'interface-test.pt'),
+                    optimizer_states_unchanged=True,learning_counters={k:saved[k] for k in counters},
+                    policy_steps_before=before['policy_steps'],policy_steps_after=saved['policy_steps'],
+                    interface_roundtrip_verified=True,legacy_v6_reload_verified=bool(resume),
+                    restored_learning_state_fields=[*inherited,'policy_steps'] if resume else [])
+                if resume:
+                    proof.update(jump_recipe_migration=migration,
+                        config_diff=['version','domain_rand.hip_torque_delay_ms'])
             if peak:
                 proof.update(peak_reward_samples=peak_samples, highest_landed_peak_m=env.highest_landed_peak.item())
             if sensor_dr:
                 assert env.disturbance_config.sensor_delay is True
-                assert list(env.disturbance_config.sensor_delay_ms) == [0.0, 5.0]
+                assert list(env.disturbance_config.sensor_delay_ms) == [5.0, 5.0]
                 assert env.disturbance_config.action_delay is True
-                steps = env.action.disturbances.sensor_steps.cpu().tolist()
-                assert min(steps) >= 0 and max(steps) <= 5 and len(set(steps)) >= 2, steps
+                steps = env.action.disturbances.ages.cpu().tolist()
+                assert all(len(r)==7 and min(r)>=0 and max(r)<=5 for r in steps)
+                assert len(set(map(tuple,steps)))>=2
                 assert cfg.domain_rand.kp_range == [0.85, 1.15]
                 assert cfg.domain_rand.kd_range == [0.85, 1.15]
                 assert cfg.domain_rand.motor_strength_range == [0.85, 1.15]
-                assert cfg.normalization.noise_scales == [.15] + [.075]*5 + [0.]*3 + [.03]*4 + [.1125]*6 + [0.]*6
+                assert cfg.normalization.noise_scales == [x*dr_scale for x in NOISE]
                 proof.update(sensor_delay_steps=steps, disturbances=env.disturbance_config.record())
             if real_handoff:
                 assert all(early_counts.values()),early_counts
@@ -511,12 +598,12 @@ def run(output, video, landing=False, resume=None, stop_sink=False, preload=Fals
                     restored_learning_state_fields=list(inherited),restored_learning_rate=runner.alg.learning_rate,
                     restored_checkpoint_lr=source['optimizer_state_dict']['param_groups'][0]['lr'],
                     restored_high_speed_limit_m_s=before['speed_limit'], legacy_preload_identity_verified=True)
-                if video:
-                    import imageio.v2 as imageio
-                    with imageio.get_reader(output/'precheck-20.mp4') as reader:
-                        decoded = sum(1 for _ in reader)
-                    assert decoded==len(frames)
-                    proof['decoded_video_frames'] = decoded
+            if video and (real_handoff or short_delay):
+                import imageio.v2 as imageio
+                with imageio.get_reader(output/'precheck-20.mp4') as reader:
+                    decoded = sum(1 for _ in reader)
+                assert decoded==len(frames)
+                proof['decoded_video_frames'] = decoded
             (output/'precheck.json').write_text(json.dumps(proof,indent=2)+'\n')
             print(json.dumps(proof))
     finally:
@@ -532,6 +619,7 @@ if __name__ == '__main__':
     parser.add_argument('--jump-preload',action='store_true')
     parser.add_argument('--jump-peak',action='store_true')
     parser.add_argument('--jump-peak-additive',action='store_true')
+    parser.add_argument('--jump-peak-additive-short-delay',action='store_true')
     parser.add_argument('--jump-sensor-dr',action='store_true')
     parser.add_argument('--jump-stop-sink',action='store_true')
     parser.add_argument('--jump-real-handoff',action='store_true')
@@ -544,4 +632,4 @@ if __name__ == '__main__':
     else:
         run(args.output,args.video,args.jump_landing,args.resume,args.jump_stop_sink,args.jump_preload,
             args.jump_peak,args.jump_peak_additive,args.jump_sensor_dr,args.jump_real_handoff,args.dr_scale,
-            args.jump_clean_contact)
+            args.jump_clean_contact,short_delay=args.jump_peak_additive_short_delay)

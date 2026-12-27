@@ -3,6 +3,8 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import Fuda
 from .model import standing_motor_positions
 
 TASK = "2027_wheelleg_walk"
+TASK_04 = "2027_wheelleg_04_walk"
+TASKS = (TASK, TASK_04)
 
 
 class WheellegCfg:
@@ -18,20 +20,24 @@ class WheellegCfg:
         self.commands.parking_heights = [.24, .26, .28]
         self.control.nominal_leg_positions = standing_motor_positions()
         self.control.max_wheel_velocity = 58.4
+        # Both 2027 assemblies use direct wheel torque, independent of the Fudan wheel fit.
+        self.sim.wheel_model = "mechanical"
         self.domain_rand.nominal_offset_range = [-.02, .02]
         # 隔离旧车动作/传感器延迟改动，保留2027原默认延迟范围。
         self.domain_rand.delay_ms_range = [6., 14.]
         self.domain_rand.sensor_delay_ms_range = [2., 2.]
+        # The shared recipe imports this helper inside the rewards class.
+        vars(self.rewards).pop("load_reward_scales", None)
         self.rewards.scales["nominal_state"] = -1.
         self.inference.checkpoint = None
         self.inference.checkpoint_sha256 = None
 
 
 class WheellegCfgPPO:
-    def __init__(self):
+    def __init__(self, task=TASK):
         self.__dict__.update(vars(FudanWalkCfgPPO()))
         self.seed = 1
-        self.experiment_name = TASK
+        self.experiment_name = task
         self.run_name = ""
         self.algorithm.symmetry_loss_coef = 0.0
 

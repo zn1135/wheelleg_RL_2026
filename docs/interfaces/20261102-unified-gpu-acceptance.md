@@ -1,5 +1,9 @@
 # 统一GPU验收 v1
 
+2026-12-26 起，日常检查采用[窗口同参数流程](../commands/mjlab-playback.md)。`play --checkpoint <模型> --output <新目录>` 直接对窗口记录评分，`accept --checkpoint <模型> --output <新目录>` 先在后台运行同一工况。两者完成单工况评分后必须复位并打开实时试用窗口。已有录制用 `play --checkpoint <原模型> --match-recording <录制目录>` 核对参数并试用。用 `play --recording` 只能复看原始轨迹。指定 `--recording` 的离线复算和完整协议继续保留。
+
+连续演示的切换间隔较短，单列每段最后一秒的运动门槛、双轮承重和高度，整段检查接触和终止。报告中的 `window_passed` 限于当前工况。自动报告中 `final_acceptance=pending_user_trial` 表示仍需用户亲自试用并确认。只做离线诊断、放视频、打开但无法操作的窗口，均不能记为试用通过。下文的完整协议、2 秒响应和 5 秒测量规则不变，不把短动作当作 987 例结果。
+
 用户2026-11-02确认：各task统一GPU、流程、报告和通用运动门槛；起立能力单列。标准标识`wheelleg-unified-gpu-acceptance-v1`，覆盖SuperMimic、BC、SMP及复旦行走；Isaac历史任务在自身GPU环境验证，不与mjlab混用Python或权重。
 
 ## 唯一运动门槛
@@ -25,7 +29,7 @@
 
 ## 统一入口
 
-仓库根目录执行；只读已有记录，不推进物理或网络：
+以下命令在仓库根目录运行，只读已有记录，不推进物理或网络。
 
 ```bash
 scripts/mjlab.sh accept --task fudan_ppo_walk --recording <GPU录制目录> --output <新验收目录>

@@ -10,7 +10,8 @@ from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import sect
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.wheel_physics import FITTED_G1_SYMMETRIC, record as wheel_record
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_record, from_task_config
 from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
-from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, SYSID_RECIPES, WALK4400_SHA, recipe_record
+from ct_mjlab.envs.chuanliantui.direct_can import source_config
+from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import TASK, SYSID_RECIPES, WALK4400_SHA, UPSTAIRS3_RECIPES, recipe_record
 
 
 def validate_source(saved, cfg, *, allow_legacy_initialization=False):
@@ -21,12 +22,14 @@ def validate_source(saved, cfg, *, allow_legacy_initialization=False):
                        and saved['physical_wheel_model'] == wheel_record('mechanical'))
     if saved['physical_wheel_model'] != wheel_record(cfg.sim.wheel_model) and not legacy_transfer:
         raise ValueError('Initialization wheel physics differs')
-    source_delays, target_delays = from_record(saved['disturbances']), from_task_config(cfg)
+    source_delays = from_record(saved['disturbances'])
+    target_delays = from_task_config(source_config(cfg, saved) if allow_legacy_initialization else cfg)
     if legacy_transfer:
         source_delays = replace(source_delays, action_delay_ms=target_delays.action_delay_ms,
                                 sensor_delay_ms=target_delays.sensor_delay_ms)
     scale = getattr(cfg, 'dr_scale', 1.)
-    if not legacy_transfer and allow_legacy_initialization and scale != 1. and saved.get('dr_scale') == 1.:
+    if (not legacy_transfer and not source_delays.direct_can and allow_legacy_initialization
+            and scale != 1. and saved.get('dr_scale') == 1.):
         source_delays = replace(source_delays,
             action_delay_ms=tuple(x * scale for x in source_delays.action_delay_ms),
             sensor_delay_ms=tuple(x * scale for x in source_delays.sensor_delay_ms))
@@ -119,7 +122,7 @@ class StepRunner(FudanRunner):
 
     def load(self, path, **kwargs):
         saved = torch.load(path, map_location='cpu', weights_only=False)
-        if saved.get('task') != TASK or saved.get('training_recipe') != recipe_record(self.env.cfg):
+        if saved.get('task') != TASK or saved.get('training_recipe') != recipe_record(source_config(self.env.cfg, saved)):
             raise ValueError('Step resume requires the identical saved training recipe')
         result = super().load(path, **kwargs)
         self.transfer = saved.get('transfer')
@@ -133,6 +136,14 @@ class StepRunner(FudanRunner):
         return result
 
     def log_task_metrics(self):
+        if self.env.cfg.step.version in UPSTAIRS3_RECIPES:
+            if not self.env.cfg.step.curriculum:
+                return
+            terrain = self.env.terrain
+            up = terrain.terrain_types < self.env.cfg.step.columns//2
+            for name, mask in (('up', up), ('down', ~up)):
+                self.writer.add_scalar(f'Terrain/{name}_level', terrain.terrain_levels[mask].float().mean(), self.iteration)
+            return
         if self.flat_teacher is not None:
             self.writer.add_scalar('Flat/reference_action_loss',self.flat_preservation_last,self.iteration)
         rows, self.env.episode_rows = self.env.episode_rows, []

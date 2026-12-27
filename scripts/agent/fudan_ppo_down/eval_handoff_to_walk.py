@@ -16,7 +16,7 @@ import numpy as np
 import torch
 import warp as wp
 
-from ct_mjlab.envs.chuanliantui.fudan_ppo_down.config import FudanDownCfg, RECIPE, V4_RECIPE, V5_RECIPE, V6_RECIPE, V7_RECIPE, V4_SOURCE, V4_SOURCE_SHA
+from ct_mjlab.envs.chuanliantui.fudan_ppo_down.config import FudanDownCfg, RECIPE, V4_RECIPE, V5_RECIPE, V6_RECIPE, V7_RECIPE, V8_RECIPE, V9_RECIPE, V10_RECIPE, V11_RECIPE, V12_RECIPE, V13_S1_RECIPE, V4_SOURCE, V4_SOURCE_SHA
 from ct_mjlab.envs.chuanliantui.fudan_ppo_down.env import DownEnv
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import timing_record
@@ -117,7 +117,7 @@ class LandingProbe:
         wx, wy = env.wheel_section()
         past = (wx > self.wheel_edge(wy) + .015) & (wy.abs() <= self.half_width)
         clean = (self.active & past.all(-1) & top_floor.all(-1) & ~env.contacts.side_contact &
-                 ~self.contacts_seen[:, 1] & ~env.ray_failed)
+                 ~(env.contacts.step_contact if env.stage1 else self.contacts_seen[:, 1]) & ~env.ray_failed)
         new_landing = clean & (self.first_on_floor_tick == 0)
         self.first_on_floor_x.copy_(torch.where(new_landing[:, None], wx, self.first_on_floor_x))
         self.first_on_floor_tick.copy_(torch.where(new_landing, self.substep, self.first_on_floor_tick))
@@ -258,6 +258,7 @@ def rollout(cfg, down, walk, resets, cases, mode, device, *, retain_frames=False
                 if tick == 50:
                     obs[:, 6:9] = env.commands * scale
                 applied = env.commands.clone()
+                env.observe_reflex(obs,history,enabled=probe.active & ~walking)
                 action, _ = down.act_inference(obs, history)
                 if walking.any():
                     action[walking], _ = walk.act_inference(obs[walking], history[walking])
@@ -311,7 +312,7 @@ def rollout(cfg, down, walk, resets, cases, mode, device, *, retain_frames=False
                         ready = (floor & conditions['upright'] & conditions['vertical_speed'] &
                                  (probe.floor_streak >= round(SMOKE_SETTLE_TICKS * POLICY_DT / PHYSICS_DT)))
                     switch = (probe.active & ready & (switch_tick == 0) & (tick+1 <= DOWN_LIMIT)
-                              & ~done & ~probe.contacts_seen[:, 1])
+                              & ~done & (~probe.contacts_seen[:, 1] | env.stage1))
                     height_at_switch[switch] = applied[switch, 2]
                     switch_tick = torch.where(switch, tick+1, switch_tick)
 
@@ -365,7 +366,7 @@ def rollout(cfg, down, walk, resets, cases, mode, device, *, retain_frames=False
                        switch_tick=int(switch_tick[i]), queue_verified=bool(verified_switch[i]),
                        max_formal_window_ticks=int(best_gate[i]), stop_tick=int(stop_tick[i]),
                        first_nonwheel_contact=first_contact, impact=impact,
-                       bottom_out=bool(steps['downstream_hit'].any()),
+                       bottom_out=bool(steps['downstream_hit'].any()), stage1=env.stage1,
                        floor_landing_time_s=(landing_tick * PHYSICS_DT - POLICY_DT) if landing_tick else None,
                        floor_landing_tick_ms=landing_tick, floor_landing_wheel_x_m=landing_x,
                        floor_landing_from_second_edge_m=(min(landing_x) - float(probe.depth[i, 0]))
@@ -471,14 +472,14 @@ def walk_score(row, trace):
         max_wheel_x_m=float(trace['wheel_x'][walk].max()),
         shared_criteria=verdict)
     row['passed'] = bool(verdict['passed'] and posture_ok and ground_ok and command_ok and row['queue_verified']
-                         and row['first_edge_tick'] and row['second_edge_tick'] and row['impact'] is None)
+                         and row['first_edge_tick'] and row['second_edge_tick'] and (row['impact'] is None or row.get('stage1', False)))
 
 
 def counts(rows):
     def total(key):
         return sum(bool(row[key]) for row in rows)
     n = len(rows)
-    landed = sum(row['floor_landing_tick_ms'] > 0 and row['impact'] is None for row in rows)
+    landed = sum(row['floor_landing_tick_ms'] > 0 and (row['impact'] is None or row.get('stage1', False)) for row in rows)
     result = dict(cases=n, first_edge=total('first_edge_tick'), second_edge=total('second_edge_tick'),
                   downstream_bottom_out=total('bottom_out'), any_nonwheel_contact=total('first_nonwheel_contact'),
                   v2_gate=total('historical_v2_tick'), clean_floor_landing=landed, clean_floor_landing_rate=landed/n)
@@ -617,7 +618,7 @@ def main():
 
     down, down_saved, down_audit = frozen(args.down_checkpoint, DOWN_SHA if is_v4 else None, args.device)
     recipe = down_saved.get('training_recipe', {}).get('down', {}).get('version')
-    if recipe not in (RECIPE, V4_RECIPE, V5_RECIPE, V6_RECIPE, V7_RECIPE):
+    if recipe not in (RECIPE, V4_RECIPE, V5_RECIPE, V6_RECIPE, V7_RECIPE, V8_RECIPE, V9_RECIPE, V10_RECIPE, V11_RECIPE, V12_RECIPE, V13_S1_RECIPE):
         raise ValueError(f'Unsupported Down evaluation recipe: {recipe}')
     cfg = FudanDownCfg(recipe=recipe)
     # Preserve v4's warm-up distribution and 8 s historical comparison horizon.

@@ -1,12 +1,15 @@
 """Bounded 2027 training through the standard mjlab task entry."""
+import hashlib
 import json
 from pathlib import Path
+import shutil
 import time
 
 from ct_mjlab.utils.task_registry import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot
-from .config import TASK, apply_low_randomization, config_record
-from .runner import robot_record
+from .config import apply_low_randomization, config_record
+from .model import ROOT
+from .runner import asset_roots, robot_record
 
 
 def train(args):
@@ -23,9 +26,9 @@ def train(args):
     if args.precheck is None:
         raise ValueError("Supply --precheck from scripts.agent.wheelleg_2027.check")
     proof = json.loads(args.precheck.read_text())
-    if not proof.get("passed") or proof.get("task") != TASK or proof.get("robot") != robot_record():
+    if not proof.get("passed") or proof.get("task") != args.task or proof.get("robot") != robot_record(args.task):
         raise ValueError("The physical precheck does not match the current 2027 asset")
-    cfg, ppo = task_registry.get_cfgs(TASK)
+    cfg, ppo = task_registry.get_cfgs(args.task)
     low_randomization = getattr(args, "low_randomization", False)
     restore_randomization = getattr(args, "restore_randomization", False)
     if restore_randomization and (args.resume is None or low_randomization):
@@ -40,21 +43,25 @@ def train(args):
     output.mkdir(parents=True, exist_ok=False)
     env = None
     try:
-        env, _ = task_registry.make_env(TASK, env_cfg=cfg, train_cfg=ppo,
+        env, _ = task_registry.make_env(args.task, env_cfg=cfg, train_cfg=ppo,
             num_envs=args.num_envs, seed=ppo.seed, device=args.device)
-        runner, _ = task_registry.make_alg_runner(env, TASK, train_cfg=ppo,
+        runner, _ = task_registry.make_alg_runner(env, args.task, train_cfg=ppo,
             log_dir=output, device=args.device, resume=args.resume,
             resume_options={"restore_randomization": True} if restore_randomization else None)
         snapshot(output)
-        asset_root = Path(__file__).resolve().parents[5] / "resources/robots/2027_wheelleg"
-        import shutil
-        shutil.copytree(asset_root, output / "source/resources/robots/2027_wheelleg")
         hashes_file = output / "source_sha256.json"
         hashes = json.loads(hashes_file.read_text())
-        import hashlib
-        for path in asset_root.rglob("*"):
-            if path.is_file():
-                hashes[str(path.relative_to(asset_root.parents[2]))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for asset_root in asset_roots(args.task):
+            shutil.copytree(asset_root, output / "source/resources/robots" / asset_root.name)
+            for path in asset_root.rglob("*"):
+                if path.is_file():
+                    hashes[str(path.relative_to(asset_root.parents[2]))] = hashlib.sha256(path.read_bytes()).hexdigest()
+        for filename in ("common.yaml", "fudan_ppo_walk.yaml"):
+            path = ROOT / "mjlab_training/configs/rewards" / filename
+            target = output / "source" / path.relative_to(ROOT)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target)
+            hashes[str(path.relative_to(ROOT))] = hashlib.sha256(path.read_bytes()).hexdigest()
         hashes_file.write_text(json.dumps(hashes, indent=2) + "\n")
         report = runner.learn_until(float("inf"), max_iterations=runner.iteration + args.iterations) if args.iterations is not None else runner.learn_until(args.deadline)
         report["configuration"] = config_record(cfg)

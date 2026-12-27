@@ -34,7 +34,20 @@ def design(stage, chosen, candidate=None):
         _, spawn, speed, height = case
         rows.append(dict(group=group, down=down, walk=walk, mode=mode, spawn=spawn, speed=speed,
                          height=height, mu=mu, yaw=yaw, delay=delay, noise=noise, sign=sign, y=y))
-    if stage == 'screen':
+    if stage in ('zero_base','curb','stage1'):
+        speeds = (.9,1.2,1.5) if stage=='stage1' else (.9,1.1,1.3) if stage=='curb' else (1.2,1.5,1.8)
+        heights = (.30,.35) if stage=='stage1' else (.33,.35)
+        for level, spawn, speed, height in product((1,2,3), (1,2), speeds, heights):
+            angles = (0,-10,10) if level == 3 else (0,)
+            friction = (.8,.5,1.1) if level == 3 else (.8,)
+            for yaw,mu in product(angles,friction):
+                add('zero_base', candidate, 4400, 'A', (level,spawn,speed,height), mu, yaw)
+                rows[-1]['level'] = level
+        if stage=='curb':
+            for spawn,height in product((1,2),(.33,.35)):
+                add('extrapolation',candidate,4400,'A',(3,spawn,1.5,height))
+                rows[-1]['level']=3
+    elif stage == 'screen':
         for group,cases in [('fixed',base.FIXED), ('core',base.CORE)]:
             for case in cases:
                 add(group,candidate,4400,'A',case)
@@ -78,10 +91,11 @@ def wheel_stats(data):
                 peak_gap_mm=(1000*gap.max(0)).tolist())
 
 
-def score(row, trace, load):
+def score(row, trace, load, *, allow_approach_contact=False):
     switch = row['switch']
     failures = []
-    for flag in ('base_hit','leg_hit','fall','lane_exit','field_exit','invalid','slope_contact','over_length'):
+    contact_flags = ('post_switch_nonwheel',) if allow_approach_contact else ('base_hit','leg_hit')
+    for flag in (*contact_flags,'fall','lane_exit','field_exit','invalid','slope_contact','over_length'):
         if row[flag]:
             failures.append(flag)
     if not switch:
@@ -138,7 +152,10 @@ def prepare(env, rows, arena):
     sim.model.geom_friction[...,0] = mu[:,None]
     assert torch.allclose(sim.model.geom_friction[...,0],mu[:,None].expand_as(sim.model.geom_friction[...,0]))
     env.env.cfg.auto_reset = False
-    env.terrain.terrain_levels.fill_(3)
+    if 'level' in rows[0]:
+        env.terrain.terrain_levels.copy_(tensor('level'))
+    else:
+        env.terrain.terrain_levels.fill_(3)
     env.terrain.terrain_types.copy_(tensor('spawn'))
     env.randomized = bool(tensor('noise').any())
     env.noise_mask = tensor('noise')
@@ -178,8 +195,69 @@ class ArenaDownEnv(base.DownEnv):
             self.ray_failed[ids] = missing[ids]
 
 
+def approach_metrics(row, samples, start_height):
+    # 从出生开始包含 10 ms 热步及 500 ms 站稳期；同时单列发车后的表现。
+    limit = (row['stop']+1)*10
+    x, z, left, right, contact = samples[:limit].T
+    reached = np.flatnonzero(x >= -.18)
+    end = int(reached[0]) if reached.size else len(x)
+    touch = np.flatnonzero(contact)
+    row.update(approach_ms=end, approach_reached=bool(reached.size),
+               lip_contact_ms=int(touch[0])+1 if touch.size else None,
+               window_ms=end+1 if reached.size else None)
+    for prefix, start in (('approach',0), ('moving',510)):
+        h = np.r_[start_height if not start else z[start-1], z[start:end]]
+        missing = (left[start:end]==0) | (right[start:end]==0)
+        both = (left[start:end]==0) & (right[start:end]==0)
+        row[prefix+'_height_pp_mm'] = float(np.ptp(h)*1000)
+        row[prefix+'_air_ms'] = int(missing.sum())
+        row[prefix+'_both_ms'] = int(both.sum())
+        row[prefix+'_both_events'] = int((both & ~np.r_[False,both][:-1]).sum())
+        stable = bool(reached.size and end>start and not both.any())
+        row[prefix+'_stable'] = stable
+        for key in ('first','second','landed','pass'):
+            row[prefix+'_'+key] = stable and row['zero_'+key]
+    row['uninterrupted_pass'] = row['approach_pass'] and not row['approach_air_ms']
+
+
+def stage1_shape(row, approach, pose, recovered_tick, floor_tick):
+    horizon = (row['stop']+1)*10
+    x, z, left, right, _ = approach[:horizon].T
+    q = pose[:horizon]
+    movement_ms = min(510,len(z)-1)
+    approach_end = min((row['lip_contact_ms'] or row['position_window_ms'] or horizon)-1,len(z)-1)
+    if approach_end >= movement_ms:
+        h = z[movement_ms:approach_end+1]
+        wheels = q[movement_ms:approach_end+1,15]
+        row.update(s1_approach_height_pp_mm=float(np.ptp(h)*1000.),
+                   s1_approach_body_lift_mm=float((h.max()-h[0])*1000.),
+                   s1_approach_dual_wheel_lift_mm=float((wheels.max()-wheels[0])*1000.),
+                   s1_approach_dual_unload_ms=int(((left[movement_ms:approach_end+1]==0)&
+                                                   (right[movement_ms:approach_end+1]==0)).sum()))
+    drop = np.flatnonzero(x>0.)
+    row.update(s1_fall_roll_deg=None,s1_fall_pitch_deg=None,s1_recovery_s=None,
+               s1_final_support_to_balance_s=None,s1_wheel_stagger_ms=None)
+    if drop.size:
+        # Tick/time conversion matches the initial 10 ms zero-action step.
+        finish = min((recovered_tick+1)*10,horizon) if recovered_tick else horizon
+        seg = q[int(drop[0]):finish,11:13]
+        if len(seg):
+            row['s1_fall_roll_deg'],row['s1_fall_pitch_deg']=np.abs(seg).max(0).tolist()
+    if row['second'] and recovered_tick:
+        row['s1_recovery_s']=max(0,recovered_tick-row['second'])*.01
+    if floor_tick and recovered_tick:
+        row['s1_final_support_to_balance_s']=max(0,recovered_tick-floor_tick)*.01
+    crosses=[np.flatnonzero(q[:,i]>.015) for i in (13,14)]
+    if all(a.size for a in crosses):
+        row['s1_wheel_stagger_ms']=abs(int(crosses[0][0])-int(crosses[1][0]))
+
+
 @torch.inference_mode()
 def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
+    stage1_test = stage == 'stage1'
+    curb_test = stage in ('curb','stage1')
+    if curb_test:
+        stage = 'zero_base'
     torch.manual_seed(1)
     dr = stage=='dr'
     audit = stage=='ray_audit'
@@ -187,7 +265,8 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
     cfg.env.episode_length_s = 12.
     cfg.down.approach_speed_min_m_s = .35
     cfg.down.approach_height_range_m = (.24,.35)
-    cfg.down.stall_timeout_s = 0.
+    if stage != 'zero_base':
+        cfg.down.stall_timeout_s = 0.
     cfg.commands.velocity_initial = cfg.commands.velocity_max = 1.3
     delay = max(r['delay'] for r in rows)
     disturbance = replace(base.from_task_config(cfg),action_delay_ms=(delay,delay),sensor_delay_ms=(2.,2.))
@@ -205,9 +284,27 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
         fifo = env.action.disturbances
         indices = {i:ids[torch.tensor([i in (r['down'],r['walk']) for r in rows],device=env.device)] for i in models}
         speed,height = env.commands.new_tensor([(r['speed'],r['height']) for r in rows]).T
+        recovery_tick = torch.zeros_like(ids)
+        floor_tick = torch.zeros_like(ids)
+        final_supported = torch.zeros_like(active)
+        post_switch_nonwheel = torch.zeros_like(active)
         ramp = active.new_tensor([r['mode']=='B' for r in rows])
         switch,stop,first,second,best = (torch.zeros_like(ids) for _ in range(5))
-        flags = {k:torch.zeros_like(active) for k in ('base_hit','leg_hit','bottom','fall','lane_exit','field_exit','invalid','slope_contact','terminal','prelip_contact')}
+        flags = {k:torch.zeros_like(active) for k in ('base_hit','leg_hit','bottom','fall','lane_exit','field_exit','invalid','slope_contact','terminal','prelip_contact','approach_stall')}
+        if stage == 'zero_base':
+            if curb_test:
+                extra = speed.new_empty((11510,n,16 if stage1_test else 11))
+                hip_v = torch.as_tensor(env.action._motor_v_adr,device=env.device)[list(LEGS)]
+                hip_q = torch.as_tensor(env.action._motor_q_adr,device=env.device)[list(LEGS)]
+            tolerance = .010 if curb_test else .005
+            birth_z = sim.data.qpos[:,2].cpu().numpy().copy()
+            approach_samples = speed.new_empty((11510,n,5))
+            inner = probe.origin[:,0] - cfg.down.profile['lip_thickness_m']
+            deck = env.terrain.env_origins[:,2]
+        first_reflex = torch.zeros_like(ids)
+        reflex_count = torch.zeros_like(ids)
+        first_base_ms = torch.zeros_like(ids)
+        full_peak = torch.zeros_like(speed)
         pre_peak = torch.zeros_like(speed)
         scan_missing = torch.zeros_like(ids)
         scan_ticks = torch.zeros_like(ids)
@@ -228,6 +325,31 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
             nonlocal sub
             force = probe.update(step)
             contact = env.contacts
+            if stage == 'zero_base':
+                wheels = probe.wheels.data
+                # 只认载荷 >1 N 且接触位置落在凸坎侧面或顶面的轮地接触。
+                lip = ((wheels.found>0) & (wheels.force.norm(dim=-1)>1.)
+                       & (wheels.pos[...,0]>=inner[:,None]-tolerance)
+                       & (wheels.pos[...,0]<=probe.origin[:,0,None]+tolerance)
+                       & (wheels.pos[...,2]>deck[:,None]+.001)).any(-1)
+                front = env.wheel_section()[0].amax(-1)
+                if curb_test:
+                    wx,_ = env.wheel_section()
+                    wheel_world = sim.data.xpos[:,env.wheel_ids]
+                    data = (env.window_open(wx)[:,None], sim.data.qpos[:,:1],
+                            sim.data.qvel[:,hip_v],sim.data.qpos[:,hip_q],
+                            (wheel_world-sim.data.xanchor[:,env.hip_ids]).norm(dim=-1).mean(1,keepdim=True)*1000)
+                    if stage1_test:
+                        w,a,b,c = sim.data.qpos[:,3:7].unbind(1)
+                        roll = torch.atan2(2*(w*a+b*c),1.-2*(a*a+b*b)).rad2deg()
+                        pitch = (2*(w*b-c*a)).clamp(-1.,1.).asin().rad2deg()
+                        data += (roll[:,None],pitch[:,None],wx,wheel_world[:,:,2].amin(1,keepdim=True))
+                    extra[(tick+1)*10+sub] = torch.cat(data,1)
+                approach_samples[(tick+1)*10+sub] = torch.stack(
+                    (front,sim.data.qpos[:,2],*contact.supported.unbind(1),lip),1)
+            new_base = active & (full_peak <= 1.) & (contact.base_step_peak > 1.)
+            first_base_ms.masked_fill_(new_base, tick*10+sub+1)
+            full_peak.copy_(torch.where(active,torch.maximum(full_peak,contact.base_step_peak),full_peak))
             pre_peak.copy_(torch.where(active & ~env.past_lip,
                                         torch.maximum(pre_peak,contact.base_step_peak),pre_peak))
             flags['prelip_contact'] |= active & ~contact.entered_drop & (force>1.)
@@ -265,12 +387,15 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
 
         record = False
         with patch.object(env.contacts,'update',capture), patch.object(env,'reset_idx',forbid_reset):
+            if stage == 'zero_base':
+                env.commands[:,:2] = 0.
+                env.commands[:,2] = height
             obs,_,_,done,_,history=env.step(env.position.new_zeros((n,6)),auto_reset=False)
             assert not done.any()
             env.commands[:,:2]=0.
             env.commands[:,2]=height
             for tick in range(1150):
-                if arena and not audit and tick%2==0:
+                if (arena or stage=='zero_base') and not audit and tick%2==0:
                     frames.append(sim.data.qpos.cpu().numpy().copy())
                 walk = active & (switch>0)
                 elapsed = tick-switch
@@ -282,6 +407,8 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
                 if tick==50:
                     env.commands[:,0]=speed
                     obs[:,6:9]=env.commands*scale
+                    if stage == 'zero_base':
+                        history[:,-19:-16] = obs[:,6:9]
                 if walk.any():
                     a = (elapsed/50.).clamp(0.,1.)
                     target = start_v+(.45-start_v)*a
@@ -289,6 +416,7 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
                     env.commands[walk,2]=(height-(height-.30).clamp_min(0)*a.square()*(3.-2.*a))[walk]
                     obs[walk,6:9]=env.commands[walk]*scale
                     history[walk,-19:-16]=obs[walk,6:9]
+                env.observe_reflex(obs,history,enabled=active & ~walk)
                 actions=obs.new_zeros((n,6))
                 for key,model in models.items():
                     batch=indices[key]
@@ -298,25 +426,51 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
                         actions[batch]=model.act_inference(obs[batch],history[batch])[0]
                 prior=history[:,25:].clone()
                 probe.floor_ticks.zero_()
+                if stage1_test:
+                    prior_velocity = env.robot.data.root_link_lin_vel_w.clone()
                 obs,_,_,done,info,history=env.step(actions.masked_fill(~active[:,None],0.),auto_reset=False)
                 assert sub==10 and torch.equal(history[:,:100],prior)
+                if env.reflex is not None:
+                    fired = active & info['down_reflex_fired']
+                    first_reflex.masked_fill_(fired & (first_reflex==0), (tick+1)*10)
+                    reflex_count += fired.long()
+                if recipe in (base.V9_RECIPE, base.V10_RECIPE, base.V11_RECIPE, base.V12_RECIPE):
+                    hit = active & (full_peak > 1.)
+                    assert torch.equal(hit, active & info['down_base_hit'])
+                    assert not (hit & (~done | info['time_outs'] | info['down_success'])).any()
                 if tick%20==0:
                     friction()
                 wx,wy=env.wheel_section()
-                max_x=torch.where(active,torch.maximum(max_x,wx.amax(-1)-.8),max_x)
+                offset = (wx - probe.wheel_edge(wy)).amax(-1) if stage1_test else wx.amax(-1)-probe.depth[:,0]
+                max_x=torch.where(active,torch.maximum(max_x,offset),max_x)
                 first=torch.where(active & (first==0) & (wx>.015).all(-1),tick+1,first)
                 second=torch.where(active & (second==0) & (wx>probe.wheel_edge(wy)+.015).all(-1),tick+1,second)
                 if arena:
                     arrived = active & info['down_on_final_floor'] & (probe.first_on_floor_tick==0)
                     probe.first_on_floor_tick[arrived] = (tick+1)*10
+                if stage1_test:
+                    supported = active & info['down_on_final_floor']
+                    final_supported |= supported
+                    floor_tick.masked_fill_(supported & (floor_tick==0),tick+1)
+                    vel = env.robot.data.root_link_lin_vel_w
+                    acceleration = ((vel[:,:2] - prior_velocity[:,:2]) / env.dt).norm(dim=-1)
+                    balanced = active & info['down_on_final_floor']
+                    for allowed in env.handoff_conditions(vel,acceleration,cfg.down).values():
+                        balanced &= allowed
+                    recovery_tick.masked_fill_(balanced & (recovery_tick==0),tick+1)
+                    post_switch_nonwheel |= walk & env.contacts.step_contact
                 success=info['down_success']
                 done=done & ~success
                 gate=active & ~walk & success & (tick<800)
-                assert not (gate & (~info['down_on_final_floor'] | (second==0) | info['down_bottom_out'])).any()
+                illegal = ~info['down_on_final_floor'] | (second==0)
+                if not env.stage1:
+                    illegal |= info['down_bottom_out']
+                assert not (gate & illegal).any()
                 best=torch.where(active & ~walk,torch.maximum(best,info['down_handoff_ticks']),best)
                 switch[gate]=tick+1
                 start_v[gate]=env.robot.data.root_link_lin_vel_w[gate,0]
-                switch_x[gate]=wx.amax(-1)[gate]-.8
+                switch_x[gate]=wx.amax(-1)[gate]-probe.depth[gate,0]
+                flags['approach_stall'] |= active & info['down_approach_stall']
                 flags['bottom'] |= active & info['down_bottom_out']
                 flags['fall'] |= active & (env.gravity[:,2]>cfg.env.terminal_gravity_z)
                 if arena:
@@ -342,7 +496,7 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
                 pitch=env.gravity[:,0].clamp(-1.,1.).asin().rad2deg()
                 roll=torch.atan2(-env.gravity[:,1],-env.gravity[:,2]).rad2deg()
                 trace.append(torch.stack((env.linear[:,0],roll,pitch,env.contacts.step_speed_peak,env.angular[:,2],
-                                          wx.amax(-1)-.8,walk,obs[:,6]/scale[0],env.position[:,1],env.position[:,2]),-1))
+                                          wx.amax(-1)-probe.depth[:,0],walk,obs[:,6]/scale[0],env.position[:,1],env.position[:,2]),-1))
                 ended=active & (done | ((switch==0)&(tick>=799)) | (walk & (elapsed+1>=length)))
                 stop[ended]=tick+1
                 active &= ~ended
@@ -355,6 +509,12 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
         traces=torch.stack(trace).cpu().numpy()
         assert np.isfinite(traces).all()
         loads=load.cpu().numpy()
+        if stage == 'zero_base':
+            if curb_test:
+                extra = extra[:(tick+2)*10].cpu().numpy()
+                assert np.isfinite(extra).all()
+            approach_samples = approach_samples[:(tick+2)*10].cpu().numpy()
+            assert np.isfinite(approach_samples).all()
         for i,row in enumerate(rows):
             row.update({k:bool(v[i]) for k,v in flags.items()})
             row.update(prelip_base_hit=bool(pre_peak[i]>1.),prelip_base_peak_N=float(pre_peak[i]),
@@ -367,9 +527,42 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
             sample=traces[:row['stop'],i]
             row['peak_roll_pitch']=np.abs(sample[:,1:3]).max(0).tolist()
             row['final_x']=float(sample[-1,5])
-            score(row,sample,loads[i])
+            if stage1_test:
+                row['landed'] = bool(final_supported[i])
+                row['recovered'] = bool(recovery_tick[i])
+                row['post_switch_nonwheel'] = bool(post_switch_nonwheel[i])
+            score(row,sample,loads[i],allow_approach_contact=stage1_test)
             row['clean_full'] = row['landed'] and not row['prelip_base_hit']
             row['clean_pass'] = row['passed'] and not row['prelip_base_hit']
+            if stage == 'zero_base':
+                clean = bool(full_peak[i] <= 1.)
+                row.update(base_peak_N=float(full_peak[i]), first_base_ms=int(first_base_ms[i]), zero_base=clean,
+                           zero_first=clean and bool(row['first']), zero_second=clean and bool(row['second']),
+                           zero_landed=clean and row['landed'], zero_pass=clean and row['passed'])
+                approach_metrics(row, approach_samples[:,i], birth_z[i])
+                if curb_test:
+                    row['reflex_ms'] = int(first_reflex[i]) or None
+                    row['reflex_count'] = int(reflex_count[i])
+                    # A separate 1 ms label for physical retraction, with no controller dependency.
+                    touch = row['lip_contact_ms']
+                    horizon = (row['stop']+1)*10
+                    row['shorten100_mm'] = (float(extra[touch-1,i,10]-extra[touch:touch+100,i,10].min())
+                                            if touch and touch+100<=horizon else None)
+                    row['position_window_ms'] = row['window_ms']
+                    opened = np.flatnonzero(extra[:(row['stop']+1)*10,i,0])
+                    row['window_ms'] = int(opened[0])+1 if opened.size else None
+                if stage1_test:
+                    strict_clean = clean and not row['bottom']
+                    for field in ('first','second','landed','pass'):
+                        row['zero_'+field] &= strict_clean
+                    row['zero_recovered'] = strict_clean and row['recovered']
+                    row['zero_switch'] = strict_clean and bool(row['switch'])
+                    stage1_shape(row,approach_samples[:,i],extra[:,i],int(recovery_tick[i]),int(floor_tick[i]))
+                if not clean:
+                    row['zero_failure'] = 'base_over_1N'
+                    if recipe in (base.V9_RECIPE, base.V10_RECIPE, base.V11_RECIPE, base.V12_RECIPE):
+                        assert row['stop'] == (row['first_base_ms']+9)//10 and not row['passed']
+                        row['reasons'].append('base_over_1N')
             row['recipe'] = recipe
             if dr:
                 data=env.env._fudan_parameters
@@ -378,9 +571,13 @@ def run(stage, rows, models, contract, arena=None, recipe=base.V6_RECIPE):
                                hip_friction=sim.model.dof_frictionloss[i,hip].tolist(),
                                spring_bias=env.action._spring_force_bias[i].tolist())
         save=dict(trace=traces, load=loads)
-        if arena and not audit:
+        if stage == 'zero_base':
+            if curb_test:
+                save['curb'] = extra
+            save.update(approach=approach_samples, birth_z=birth_z)
+        if (arena or stage=='zero_base') and not audit:
             save['poses']=np.asarray(frames)
-            mujoco.mj_saveModel(sim.mj_model,str(OUT/'arena.mjb'),None)
+            mujoco.mj_saveModel(sim.mj_model,str(OUT/(stage+'.mjb')),None)
         if audit:
             return dict(misses=missing,diagnostic_ticks=tick+1)
         np.savez_compressed(OUT/(stage+'.npz'),**save)
@@ -544,7 +741,7 @@ def render_arena(rows):
     chosen=[best,second]
     if failures:
         chosen.append(max(failures,key=lambda r:(r['fall'],r['base_hit'],r['second']>0,abs(r['yaw']))))
-    if rows[0].get('recipe') in (base.V7_RECIPE,base.RECIPE):
+    if rows[0].get('recipe') in (base.V7_RECIPE,base.V8_RECIPE,base.V9_RECIPE,base.V10_RECIPE,base.V11_RECIPE,base.V12_RECIPE,base.V13_S1_RECIPE,base.RECIPE):
         chosen=[max((r for r in rows if r['yaw']==angle),
                     key=lambda r:(r['passed'],r.get('practical_pass',False),bool(r['switch']),
                                   r['landed'],r['best_ticks'],r['stop']))
@@ -573,7 +770,7 @@ def render_arena(rows):
                     if k>=count-25:
                         pen.rectangle((10,490,940,532),fill=(20,25,35))
                         outcome = ' / '.join(row['reasons']) or 'GPU stop criteria met'
-                        if row.get('recipe') == base.RECIPE:
+                        if row.get('recipe') == base.V8_RECIPE:
                             if row['research_pass']:
                                 outcome = '0.05 + 0.12 PASS'
                             elif row['practical_pass']:
@@ -703,7 +900,7 @@ def report():
 def main():
     global OUT
     parser=argparse.ArgumentParser()
-    parser.add_argument('stage',choices=('nominal','stress','dr','arena','render','report','ray_audit','screen'))
+    parser.add_argument('stage',choices=('nominal','stress','dr','arena','render','report','ray_audit','screen','zero_base','curb','stage1'))
     parser.add_argument('--walk',type=int,default=5000)
     parser.add_argument('--down',type=int,default=1000)
     parser.add_argument('--checkpoint',type=Path)
@@ -729,11 +926,11 @@ def main():
         metadata=torch.load(args.checkpoint,map_location='cpu',weights_only=False)
         candidate=metadata['iterations']
         recipe=metadata['training_recipe']['down']['version']
-        assert metadata['task']=='fudan_ppo_down' and recipe in (base.V6_RECIPE,base.V7_RECIPE,base.RECIPE)
+        assert metadata['task']=='fudan_ppo_down' and recipe in (base.V6_RECIPE,base.V7_RECIPE,base.V8_RECIPE,base.V9_RECIPE,base.V10_RECIPE,base.V11_RECIPE,base.V12_RECIPE,base.V13_S1_RECIPE,base.RECIPE)
         assert not metadata['partial_update'] and 0<candidate<=1000
         FILES[candidate]=(args.checkpoint,base.sha(args.checkpoint))
-    if stage=='screen' and not candidate:
-        parser.error('screen requires --checkpoint')
+    if stage in ('screen','zero_base','curb','stage1') and not candidate:
+        parser.error('screen and zero_base require --checkpoint')
     rows=design(stage,(candidate or args.down,args.walk) if stage in ('arena','ray_audit') else args.walk,candidate)
     models,audits={},{}
     contract=None

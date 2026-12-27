@@ -1,5 +1,11 @@
 # 构建与验证
 
+[仿真和验收](../commands/mjlab-playback.md)统一通过 `scripts/mjlab.sh`。用 `play --checkpoint` 加 `--output` 边看边评分，或用 `accept --checkpoint` 先评分。验收必须打开同参数的实时窗口让用户试用。已有记录用 `play --checkpoint <模型> --match-recording <目录>` 重开试用。原轨迹复看和复算分别用 `play --recording` 和 `accept --recording`，用户试用另行确认。起立单列，完整任务仍按[统一 GPU 标准](../interfaces/20261102-unified-gpu-acceptance.md)。
+
+接口检查用 `PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python -m scripts.agent.check_playback --smp-prior <配套先验> --output <新目录>`，只验证 BC、SMP、旧版 SuperMimic、Up 的构造、复位、指令和前向，不产生学习更新或行为通过结论。
+
+已有窗口记录按[复核步骤](../commands/mjlab-playback.md#交付前复核)执行 `scripts.agent.motion.check_window`。检查读取录制的机器人质量、物理步长、延迟、指令和轨迹，并复算评分。若有配套报告和视频，核对模型、初态、逐样本结果、轨迹校验值、视频帧数与时长。历史版本的源码一致性仍由原检查单独验证。
+
 6838的11Hz机身力矩短扰：`PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_walk.probe_roll_burst_6838 prepare/worker/report/render/verify --output <目录>`分步调用；prepare默认.25/.5/1N·m，可显式`--amplitudes 2 5 10`，后续读取plan。只有worker做GPU物理，逐1ms体轴力矩/积分后端口核验，撤后3秒真gyro/姿态/轮载/零速判据独立于共同尾窗评分；不训练、不访问硬件，不把外扰恢复当实机自激复现。原采集器物理回调默认None、零外载守卫保持。[结果与边界](../../artifacts/fudan_ppo_walk/20261125-roll-burst6838-02/README.md)。
 
 实机落地/力矩余量分析使用 `PYTHONPATH=mjlab_training/src:. mjlab_training/.venv/bin/python -m scripts.agent.fudan_ppo_jump.analyze_real_landing_power --archive <完整阶段ZIP> --alignment <视频对齐result.json> --poses <已验证displayed-poses.npz> --output <新目录>`，核控制/反馈请求配对、恒矩部分窗口能量、轮底相对高差与落地支撑时序。高度换算仅使用视频较早离地边界前的同路径余量，质量为模型示例，上报扭矩未经独立标定；0动力学积分/0学习。[结果](../../artifacts/fudan_ppo_jump/20261125-real-landing-height-01/README.md)。

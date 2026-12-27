@@ -1,8 +1,9 @@
 """Train a registered mjlab task (same flow as wheel_legged_gym/scripts/train.py)."""
 from dataclasses import asdict
+import math
 from pathlib import Path
 
-from ct_mjlab.envs import task_registry
+from ct_mjlab.envs import WHEELLEG_TASKS, task_registry
 from ct_mjlab.utils.helpers import get_args
 
 
@@ -45,9 +46,17 @@ def training_viewer(env, port):
 
 
 def train(args):
+    if getattr(args, 'walk_short_stop', False) and not getattr(args, 'walk_demo', False):
+        raise ValueError('--walk-short-stop requires --walk-demo')
+    if getattr(args, 'walk_demo', False) and args.task != 'fudan_ppo_walk':
+        raise ValueError('--walk-demo requires --task fudan_ppo_walk')
+    if getattr(args, 'walk_height_range', None) is not None and args.task != 'fudan_ppo_walk':
+        raise ValueError('--walk-height-range requires --task fudan_ppo_walk')
+    if getattr(args, 'walk_fudan_rewards', False) and args.task != 'fudan_ppo_walk':
+        raise ValueError('--walk-fudan-rewards requires --task fudan_ppo_walk')
     if getattr(args, 'jump_clean_contact', False) and args.task != 'fudan_ppo_jump':
         raise ValueError('--jump-clean-contact applies only to fudan_ppo_jump')
-    if args.task == "2027_wheelleg_walk":
+    if args.task in WHEELLEG_TASKS:
         from importlib import import_module
         return import_module("ct_mjlab.envs.2027_wheelleg.train").train(args)
     if getattr(args, 'critic_height_scan', False) and args.task != 'fudan_ppo_walk':
@@ -55,7 +64,7 @@ def train(args):
     if getattr(args, 'terrain', None) is not None and args.task != 'fudan_ppo_walk':
         raise ValueError('--terrain applies only to fudan_ppo_walk')
     jump_flags = ('jump_landing', 'jump_stop_sink', 'jump_preload', 'jump_peak', 'jump_peak_additive',
-                  'jump_sensor_dr', 'jump_real_handoff')
+                  'jump_peak_additive_short_delay', 'jump_sensor_dr', 'jump_real_handoff')
     if any(getattr(args, name, False) for name in jump_flags) and args.task != 'fudan_ppo_jump':
         raise ValueError('Jump reward flags require fudan_ppo_jump')
     if args.task == 'fudan_ppo_jump':
@@ -136,7 +145,7 @@ def train_fudan(args):
     import torch
     from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT, RESET_V2_CONTRACT
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config, from_record
-    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.commands import command_config, LEGACY_COMMAND_SAMPLING
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.commands import command_config, configure_demo, configure_height_range, LEGACY_COMMAND_SAMPLING
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, dr_record
     from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha, snapshot
     if args.smp_weight is not None or any(getattr(args, name, None) for name in ('smp_prior', 'bc_init', 'ppo_init', 'phase_mix', 'wheel_std', 'bc_finetune', 'viewer')):
@@ -156,6 +165,11 @@ def train_fudan(args):
     target_reset = RESET_V2_CONTRACT if args.preserve_history_v2 else RESET_CONTRACT
     env_cfg, train_cfg = task_registry.get_cfgs(args.task)
     configure_dr_scale(env_cfg, getattr(args, 'dr_scale', 1.))
+    if getattr(args, 'walk_vx_accel_limit', None) is not None:
+        env_cfg.commands.vx_accel_limit = args.walk_vx_accel_limit
+    ground = getattr(args, 'walk_ground_friction_range', None)
+    if ground is not None:
+        env_cfg.domain_rand.ground_friction_range = ground
     if getattr(args, 'walk_antishake_10hz', False):
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.roll_antishake import configure
         configure(env_cfg, True)
@@ -165,17 +179,49 @@ def train_fudan(args):
     if getattr(args, 'walk_low_height_wheel_dr', False):
         from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.low_height_wheel_dr import configure
         configure(env_cfg, True)
+    if getattr(args, 'walk_pitch_step3', False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.pitch_step3 import configure
+        configure(env_cfg, True)
+        if getattr(args, 'walk_reversal_ratio', None) is not None:
+            if not getattr(env_cfg, 'walk_pitch_step3', False):
+                raise ValueError('--walk-reversal-ratio requires active --walk-pitch-step3')
+            env_cfg.commands.reversal_env_ratio = args.walk_reversal_ratio
+    if getattr(args, 'walk_parking_hip_hold', False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_hip_hold import configure
+        configure(env_cfg, True)
+    if getattr(args, "walk_parking_damping", False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.parking_damping import configure
+        configure(env_cfg, True)
     if args.seed is not None:
         train_cfg.seed = args.seed
     env_cfg.reset_contract = target_reset
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.terrain import record as terrain_record, PLANE
-    if getattr(args, 'terrain', None) is not None:
-        env_cfg.terrain.mode = args.terrain
+    from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.drop_slope import configure as course
+    course(env_cfg, getattr(args, 'terrain', None), getattr(args, 'walk_gentle', None),
+           fast=getattr(args, 'walk_fast_approach', False),
+           pitch_gate=getattr(args, 'walk_pitch_gated_tracking', False))
+    if getattr(args, 'walk_fudan_rewards', False):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_fudan_plane_rewards
+        configure_fudan_plane_rewards(env_cfg)
+    configure_height_range(env_cfg, getattr(args, 'walk_height_range', None))
+    if getattr(args, 'walk_demo', False):
+        configure_demo(env_cfg, short_stop=getattr(args, 'walk_short_stop', False))
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.terrain import critic_record, LEGACY_CRITIC
     if getattr(args, 'critic_height_scan', False):
         env_cfg.observations.critic_height_scan = True
+    if getattr(args, 'walk_push', False):
+        env_cfg.domain_rand.push_robots = True
     disturbances = from_task_config(env_cfg)
     proof = json.loads(args.precheck.read_text())
+    if getattr(env_cfg, 'walk_pitch_step3', False):
+        ratio = env_cfg.commands.reversal_env_ratio
+        if (proof.get('dr', {}).get('walk_pitch_step3', {}).get('reversal_env_ratio') != ratio
+                or proof.get('command_sampling', {}).get('reversal_env_ratio') != ratio):
+            raise ValueError('Walk reversal ratio differs from the precheck')
+    if ground is not None:
+        measured = proof.get('ground_friction', {})
+        if not measured.get('passed') or measured.get('range') != ground or proof.get('dr') != dr_record(env_cfg):
+            raise ValueError('Walk ground friction range differs from the measured precheck')
     hip_spring_dr = any(any(getattr(env_cfg.domain_rand, field, ())) for field in
         ('hip_friction_range', 'spring_force_bias_range', 'spring_force_bias_diff_range'))
     if ('dr' in proof or env_cfg.dr_scale != 1. or hip_spring_dr) and proof.get('dr') != dr_record(env_cfg):
@@ -184,10 +230,28 @@ def train_fudan(args):
         raise ValueError('This randomization recipe requires a precheck using actual training parameters')
     if ('reward_scales' in proof or hip_spring_dr) and proof.get('reward_scales') != env_cfg.rewards.scales:
         raise ValueError('Physical precheck reward scales differ from training')
+    if getattr(args, 'walk_pitch_gated_tracking', False) and not proof.get('pitch_gate', {}).get('passed'):
+        raise ValueError('Missing pitch gate precheck')
+    if getattr(args, 'walk_fast_approach', False) and not proof.get('fast_approach', {}).get('passed'):
+        raise ValueError('Missing fast approach precheck')
     if proof.get('terrain', PLANE) != terrain_record(env_cfg):
         raise ValueError('Physical precheck terrain differs from training')
     if proof.get('critic_observation', LEGACY_CRITIC) != critic_record(env_cfg):
         raise ValueError('Physical precheck critic observation differs from training')
+    if getattr(env_cfg, 'walk_parking_hip_hold', False):
+        gate = proof.get('parking_hip_hold', {})
+        if (not gate.get('passed') or gate.get('core_hits') != 0 or gate.get('tail_hits') != 2000
+                or not gate.get('reward_match') or proof.get('optimizer_updates') != 0
+                or proof.get('validation_engine') != 'gpu' or not proof.get('parking_physics', {}).get('passed')):
+            raise ValueError('Walk hip hold requires a passed zero-update GPU brake gate')
+        if args.resume is None or proof.get('parking_checkpoint_sha256') != sha(args.resume):
+            raise ValueError('Hip hold checkpoint differs from --resume')
+    if getattr(env_cfg, "walk_parking_damping", False):
+        gate = proof.get("parking_damping", {})
+        if not gate.get("passed") or proof.get("optimizer_updates") != 0 or proof.get("validation_engine") != "gpu":
+            raise ValueError("Walk parking damping requires a passed zero-update GPU brake gate")
+        if args.resume is None or proof.get("parking_checkpoint_sha256") != sha(args.resume):
+            raise ValueError("Parking damping checkpoint differs from --resume")
     if not proof['passed'] or proof.get('reset_contract') != target_reset or proof.get('kind') != 'physical-visible-precheck' or (proof.get('num_envs') != 20) or (proof.get('physics_steps', 0) <= 0):
         raise ValueError('A passed current reset/history physical precheck is required; older prechecks cannot approve this recipe')
     if getattr(env_cfg, 'walk_parking_fix', False):
@@ -202,11 +266,17 @@ def train_fudan(args):
             raise ValueError('--walk-low-height-wheel-dr requires a passed three-height GPU wheel-friction precheck')
         if args.resume is not None and proof.get('parking_checkpoint_sha256') != sha(args.resume):
             raise ValueError('Low-height physical precheck checkpoint differs from --resume')
+    if getattr(env_cfg.commands, 'reversal_env_ratio', 0.) > 0. and not proof.get('step3', {}).get('passed'):
+        raise ValueError('Combined Walk recipe requires a passed reversal precheck')
     if from_record(proof.get('disturbances')) != disturbances:
         raise ValueError('Physical precheck disturbance settings differ from the requested training settings')
+    if disturbances.pushes and proof.get('push_count') != [1] * 20:
+        raise ValueError('Walk push requires one verified push per precheck environment')
     if proof.get('command_sampling', LEGACY_COMMAND_SAMPLING) != command_config(env_cfg):
         raise ValueError('Physical precheck command sampling differs from the requested training settings')
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import posture_reward
+    if getattr(env_cfg, 'walk_pitch_step3', False) and posture_reward.from_task_config(env_cfg) == posture_reward.LEGACY:
+        raise ValueError('walk_pitch_step3 pitch term conflicts with the legacy orientation penalty')
     if posture_reward.from_record(proof.get('posture_reward')) != posture_reward.from_task_config(env_cfg):
         raise ValueError('Physical precheck posture reward differs from the requested training settings')
     from ct_mjlab.envs.chuanliantui.fudan_ppo_walk import height_reward
@@ -284,11 +354,27 @@ def main(argv=None):
         (('--log-dir',), dict(type=Path, default=None)),
         (('--deadline',), dict(type=float, default=None)),
         (('--precheck',), dict(type=Path, default=None)),
+        (('--walk-fudan-rewards',), dict(action='store_true', help='Use the original 16 Fudan plane rewards')),
+        (('--walk-demo',), dict(action='store_true', help='Assign 20%% of Walk episodes to the 19 cm driving demo')),
+        (('--walk-short-stop',), dict(action='store_true', help='Short high-speed stops and +/-3 rad/s yaw with --walk-demo')),
+        (('--walk-height-range',), dict(nargs=2, type=float, metavar=('MIN', 'MAX'), help='Walk command heights in metres, including parking')),
         (('--dr-scale',), dict(type=float, default=1., help='Fudan old-car tasks: scale physical randomization, noise and both delay ranges')),
         (('--walk-antishake-10hz',), dict(action='store_true', help='Walk-only training gyro perturbation and stronger action smoothing')),
         (('--walk-parking-fix',), dict(action='store_true', help='Walk-only parking rewards, height range and pitch inertia randomization')),
         (('--walk-low-height-wheel-dr',), dict(action='store_true', help='Walk-only low height coverage and independent wheel dry-friction randomization')),
-        (('--terrain',), dict(choices=('plane', 'regions'), default=None,
+        (('--walk-ground-friction-range',), dict(nargs=2, type=float, default=None, metavar=('LO', 'HI'),
+                                                help='Walk-only sliding friction range for robot and terrain')),
+        (('--walk-parking-hip-hold',), dict(action='store_true', help='Stabilize hips while preserving wheel corrections at rest')),
+        (("--walk-parking-damping",), dict(action="store_true", help="Walk low-speed wheel and body damping")),
+        (('--walk-pitch-step3',), dict(action='store_true', help='Walk-only large-pitch log-tail penalty and 5%% full-reversal sampling without parking_fix')),
+        (('--walk-reversal-ratio',), dict(type=float, default=None, help='Override the Walk pitch-step3 reversal episode fraction')),
+        (('--walk-vx-accel-limit',), dict(type=float, default=None,
+                                        help='Walk-only policy-step vx command acceleration limit in m/s^2')),
+        (('--walk-push',), dict(action='store_true', help='Enable periodic impulse pushes for Walk')),
+        (('--walk-fast-approach',), dict(action='store_true', help='Walk fast drop/slope initial speeds')),
+        (('--walk-pitch-gated-tracking',), dict(action='store_true', help='Fade only positive Walk velocity tracking between 5 and 10 degrees')),
+        (('--walk-gentle',), dict(default=None, help='Walk opt-in YAML posture profile')),
+        (('--terrain',), dict(choices=('plane', 'regions', 'drop_slope'), default=None,
                              help='Fudan walk: explicit flat or continuous pyramid/rough regions')),
         (('--critic-height-scan',), dict(action='store_true',
                                       help='Fudan walk: replace77 repeated heights with privileged terrain rays')),
@@ -296,6 +382,7 @@ def main(argv=None):
         (('--migrate-history-v2',), dict(action='store_true')),
         (('--jump-peak',), dict(action='store_true', help='Train for maximum simultaneous wheel clearance')),
         (('--jump-peak-additive',), dict(action='store_true', help='Add Jump wheel peak reward while retaining flight height')),
+        (('--jump-peak-additive-short-delay',), dict(action='store_true', help='Widen Jump hip pure-delay DR lower bounds by -2 ms from additive-peak v6')),
         (('--jump-sensor-dr',), dict(action='store_true', help='Preload Jump with 0-5ms sensor delay, WALK PD/motor randomization and WALK observation noise')),
         (('--jump-real-handoff',), dict(action='store_true', help='Preload Jump with measured-delay randomization and 120ms touchdown stabilization')),
         (('--jump-preload',), dict(action='store_true', help='Prepare support before Jump touchdown')),
@@ -322,8 +409,11 @@ def main(argv=None):
         (('--bc-finetune',), dict(nargs='?', const='v1', default=False, choices=('v1', 'v2', 'isaac-standup', 'isaac-standup-v2', 'isaac-standup-v3'),
                                 help='Nominal BC refinement; isaac-standup uses Isaac pre-unlock task rewards')),
     ))
-    if args.low_randomization and args.task != '2027_wheelleg_walk':
-        raise SystemExit('--low-randomization requires --task 2027_wheelleg_walk')
+    if args.low_randomization and args.task not in WHEELLEG_TASKS:
+        raise SystemExit('--low-randomization requires a 2027 wheelleg task')
+    if args.jump_peak_additive_short_delay and (args.task != 'fudan_ppo_jump' or
+            args.jump_real_handoff or args.jump_sensor_dr or args.jump_clean_contact):
+        raise SystemExit('--jump-peak-additive-short-delay requires the unmodified Jump additive-peak recipe')
     if args.dr_scale != 1. and args.task not in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', 'fudan_ppo_up'):
         raise SystemExit('--dr-scale requires a Fudan old-car task')
     if args.walk_antishake_10hz and args.task != 'fudan_ppo_walk':
@@ -332,11 +422,43 @@ def main(argv=None):
         raise SystemExit('--walk-parking-fix requires --task fudan_ppo_walk')
     if args.walk_low_height_wheel_dr and args.task != 'fudan_ppo_walk':
         raise SystemExit('--walk-low-height-wheel-dr requires --task fudan_ppo_walk')
-    if args.walk_low_height_wheel_dr and args.walk_parking_fix:
-        raise SystemExit('--walk-low-height-wheel-dr and --walk-parking-fix are mutually exclusive')
-    if args.restore_randomization and args.task != '2027_wheelleg_walk':
-        raise SystemExit('--restore-randomization requires --task 2027_wheelleg_walk')
-    if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', 'fudan_ppo_up', '2027_wheelleg_walk'):
+    if args.walk_ground_friction_range is not None:
+        if args.task != 'fudan_ppo_walk':
+            raise SystemExit('--walk-ground-friction-range requires --task fudan_ppo_walk')
+        lo, hi = args.walk_ground_friction_range
+        if not 0 < lo <= hi < math.inf:
+            raise SystemExit('--walk-ground-friction-range requires finite 0 < LO <= HI')
+    if args.walk_parking_hip_hold and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-parking-hip-hold requires --task fudan_ppo_walk')
+    if args.walk_parking_hip_hold and (args.walk_parking_fix or args.walk_parking_damping):
+        raise ValueError('--walk-parking-hip-hold is mutually exclusive with parking fix and damping')
+    if args.walk_parking_damping and args.task != "fudan_ppo_walk":
+        raise SystemExit("--walk-parking-damping requires --task fudan_ppo_walk")
+    if args.walk_parking_damping and args.walk_parking_fix:
+        raise ValueError("--walk-parking-damping and --walk-parking-fix are mutually exclusive")
+    if (args.walk_fast_approach or args.walk_pitch_gated_tracking) and args.task != 'fudan_ppo_walk':
+        raise SystemExit('Fast approach and pitch gate require --task fudan_ppo_walk')
+    if args.walk_gentle and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-gentle requires --task fudan_ppo_walk')
+    if args.walk_push and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-push requires --task fudan_ppo_walk')
+    if args.walk_reversal_ratio is not None:
+        if args.task != 'fudan_ppo_walk' or not args.walk_pitch_step3:
+            raise SystemExit('--walk-reversal-ratio requires --task fudan_ppo_walk and --walk-pitch-step3')
+        if not 0. < args.walk_reversal_ratio <= .5:
+            raise SystemExit('--walk-reversal-ratio requires 0 < RATIO <= 0.5')
+    if args.walk_vx_accel_limit is not None:
+        if args.task != 'fudan_ppo_walk':
+            raise SystemExit('--walk-vx-accel-limit requires --task fudan_ppo_walk')
+        if not math.isfinite(args.walk_vx_accel_limit) or args.walk_vx_accel_limit <= 0.:
+            raise SystemExit('--walk-vx-accel-limit requires a finite positive value')
+    if args.walk_pitch_step3 and args.task != 'fudan_ppo_walk':
+        raise SystemExit('--walk-pitch-step3 requires --task fudan_ppo_walk')
+    if args.walk_pitch_step3 and args.walk_parking_fix:
+        raise SystemExit('--walk-pitch-step3 and --walk-parking-fix are mutually exclusive')
+    if args.restore_randomization and args.task not in WHEELLEG_TASKS:
+        raise SystemExit('--restore-randomization requires a 2027 wheelleg task')
+    if args.task in ('fudan_ppo_walk', 'fudan_ppo_step', 'fudan_ppo_jump', 'fudan_ppo_down', 'fudan_ppo_up', *WHEELLEG_TASKS):
         if args.preserve_history_v2 and args.migrate_history_v2:
             raise SystemExit(2)
         return train(args)

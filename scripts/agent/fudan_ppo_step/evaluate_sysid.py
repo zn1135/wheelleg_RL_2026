@@ -14,8 +14,10 @@ import numpy as np
 import torch
 from mjlab.utils.lab_api.math import quat_apply_inverse
 
+from ct_mjlab.envs.chuanliantui.direct_can import TIMING, checkpoint_uses_direct, configure, legacy, source_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import (
     FudanStepCfg, SYSID_EXPLORE, SYSID_FIXED, TASK, WALK4400, WALK4400_SHA, recipe_record,
+    PLANE3000, PLANE3000_SHA, UPSTAIRS3, UPSTAIRS3_RECIPES,
 )
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.env import StepEnv
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner import validate_source
@@ -30,6 +32,7 @@ from .check_sysid import weights_sha
 from .evaluate import longest, score
 
 SEED = 440015
+UPSTAIRS_SUITES = ('upstairs3', 'upstairs3-fast', 'upstairs3-front', 'upstairs3-slow', 'upstairs3-single50')
 FRICTION = (.4,.8,.95)
 ANGLES = (0.,-10.,10.,-20.,20.)
 FROZEN_PLANT = Path('artifacts/fudan_ppo_walk/20261208-sysid-antishake10hz-resume3000-to4000-01/acceptance-antishake-4000/protocol.json')
@@ -48,7 +51,24 @@ def design(suite):
         cases.append(dict(id=f'{group}_{len(cases):03}',group=group,mode='up' if obstacle else 'flat',
             height=obstacle,speed=vx,yaw=yaw,command_height=height,friction=mu,angle_deg=angle,wait=wait,reverse=False))
 
-    if suite=='ladder':
+    if suite == 'upstairs3-single50':
+        for vx,mu in itertools.product((1.,1.1,1.2),FRICTION):
+            add('ladder',vx,height=.33,mu=mu,obstacle=.05)
+    elif suite == 'upstairs3-slow':
+        for vx,z,mu in itertools.product((.8,1.,1.2,1.4,1.5),(.23,.28,.33),FRICTION):
+            add('ladder',vx,height=z,mu=mu,obstacle=.05)
+    elif suite == 'upstairs3-front':
+        # 正对单级平台，覆盖直行组的整个速度和高度范围。
+        for h,vx,z,mu in itertools.product((.05,.10,.20),(1.5,1.7,1.9,2.1,2.3),(.23,.28,.33),FRICTION):
+            add('core' if h==.20 else 'ladder',vx,height=z,mu=mu,obstacle=h)
+    elif suite in UPSTAIRS_SUITES:
+        vx = 2.3 if suite == 'upstairs3-fast' else 1.5
+        # 同一台老车，按训练高度上限测试十档正向单级和 200 mm 多角度。
+        for height,mu in itertools.product(FudanStepCfg(UPSTAIRS3).step.heights, FRICTION):
+            add('ladder',vx,height=.33,mu=mu,obstacle=height)
+        for mu,angle in itertools.product(FRICTION,ANGLES):
+            add('core',vx,height=.33,mu=mu,angle=angle,obstacle=.2)
+    elif suite=='ladder':
         for height,mu in itertools.product(FudanStepCfg(SYSID_EXPLORE).step.heights[1:],FRICTION):
             add('ladder',1.5,mu=mu,obstacle=height)
     elif suite=='probe':
@@ -128,18 +148,23 @@ def identified_springs(active):
         yield plant
 
 
-def policy_inputs(paths):
+def policy_inputs(paths, *, upstairs3=False):
     policies = []
-    base = torch.load(WALK4400,map_location='cpu',weights_only=False)
-    assert sha(WALK4400)==WALK4400_SHA
+    source,digest = (PLANE3000,PLANE3000_SHA) if upstairs3 else (WALK4400,WALK4400_SHA)
+    assert sha(source)==digest
+    base = torch.load(source,map_location='cpu',weights_only=False)
     for path in paths:
         net,saved = load_policy(path,'cuda:0')
-        validate_source(saved,FudanStepCfg(SYSID_FIXED))
+        if upstairs3 and sha(path) != PLANE3000_SHA:
+            assert saved['training_recipe']['step']['version'] in UPSTAIRS3_RECIPES
+            assert saved['transfer']['sha256'] == PLANE3000_SHA
+        validate_source(saved,source_config(FudanStepCfg(SYSID_FIXED),saved))
         for key in ('control','control_timing','physical_wheel_model','wheel_response','reset_contract','contract'):
             assert saved[key]==base[key],key
         assert not saved['partial_update'] and all(t.isfinite().all() for t in net.state_dict().values())
         policies.append((net.eval().requires_grad_(False),dict(
             path=str(path),sha256=sha(path),weights_sha256=weights_sha(net.state_dict()),
+            direct_can=checkpoint_uses_direct(saved),
             iteration=saved['iterations'],std=net.std.tolist(),recipe=saved.get('training_recipe',{}).get('step',{}).get('version'))))
     return policies
 
@@ -173,7 +198,11 @@ def startup(env, rows, plant):
     if not env.randomized:
         assert (total-17.10).abs().max()<1e-4 and (com-com.new_tensor([.021,0.,0.])).abs().max()<1e-6
         assert (wheel-.10129098634).abs().max()<1e-6
-        assert (act.disturbances.action_steps==15).all() and (act.disturbances.sensor_steps==3).all()
+        if act.cfg.disturbances.direct_can:
+            assert act.disturbances.action_steps.eq(5).all() and not act.direct_scale
+            assert act.disturbances.ages.eq(act.disturbances.ages.new_tensor(TIMING['feedback_ms'])).all()
+        else:
+            assert (act.disturbances.action_steps==15).all() and (act.disturbances.sensor_steps==3).all()
     else:
         assert wheel.min()>=.08 and wheel.max()<=.25 and (wheel[:,0]!=wheel[:,1]).any()
     assert not hasattr(env,'_roll_antishake')
@@ -182,7 +211,8 @@ def startup(env, rows, plant):
         restitution=env.env._fudan_parameters['restitution'],kp=act.kp_scale,kd=act.kd_scale,strength=act.motor_strength,
         nominal=act.nominal_positions,spring_bias=act._spring_force_bias,hip_delay=act.hip_torque_delays_ms,
         hip_tau=act.hip_torque_time_constants_ms,action_delay=act.disturbances.action_steps,
-        sensor_delay=act.disturbances.sensor_steps,weight=total*9.81)
+        sensor_delay=(act.disturbances.ages if act.cfg.disturbances.direct_can else act.disturbances.sensor_steps),
+        weight=total*9.81)
     return obs,{k:v.cpu().numpy().copy() for k,v in fixture.items()}
 
 
@@ -210,7 +240,7 @@ def instrument(env, detailed):
     return rows
 
 
-def run(env, policies, cases, ticks, detailed, deadline, obs):
+def run(env, policies, cases, ticks, detailed, deadline, obs, *, record_poses=False):
     batch = len(cases)
     n, device = env.num_envs, env.device
     rows = cases*len(policies)
@@ -261,6 +291,8 @@ def run(env, policies, cases, ticks, detailed, deadline, obs):
                 speed_peak=env.contacts.step_speed_peak,terrain_valid=info['terrain_valid'],crossed=env.crossed,
                 failed=failed,fall=fall,wheel_dx=dx,load=sub[:,:,:2],wheel_loaded=sub[:,:,2:4].bool(),
                 side=sub[:,:,4].bool(),rearm=rearm)
+            if record_poses:
+                data['qpos'] = sim.data.qpos
             if detailed:
                 data.update(action=actions,milliseconds=sub[:,:,5:],contact_position=torch.stack(env.contacts.step_positions,1),
                     reward=reward,reward_terms=torch.stack([info['terms'][k] for k in env.cfg.rewards.scales],1))
@@ -412,14 +444,22 @@ def collect(args):
     cases = design(args.suite)
     if args.field:
         cases = [c for c in cases if c['mode']=='up']
-    ticks = 2000 if args.suite in ('full','dr') else 900
+    ticks = 2000 if args.suite in ('full','dr',*UPSTAIRS_SUITES) else 900
     detailed = args.suite=='probe'
     paths = args.checkpoint
     if args.suite=='dr' and len(paths)!=1:
         raise ValueError('Run each DR model independently at the same seed and batch size')
-    policies = policy_inputs(paths)
+    policies = policy_inputs(paths, upstairs3=args.suite in UPSTAIRS_SUITES)
     rows = cases*len(paths)
     cfg = FudanStepCfg(SYSID_EXPLORE if args.suite=='ladder' else SYSID_FIXED)
+    # 老存档组按原时序复查。对照中包含直连策略时，各模型共用同一套直连物理。
+    direct = any(meta['direct_can'] for _,meta in policies)
+    if not direct:
+        cfg = legacy(cfg)
+    if args.suite in UPSTAIRS_SUITES:
+        cfg.step.heights = (0., *FudanStepCfg(UPSTAIRS3).step.heights, .20)
+        cfg.step.side_obstacle_level = len(cfg.step.heights)
+        cfg.rewards.scales['reference_motion'] = 0.  # 冻结推理不计算旧训练参考动作。
     cfg.step.curriculum = False
     cfg.step.patch_size = (26.,26.)
     cfg.step.gyro_perturbation = None
@@ -429,6 +469,8 @@ def collect(args):
         vars(cfg.domain_rand).update(full['domain_rand'])
         cfg.normalization.noise_scales = full['noise_scales']
         cfg.domain_rand.ground_friction_range = [.4,.95]
+        if direct:
+            configure(cfg)
     torch.manual_seed(SEED)
     args.output.mkdir(parents=True,exist_ok=False)
     if args.field:
@@ -457,13 +499,15 @@ def collect(args):
             obs,fixture = startup(env,rows,plant)
             if plant:
                 write(args.output/'plant.json',plant)
-            if detailed:
+            record_poses = args.suite in UPSTAIRS_SUITES
+            if detailed or record_poses:
                 sim = env.env.sim
                 mujoco.mj_saveModel(sim.mj_model,str(args.output/'model.mjb'))
+            if detailed:
                 write(args.output/'detail.json',dict(nq=sim.mj_model.nq,nv=sim.mj_model.nv,
                     order=['qpos','qvel','wheel_xyz_2x3','requested_torque_6','actual_ctrl_6','spring_2','wheel_peak_2'],
                     effort_limits=env.action._effort_limits.tolist(),motors=MOTORS,reward_names=list(env.cfg.rewards.scales)))
-            trace,stats = run(env,policies,cases,ticks,detailed,args.deadline,obs)
+            trace,stats = run(env,policies,cases,ticks,detailed,args.deadline,obs,record_poses=record_poses)
         assert stats['worlds_with_contacts']==len(rows) and not stats['capacity_overflow']
     finally:
         env.close()
@@ -506,7 +550,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument('--output',type=Path,required=True)
     p.add_argument('--checkpoint',type=Path,nargs='+',required=True)
-    p.add_argument('--suite',choices=('screen','ladder','full','dr','probe'),required=True)
+    p.add_argument('--suite',choices=('screen','ladder','full','dr','probe',*UPSTAIRS_SUITES),required=True)
     p.add_argument('--refit',action='store_true')
     p.add_argument('--field',choices=('red','blue'))
     p.add_argument('--deadline',type=float,required=True)

@@ -1,0 +1,33 @@
+# 奖励配置总览：公用部分（fudan_ppo_walk / fudan_ppo_step / fudan_ppo_jump）
+# 说明：
+#   - 本文件是“公用奖励基线”快照，对应当前各任务 Python config 的实际默认值。
+#   - 每个任务不公用的奖励项及覆盖值见同目录下的独立 YAML：
+#       - fudan_ppo_walk.yaml
+#       - fudan_ppo_step.yaml
+#       - fudan_ppo_jump.yaml
+#   - 修改本文件不会自动改变训练代码；用于统一核对、对比与后续接入单一数据源。
+
+schema_version: 1
+source_checked_at: "2026-12-21"
+
+# 三个任务（walk / step / jump）全部包含的奖励键
+shared_all_tasks:
+  tracking_lin_vel: 1.0
+  tracking_lin_vel_enhance: 1.0
+  tracking_ang_vel: 1.0
+  collision: -1.0
+  # 以下 4 项在三个任务中都存在，但权重各不相同（此处为默认参考值，实际以各任务 YAML overrides 为准）
+  ang_vel_xy: -0.2       # walk=-0.2, step=-0.05, jump=-0.1
+  nominal_state: -5.0    # walk=-5.0, step=-0.1,  jump=-1.0
+  torques: -1.0e-4       # walk=-1e-4, step=-1e-4, jump=-5e-5
+  action_rate: -0.01     # walk=-0.01 (hip_spring_dr=-0.03), step=-0.01, jump=-0.04
+
+# walk 与 step 公用（jump 不含）
+shared_walk_and_step:
+  base_height: 5.0       # walk=5.0, step=1.0
+  lin_vel_z: -1.0        # walk=-1.0, step=-2.0
+  dof_vel: -5.0e-5
+  dof_acc: -2.5e-7
+  action_smooth: -0.01   # walk 默认 -0.01 (hip_spring_dr=-0.03), step=-0.01
+  dof_pos_limits: -1.0
+  tracking_ang_vel_enhance: 1.0  # walk=1.0, step=0.0

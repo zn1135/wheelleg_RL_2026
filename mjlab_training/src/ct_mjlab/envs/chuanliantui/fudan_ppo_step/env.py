@@ -106,7 +106,8 @@ def make_step_env_cfg(cfg, *, randomized, num_envs, seed):
     sensors.append(RayCastSensorCfg(name='step_scan',
         frame=ObjRef(type='body', name='base_link', entity='robot'),
         pattern=ElevatedGrid(size=(1., .6), resolution=.1), ray_alignment='yaw',
-        max_distance=3., include_geom_groups=(0,)))
+        max_distance=3., include_geom_groups=(0,),
+        debug_vis=bool(getattr(step, 'scan_debug_vis', False))))
     sensors.append(RayCastSensorCfg(name='step_support', frame=tuple(
         ObjRef(type='body', name=n, entity='robot') for n in ('lfwheel', 'rfwheel')),
         pattern=ElevatedGrid(size=(0., 0.), resolution=.1), ray_alignment='world',
@@ -122,10 +123,19 @@ def make_step_env_cfg(cfg, *, randomized, num_envs, seed):
             mount=d430_cfg.mount,
             profile_path=d430_cfg.profile_path,
             include_geom_groups=d430_cfg.include_geom_groups,
+            debug_vis=bool(d430_cfg.debug_vis),
         ))
     physics.scene.sensors = tuple(sensors)
     physics.metrics['platform_contacts'] = MetricsTermCfg(func=sample_contacts, per_substep=True, reduce='max')
     return physics
+
+
+def make_step_env(**kwargs):
+    from .config import UPSTAIRS3_RECIPES
+    if kwargs['cfg'].step.version in UPSTAIRS3_RECIPES:
+        from .upstairs3 import UpstairsEnv
+        return UpstairsEnv(**kwargs)
+    return StepEnv(**kwargs)
 
 
 class StepEnv(FudanEnv):
@@ -136,12 +146,14 @@ class StepEnv(FudanEnv):
                  cfg=None, reset_contract=RESET_CONTRACT, **kwargs):
         cfg = FudanStepCfg() if cfg is None else cfg
         sysid = cfg.step.version in SYSID_RECIPES
-        if sysid and not randomized:
+        # 窗口已在机器人模型上装入辨识值，不再叠加一次训练侧配重。
+        use_randomization = randomized or (sysid and not hasattr(cfg, 'evaluation_plant'))
+        if sysid and not randomized and use_randomization:
             cfg = nominal_sysid(cfg)
-        physics = ManagerBasedRlEnv(make_step_env_cfg(cfg, randomized=randomized or sysid,
+        physics = ManagerBasedRlEnv(make_step_env_cfg(cfg, randomized=use_randomization,
                                     num_envs=num_envs, seed=seed), device=device)
         try:
-            super().__init__(num_envs=num_envs, seed=seed, device=device, randomized=randomized or sysid,
+            super().__init__(num_envs=num_envs, seed=seed, device=device, randomized=use_randomization,
                 cfg=cfg, reset_contract=reset_contract, physics_env=physics, **kwargs)
             self.randomized = randomized
         except BaseException:
@@ -566,7 +578,7 @@ class StepEnv(FudanEnv):
         # 边界失败不能让机器人绕过平台或落出训练块仍获得成功。
         x = relative[:, 0]
         forward_limit = getattr(self.cfg.step, 'flat_forward_limit_m', 3.5)
-        x_limit = torch.where(self.modes==0, forward_limit, 3.5)
+        x_limit = torch.where(self.modes==0, forward_limit, getattr(self.cfg.step, 'up_forward_limit_m', 3.5))
         outside = (relative[:, 1].abs()>1.6) | (x<-3.5) | (x>x_limit)
         missed_lane = (self.modes!=0)&(dist.amax(-1)>-.05)&~inside_lane
         if hasattr(self, 'down_edge_passed'):
@@ -665,14 +677,12 @@ class StepEnv(FudanEnv):
                 self.episode_rows.append(row)
         if auto_reset and len(ids):
             self.reset_idx(ids)
-        # 复位后替换最后一帧；没有复位时只改无噪声的命令槽。
-        if auto_reset and len(ids):
-            obs, critic = self.observations()
-            self.history[:, -25:] = self._history_frame
-            if auto_reset and len(ids):
-                self.history[ids] = self._history_frame[ids].repeat(1, 5)
-                self._history_needs_fill[ids] = False
-        elif resample:
+            # 局部复位不能让仍在运行的车辆重新抽一次观测噪声。
+            reset_obs, reset_critic = self.observations()
+            obs[ids], critic[ids] = reset_obs[ids], reset_critic[ids]
+            self.history[ids] = self._history_frame[ids].repeat(1, 5)
+            self._history_needs_fill[ids] = False
+        if resample:
             command = self.commands*self.commands.new_tensor(self.cfg.normalization.command)
             obs[:, 6:9] = command
             critic[:, 9:12] = command

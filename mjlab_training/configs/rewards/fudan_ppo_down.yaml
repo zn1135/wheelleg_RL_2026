@@ -1,0 +1,19 @@
+# fudan_ppo_down 奖励配置（继承 common.yaml 与 Walk 基础权重，仅列出独有/覆盖项）
+# 来源：mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_down/config.py
+
+extends: "common.yaml"
+task: "fudan_ppo_down"
+include_shared_walk_and_step: true
+source_file: "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_down/config.py"
+
+# 继承自 FudanWalkCfg 的姿态惩罚
+overrides:
+  roll: -100.0
+  pitch: -100.0
+
+# Down 基础独有奖励项（V4 默认，后续 V5~V15 配方条件叠加见 config.py）
+task_specific:
+  down_progress: 2.5
+  down_support: 0.6
+  down_bottom: -1.0
+  down_lip_clear: 150.0

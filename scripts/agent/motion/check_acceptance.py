@@ -16,9 +16,8 @@ from .acceptance import canonical_sample,canonical,envelope,compare_baseline,bc,
 from .assess import metrics_verdict,THRESHOLDS
 
 
-def main():
-    parser=argparse.ArgumentParser(__doc__);parser.add_argument('--baseline',type=Path,required=True)
-    parser.add_argument('--output',type=Path,required=True);args=parser.parse_args();checks=[]
+def check_behavior():
+    checks=[]
     def verify(name,value):
         assert value,name
         checks.append(name)
@@ -134,6 +133,16 @@ def main():
             except ValueError:rejected=True
             else:rejected=False
             verify('isaac_cpu_rejected:'+sim+':'+rl,rejected)
+    return checks
+
+
+def main():
+    parser=argparse.ArgumentParser(__doc__);parser.add_argument('--baseline',type=Path,required=True)
+    parser.add_argument('--output',type=Path,required=True);args=parser.parse_args()
+    checks=check_behavior()
+    def verify(name,value):
+        assert value,name
+        checks.append(name)
     before=args.baseline/'before';name='mjlab_training/src/ct_mjlab/supermimic/__main__.py'
     def function(path,name):return next(n for n in ast.parse(path.read_text()).body if isinstance(n,ast.FunctionDef) and n.name==name)
     verify('supermimic_train_function_unchanged',ast.dump(function(before/name,'train'),include_attributes=False)==ast.dump(function(Path(name),'train'),include_attributes=False))

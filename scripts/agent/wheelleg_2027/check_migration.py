@@ -76,7 +76,8 @@ def main():
         canonical = importlib.import_module("ct_mjlab.envs.chuanliantui." + name)
         assert legacy is canonical
         aliases.append(name)
-    expected = ("smp", "supermimic", "fudan_ppo_walk", "fudan_ppo_step", "fudan_ppo_jump", "2027_wheelleg_walk")
+    expected = ("smp", "supermimic", "fudan_ppo_walk", "fudan_ppo_step", "fudan_ppo_jump",
+                "fudan_ppo_down", "fudan_ppo_up", "2027_wheelleg_walk", "2027_wheelleg_04_walk")
     assert task_registry.names() == expected
     for name in ("chuanliantui", "chuanliantui_stand", "chuanliantui_stand_v2", "chuanliantui_getup", "chuanliantui_walk"):
         try:

@@ -94,13 +94,9 @@ def FudanUpCfg(*, real_plant_training=False):
     cfg.domain_rand.push_robots = False
     cfg.domain_rand.external_force_range = [0., 0.]
     cfg.domain_rand.external_torque_range = [0., 0.]
-    cfg.rewards.scales.update(
-        tracking_ang_vel_enhance=0., base_height=1., nominal_state=-2.5,
-        lin_vel_z=-2., ang_vel_xy=-.05, roll=-10., pitch=-10.,
-        action_rate=-.03, action_smooth=-.03, collision=-1.,
-        up_progress=2., up_support=2.5, up_lift_reflex=.5,
-        up_step1=300., up_step2=500., up_step3=800., up_handoff=1200.,
-    )
+    # 奖励权重统一从 configs/rewards/common.yaml + fudan_ppo_up.yaml 加载。
+    from ct_mjlab.utils.reward_yaml import load_reward_scales
+    cfg.rewards.scales = load_reward_scales('fudan_ppo_up')
     if real_plant_training:
         real_car_training_plant(cfg)
     else:

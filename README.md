@@ -7,6 +7,7 @@
 | 要做什么 | 阅读入口 |
 | --- | --- |
 | 运行串联腿训练、回放、评估与导出 | [mjlab串联腿说明](docs/commands/mjlab.md) |
+| 看模型并对窗口里的同一次动作评分 | [三种车与独立训练线的仿真、验收和原速回放](docs/commands/mjlab-playback.md) |
 | 查看当前模型与实验结论 | [项目实验记录顶部](docs/ai/project-log.md) |
 | 从 Word 报告找原始数据、结果和视频 | [报告与实验资料](docs/word/README.md) |
 | 查找气弹簧标定结果、VOFA 采集文件与分析工具 | [实测数据索引](data/README.md) |
@@ -21,6 +22,28 @@
 | 运行Isaac旧任务 | [命令速查](COMMANDS.md)、[构建与测试](docs/ai/build-test.md) |
 
 团队协作、本机路径和提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)。AI助手另读 [AGENTS.md](AGENTS.md)；涉及部署端时还须读 [H7协作规则](deployment/H7_RL/md/AGENTS.md)。
+
+## 2026-12-25 本机冷备份
+
+真机原始数据和旧实验在移动硬盘的 `/mnt/backup/wheelleg_backup/20261225_0035/`。请使用带日期的子目录，上一级的同名 real2sim 包不完整。
+
+| 原目录 | 备份包 |
+| --- | --- |
+| `artifacts/real2sim/` | `artifacts_real2sim.tar.zst` |
+| `artifacts/pace-joint-capture/` | `artifacts_pace-joint-capture.tar.zst` |
+| `logs/` | `logs.tar.zst` |
+
+本机只清理了与包内内容一致、备份后未改动的文件和链接。保留 Git 跟踪的 11 个文件以及备份后新增或修改的文件。历史报告或回放命令引用的本地路径可能需要先恢复。
+
+恢复时先在有足够空间的磁盘上新建空目录。下面以日志包为例，替换目标路径和包名后运行。校验通过才解压，已有文件不会被覆盖。
+
+```bash
+backup=/mnt/backup/wheelleg_backup/20261225_0035
+archive=logs.tar.zst
+dest=/替换为已建好的空目录
+(cd "$backup" && sha256sum -c "$archive.sha256") &&
+  tar --zstd -xkf "$backup/$archive" -C "$dest"
+```
 
 ## 当前代码怎样运行
 

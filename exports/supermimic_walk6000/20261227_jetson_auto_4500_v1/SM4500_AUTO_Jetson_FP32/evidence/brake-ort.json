@@ -1,0 +1,174 @@
+{
+  "start_utc": "2026-12-27T07:10:42.166229+00:00",
+  "execution": {
+    "runtime": "onnxruntime",
+    "version": "1.26.0",
+    "provider": "CUDAExecutionProvider",
+    "use_tf32": "0"
+  },
+  "platform": "x86_64",
+  "python": "3.12.3",
+  "numpy": "2.4.6",
+  "model_sha256": "95216e125954c3c897c856f21d1895fe16e80b852c6ceb7b97f01bb700422f86",
+  "vectors_sha256": "872799fc5c8094caeaed0a00bc9e203100e598e01311a64f8fa1b9744cf5500d",
+  "max_abs_limit": 0.0001,
+  "verified_real_requests": 0,
+  "synthetic_frames": 0,
+  "simulated_frames": 10400,
+  "hardware_outputs_sent": 0,
+  "segments": [
+    {
+      "name": "brake_26cm",
+      "frames": 1040,
+      "free_action": 4.291534423828125e-06,
+      "free_memory": 4.112720489501953e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.3958425521850586e-07
+    },
+    {
+      "name": "brake_27cm",
+      "frames": 1040,
+      "free_action": 2.6226043701171875e-06,
+      "free_memory": 2.592802047729492e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "brake_28cm",
+      "frames": 1040,
+      "free_action": 1.9073486328125e-06,
+      "free_memory": 1.8477439880371094e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "brake_29cm",
+      "frames": 1040,
+      "free_action": 1.9073486328125e-06,
+      "free_memory": 1.6987323760986328e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "brake_30cm",
+      "frames": 1040,
+      "free_action": 7.3909759521484375e-06,
+      "free_memory": 7.398426532745361e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.246830940246582e-07
+    },
+    {
+      "name": "brake_31cm",
+      "frames": 1040,
+      "free_action": 1.475214958190918e-06,
+      "free_memory": 1.5348196029663086e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "brake_32cm",
+      "frames": 1040,
+      "free_action": 2.2798776626586914e-06,
+      "free_memory": 2.2798776626586914e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.917383193969727e-07
+    },
+    {
+      "name": "brake_33cm",
+      "frames": 1040,
+      "free_action": 1.8477439880371094e-06,
+      "free_memory": 1.8328428268432617e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.172325134277344e-07
+    },
+    {
+      "name": "brake_34cm",
+      "frames": 1040,
+      "free_action": 1.430511474609375e-06,
+      "free_memory": 1.2516975402832031e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "brake_35cm",
+      "frames": 1040,
+      "free_action": 1.043081283569336e-06,
+      "free_memory": 1.043081283569336e-06,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 4.76837158203125e-07
+    }
+  ],
+  "passed": true,
+  "stop_decel_profile": "direct-height-stop-v2",
+  "continuous": {
+    "actions": {
+      "simulation": {
+        "max_abs": 7.3909759521484375e-06,
+        "mean_abs": 1.9038145637750858e-07,
+        "p99_abs": 1.430511474609375e-06,
+        "worst_segment": "brake_30cm",
+        "step": 826,
+        "component": 2,
+        "frames_above_limit": 0
+      }
+    },
+    "memory": {
+      "simulation": {
+        "max_abs": 7.398426532745361e-06,
+        "mean_abs": 5.13470084229084e-08,
+        "p99_abs": 7.599592208862305e-07,
+        "worst_segment": "brake_30cm",
+        "step": 826,
+        "component": 135,
+        "frames_above_limit": 0
+      }
+    },
+    "axis_max_abs": {
+      "LF": 1.2516975402832031e-06,
+      "LR": 9.5367431640625e-07,
+      "LW": 7.3909759521484375e-06,
+      "RF": 1.1175870895385742e-06,
+      "RR": 8.940696716308594e-07,
+      "RW": 7.145106792449951e-06
+    }
+  },
+  "same_input": {
+    "actions": {
+      "simulation": {
+        "max_abs": 9.5367431640625e-07,
+        "mean_abs": 6.555894316306876e-08,
+        "p99_abs": 4.76837158203125e-07,
+        "worst_segment": "brake_26cm",
+        "step": 275,
+        "component": 2,
+        "frames_above_limit": 0
+      }
+    },
+    "memory": {
+      "simulation": {
+        "max_abs": 4.917383193969727e-07,
+        "mean_abs": 2.80109313521848e-09,
+        "p99_abs": 1.043081283569336e-07,
+        "worst_segment": "brake_32cm",
+        "step": 406,
+        "component": 138,
+        "frames_above_limit": 0
+      }
+    },
+    "axis_max_abs": {
+      "LF": 3.5762786865234375e-07,
+      "LR": 2.384185791015625e-07,
+      "LW": 9.5367431640625e-07,
+      "RF": 3.5762786865234375e-07,
+      "RR": 2.682209014892578e-07,
+      "RW": 9.5367431640625e-07
+    }
+  },
+  "host_call_ms": {
+    "median": 0.999944,
+    "p95": 1.1984344999999998,
+    "p99": 1.40507752,
+    "max": 2.385496
+  },
+  "end_utc": "2026-12-27T07:11:03.952177+00:00"
+}

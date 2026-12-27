@@ -5,6 +5,11 @@ import json
 from pathlib import Path
 
 
+def pose_ticks(trace):
+    from .render import nearest_trace_ticks
+    return nearest_trace_ticks(trace['time'], trace['qpos_time'])
+
+
 def render_failed_replays():
     """Extract complete failed chapters and annotate their recorded500Hz contact loads."""
 
@@ -53,9 +58,8 @@ def render_failed_replays():
                     canvas = Image.new('RGB', (960,800), '#17212b')
                     canvas.paste(Image.fromarray(frame), (0,0))
                     draw = ImageDraw.Draw(canvas)
-                    # 每20ms视频帧显示其覆盖的全部10个2ms采样的极值，避免漏掉短时失载。
-                    lo = i*10
-                    hi = min(lo+10,len(trace['time']))
+                    # 用实际时间戳覆盖整帧，兼容 1 ms 和 2 ms 物理步。
+                    lo, hi = np.searchsorted(trace['time'], (np.array([i,i+1])/50)-1e-9)
                     weight = trace['weight'][lo:hi]
                     wheels = trace['wheel_support'][lo:hi]
                     ratio = wheels.sum(-1)/weight
@@ -69,7 +73,7 @@ def render_failed_replays():
                         f'20ms loads: L={wheels[:,0].min():.1f}..{wheels[:,0].max():.1f}N  R={wheels[:,1].min():.1f}..{wheels[:,1].max():.1f}N',
                         f'Total/weight={ratio.min():.3f}..{ratio.max():.3f}; required0.8..1.2; each wheel >= {max(.1*float(weight[0]),5.):.1f}N',
                         f'Final1s scoring window: {"ACTIVE" if active else "not yet"} | wheel check: {"OK" if each_ok and total_ok else "outside limits"}',
-                        f'Body-force peak in this20ms: {peak:.1f}N | source500Hz, video50fps, normal1x']
+                        f'Body-force peak in this20ms: {peak:.1f}N | video50fps, normal1x']
                     for j,line in enumerate(lines):
                         draw.text((12,650+28*j),line,font=font,fill=color if j in (1,2,3) and active else 'white')
                     pixels = np.asarray(canvas)
@@ -135,9 +139,10 @@ def render_height_replay():
                 horizontal_displacement_m=float(np.linalg.norm(tr['qpos'][-1,:2]-tr['qpos'][0,:2])),
                 yaw_change_deg=float(np.rad2deg(yaw[-1]-yaw[0]))))
             path=a.output/(sid+'.mp4');frames=0
+            ticks=pose_ticks(tr)
             with imageio.get_writer(path,fps=50,codec='libx264',quality=8) as writer:
                 for i in range(0,len(tr['qpos'])-1,2):
-                    tick=i*5;data.qpos[:]=tr['qpos'][i];mujoco.mj_forward(model,data)
+                    tick=ticks[i];data.qpos[:]=tr['qpos'][i];mujoco.mj_forward(model,data)
                     # 相机只跟随水平位移，竖直观察中心固定，保留高度变化的直观对照。
                     cam.lookat[:]=[data.qpos[0],data.qpos[1],.20]
                     renderer.update_scene(data,camera=cam,scene_option=option)
@@ -327,7 +332,8 @@ def render_numerical():
             with imageio.get_writer(video,fps=50,codec='libx264',quality=7) as writer:
                 # The final partial PD interval is reported numerically; no invented continuation.
                 for t in np.arange(0.,observed,.02):
-                    i=min(int(round(t/.01)),len(trace['qpos'])-2);tick=min(int(round(t/.002)),len(trace['time'])-1)
+                    i=min(int(np.searchsorted(trace['qpos_time'],t-1e-9)),len(trace['qpos'])-2)
+                    tick=int(np.searchsorted(trace['time'],trace['qpos_time'][i]-1e-9))
                     data.qpos[:]=trace['qpos'][i];mujoco.mj_forward(model,data);camera.lookat[:]=data.qpos[:3]
                     renderer.update_scene(data,camera=camera,scene_option=option)
                     canvas=Image.fromarray(renderer.render().copy());draw=ImageDraw.Draw(canvas)
@@ -364,7 +370,7 @@ def render_suite():
     report=json.loads(a.score.read_text());scores={s['sample_id']:s for s in report['samples']}
     protocol_path=a.traces.parent/'protocol.json'
     protocol=json.loads(protocol_path.read_text()) if protocol_path.exists() else {}
-    source_samples=protocol['samples'] if protocol.get('mode')=='diagnostic_not_formal_acceptance' else samples()
+    source_samples=protocol['samples'] if protocol.get('mode') in ('diagnostic_not_formal_acceptance','fixed-window-v1') else samples()
     nominal=[s for s in source_samples if not s['randomized']]
     random_fail=next((s for s in source_samples if s['randomized'] and scores[s['id']]['complete'] and not scores[s['id']]['passed']),None)
     random_success=next((s for s in source_samples if s['randomized'] and scores[s['id']]['complete'] and scores[s['id']]['passed']),None)
@@ -388,6 +394,7 @@ def render_suite():
                         metadata['missing'].append(sample['id']);continue
                     with np.load(path) as saved:trace={k:saved[k] for k in saved.files}
                     q=trace['qpos'];start_frame=frame_count;complete=True
+                    ticks=pose_ticks(trace)
                     for i in range(0,len(q)-1,2):
                         if time.time()>=a.deadline:complete=False;break
                         data.qpos[:]=q[i];mujoco.mj_forward(model,data)
@@ -402,7 +409,7 @@ def render_suite():
                                     np.array([float(x),float(y),.003]),np.eye(3).reshape(9),np.array([.95,.7,.2,1.]))
                                 renderer.scene.ngeom+=1
                         canvas=Image.fromarray(renderer.render().copy());draw=ImageDraw.Draw(canvas)
-                        t=i*.01;tick=min(i*5,len(trace['time'])-1);cmd=sample['case']['segments'][0]['command']
+                        t=trace['qpos_time'][i];tick=ticks[i];cmd=sample['case']['segments'][0]['command']
                         for segment in sample['case']['segments']:
                             if t>=segment['start']:cmd=segment['command']
                         status='technical PASS' if scores[sample['id']]['passed'] else 'technical FAIL'

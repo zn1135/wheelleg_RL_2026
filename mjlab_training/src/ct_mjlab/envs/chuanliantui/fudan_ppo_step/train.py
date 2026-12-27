@@ -6,6 +6,7 @@ from ct_mjlab.envs import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import snapshot, sha
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import (
+    UPSTAIRS3_RECIPES, UPSTAIRS3, PLANE3000, PLANE3000_SHA,
     TASK, SOURCE, SOURCE_SHA, TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, FudanStepCfg, recipe_record,
     SYSID_RECIPES, SYSID_EXPLORE, WALK4400, WALK4400_SHA,
 )
@@ -32,7 +33,7 @@ def train(args):
         train_cfg.seed = args.seed
     proof = json.loads(args.precheck.read_text())
     version = proof.get('recipe', {}).get('step', {}).get('version')
-    if version in (TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, *SYSID_RECIPES):
+    if version in (*UPSTAIRS3_RECIPES, TIMED_RECIPE, SYMMETRIC_RECIPE, FRICTION_RECIPE, *SYSID_RECIPES):
         cfg = FudanStepCfg(version, real_plant_training=True)
     configure_dr_scale(cfg, args.dr_scale)
     if (not proof.get('passed') or proof.get('kind') != 'step_gpu_precheck' or
@@ -43,7 +44,16 @@ def train(args):
     if proof.get('source_fingerprint') != source_fingerprint():
         raise ValueError('Step precheck source differs from the current implementation')
     source = args.ppo_init or (WALK4400 if version in SYSID_RECIPES else SOURCE)
-    if version in SYSID_RECIPES:
+    if version in UPSTAIRS3_RECIPES:
+        source = args.ppo_init or PLANE3000
+        if version != UPSTAIRS3:
+            if not args.resume or sha(args.resume) != proof.get('resume_sha256'):
+                raise ValueError('Straight upstairs requires the Step checkpoint verified by the precheck')
+        elif sha(source) != PLANE3000_SHA or proof.get('initialization_sha256') != PLANE3000_SHA:
+            raise ValueError('Upstairs3 requires the frozen Fudan plane Walk 3000 model')
+        if proof.get('capacity_envs') != args.num_envs or not proof.get('capacity_passed'):
+            raise ValueError('Upstairs3 requires matching no-update capacity verification')
+    elif version in SYSID_RECIPES:
         from scripts.agent.fudan_ppo_step.check_sysid import verify_proof
         if not args.resume and (version != SYSID_EXPLORE or sha(source) != WALK4400_SHA):
             raise ValueError('SYSID Step requires Walk 4400 initialization or a migrated Step checkpoint')

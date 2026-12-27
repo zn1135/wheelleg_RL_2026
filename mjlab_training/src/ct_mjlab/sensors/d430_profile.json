@@ -4,8 +4,13 @@
   "serial": "116622071784",
   "firmware": "5.17.0.10",
   "usb_type": "3.2",
-  "status": "tare_calibrated_baseline_noise_pending_wall_sweep",
-  "calibration_note": "2026-12-19 已在 realsense-viewer 完成 Tare Calibration（1000mm 墙面误差从 13.2785% 拉回 -0.0383% 并 Apply New 写入闪存），固件已升至 5.17.0.10；已实测 29.99 FPS / 33.34±0.04 ms 稳定出流。中远距白墙噪声曲线待采集后更新 a, b, c。",
+  "status": "calibrated_no_acrylic_ae_verified",
+  "calibration_note": "2026-12-19 已完成 Tare Calibration（1000mm 误差 -0.0383%）；2026-12-21 已用装车实录 20261221_132626.db3（无亚克力 + Laser_Power=120 + Auto Exposure）验证：0.588m 整帧有效率 94.7%、中心 99.86%、RMS 1.69mm、t_std 0.86mm。噪声系数由 0.285/0.400/0.588m 三点实测拟合 sigma_z(Z) = 0.0049*Z^2。",
+  "recommended_camera_options": {
+    "enable_auto_exposure": true,
+    "emitter_enabled": true,
+    "laser_power": 120
+  },
   "streaming_848x480_30fps": {
     "actual_fps": 29.99,
     "host_dt_mean_ms": 33.34,
@@ -31,10 +36,10 @@
   },
   "noise_model_quadratic": {
     "formula": "sigma_z(Z) = a*Z^2 + b*Z + c (meters)",
-    "source": "measured_near_board_plus_d430_baseline_scaling_placeholder",
-    "a": 0.0045,
+    "source": "fitted_from_3_real_distances_0.285_0.400_0.588m_no_acrylic_ae",
+    "a": 0.0049,
     "b": 0.0,
-    "c": 0.0002
+    "c": 0.0001
   },
   "measured_near_samples": [
     {
@@ -50,6 +55,14 @@
       "spatial_rms_m": 0.00047,
       "temporal_std_m": 0.00018,
       "fill_rate": 0.985
+    },
+    {
+      "label": "wall_no_acrylic_ae_20261221",
+      "z_meas_m": 0.588,
+      "spatial_rms_m": 0.00169,
+      "temporal_std_m": 0.00086,
+      "fill_rate_center": 0.9986,
+      "fill_rate_overall": 0.947
     }
   ],
   "default_degradation": {

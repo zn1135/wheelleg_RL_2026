@@ -15,6 +15,8 @@
 |---|---|
 | 协作流程、分工、分支 | [CONTRIBUTING.md](CONTRIBUTING.md)；维护线与机器人映射见[模块职责](docs/ai/modules.md) |
 | 定位代码、改实现 | [架构与数据流](docs/ai/architecture.md)、[模块职责与任务注册](docs/ai/modules.md) |
+| 看模型、仿真、验收或比较权重 | 先读[同次仿真与验收](docs/commands/mjlab-playback.md)和[统一 GPU 标准](docs/interfaces/20261102-unified-gpu-acceptance.md)，按[任务总表](mjlab_training/configs/models_and_tasks.yaml)核对车辆 |
+| 任务总表、模型／辨识替换与奖励 YAML | [models_and_tasks.yaml](mjlab_training/configs/models_and_tasks.yaml)、[rewards/](mjlab_training/configs/rewards/)、Skill：[wheelleg-sysid-workflow](.agents/skills/wheelleg-sysid-workflow/SKILL.md) |
 | mjlab 任务参数、命令、验证 | 保留线：[SuperMimic](docs/mjlab-chuanliantui-supermimic.md)、[BC](docs/mjlab-behavior-cloning.md)、[SMP](docs/mjlab-smp-prior.md)；[构建与测试](docs/ai/build-test.md)、[命令速查](COMMANDS.md) |
 | Isaac 旧任务或历史入口 | **先读**[旧任务保护规则](docs/ai/isaac-legacy.md)，再查其中对应命令与模块 |
 | 改观测、控制时序、URDF/XML，或真机部署 | **另读**[sim2sim约定](docs/ai/sim2sim.md) |
@@ -23,6 +25,10 @@
 
 ## 运行与验证约束
 
+- **每次仿真验收必须实际打开参数匹配的实时仿真窗口，留给用户亲自试用。** 优先在用户桌面打开，确认可见且可操作，告知当前模型、参数和按键，保留窗口至用户关闭。行走模型允许手动驾驶，专项任务允许开始、暂停、复位和重试。只有用户确认后才能写“用户试用通过”。仅有命令、视频、录像回放、无界面评分或未打开的网页地址都不能代替试用。无法打开时明确标为“待用户试用”并说明阻碍。
+- **mjlab 默认只验收窗口所选工况**。使用 `scripts/mjlab.sh play --checkpoint <模型> --output <新目录>` 边看边评分，或 `accept --checkpoint <模型> --output <新目录>` 先评分。两者评分后都应复位并开放试用。已有记录用 `play --checkpoint <同一模型> --match-recording <录制目录>`。用户指定的高度、速度和动作同时用于窗口与评分，手动操作不混入原分数。随机扰动、全矩阵、其他高度和历史配方按需另跑、单列结果。
+- 开跑前核对任务、权重、机器人资产和配套策略，启动后核对实际车重、辨识参数、延迟及物理／电机／策略周期。各车和独立训练线使用自己的接口，缺失或不匹配就报告阻碍，不自动套用其他车辆、旧模型或默认物理参数。
+- **复看同一次结果用 `play --recording <录制目录>`**。评分、视频和报告必须来自同一份轨迹，按时间戳对齐。独立重跑即使同种子也要作为新记录。改过仿真、录制、评分或渲染后，按[构建与验证](docs/ai/build-test.md)运行 `scripts.agent.motion.check_window`，分别报告检查结果与模型表现。窗口通过仅限所测工况。
 - 最终验收统一使用GPU和[统一验收标准](docs/interfaces/20261102-unified-gpu-acceptance.md)：mjlab用MuJoCo Warp GPU，Isaac在自身GPU环境验证；通过`scripts/mjlab.sh accept`输出共用运动判据/报告，起立单列、缺测不通过。旧CPU仿真只作历史复现/诊断，不能作为最终验收入口。
 - **不得用系统 Python 或混用环境**：mjlab 只用 `scripts/mjlab.sh` 或 `mjlab_training/.venv/bin/python`；Isaac 只用已安装 Isaac Gym 的 Python 3.8 环境，且先导入 `isaacgym` 再导入 `torch`。不得向旧环境安装新依赖。
 - 默认交付命令，不自行启动训练或 TensorBoard。只有用户明确授权本次训练并给定预算才启动；预算到达即停止，检查通过不授权追加。

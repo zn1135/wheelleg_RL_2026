@@ -4,6 +4,16 @@
 
 辅助脚本已按用途迁移；下文固定旧实验保留其历史配方，旧路径查[迁移表](../scripts/agent/MIGRATION.md)，归档复核不代表当前版本验收。
 
+## 老车单策略多地形
+
+[第 8500 步 ONNX 和 Jetson 离线复验](model-deliveries/20261227-supermimic-8500-onnx.md)使用显式 139 维状态和当前 25 维观测。请使用包内校验器和[新接口](interfaces/20261227-supermimic-8500-onnx.md)，旧 PPO 输入格式不兼容。
+
+直连版使用 [Jetson 时序接口](interfaces/20261227-supermimic-direct-can.md)。续训从完整存档恢复三个网络和优化器，按实测频数同时抽取七路反馈数据年龄，另加静置估算噪声，分回合采样前后髋时间常数。固定回放会关闭噪声并恢复名义时间常数。旧版权重保留旧时序。G4 上的预检、训练、结果回传和复测命令见[本轮记录](../artifacts/supermimic/20261227-jetson-course-01/reproduce.md)。
+
+`supermimic_walk6000` 的新版本共用一份平衡主干与动作修正层，按实测质量、气弹簧和延迟控制。姿态和指令走原车控制接口，额外控制状态按环境复位。源码见 [场地与接触保护](../mjlab_training/src/ct_mjlab/supermimic_walk6000/course.py)、[控制器](../mjlab_training/src/ct_mjlab/supermimic_walk6000/terrain_policy.py)和[训练](../mjlab_training/src/ct_mjlab/supermimic_walk6000/terrain_train.py)。这条线与下文旧版 V13 使用不同存档。
+
+试用入口为 `scripts/mjlab.sh play --checkpoint <推理文件> --case double_jump`，行进双跳使用 `running_jump`。连续驾驶、同一轨迹复核、地形采集与视频生成见[实跑命令](../artifacts/supermimic/20261226-wheelbipe-allterrain-01/reproduce.md)和[接口](interfaces/20261227-supermimic-course.md)。每项实际结果见[项目实验记录](ai/project-log.md)。
+
 ## 当前结构：控制步终态预测＋想象状态夹紧＋动作±3（2026-11-01）
 
 **最新跨工况预测检查未通过**：直接LINK速度响应修正虽通过名义seed61测试，但6/8ms仍有反向、10ms仍预测尚未生效的动作；完整训练随机化下240ms误差2.283→4.027，不能直接恢复原配方控制训练。本次全部冻结、更新0，保留失败回合与有效数据覆盖，详见[跨工况检查](../artifacts/supermimic/supermimic-v13-v5-delay-randomization-check-20261101-r1/README.md)。

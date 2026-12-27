@@ -74,6 +74,8 @@ class ParkingPhysics:
         q=env.robot.data.default_joint_pos.clone()
         self.groups=np.array_split(np.arange(env.num_envs),len(HEIGHTS))
         env.commands.zero_()
+        if hasattr(env, 'target_vx'):
+            env.target_vx.zero_()
         for h,group in zip(HEIGHTS,self.groups,strict=True):
             pose=standing_pose(h)
             local[group,2]+=h+.002
@@ -135,7 +137,7 @@ class ParkingPhysics:
                 self.abnormal_pairs.update([tuple(sorted((model.body(model.geom_bodyid[a]).name,
                                                          model.body(model.geom_bodyid[b]).name)))])
 
-    def report(self):
+    def report(self, expected_steps=2000):
         rows=[]
         for h,g in zip(HEIGHTS,self.groups,strict=True):
             rows.append(dict(command_height_m=h,worlds=len(g),
@@ -145,7 +147,7 @@ class ParkingPhysics:
                 rollout_knee_margin_rad=float(self.knee_min[g].min()),
                 detected_wheel_ground_contacts=int(self.contacts[g].sum()),
                 abnormal_contact_count=int(self.abnormal_contacts[g].sum())))
-        passed=(self.steps==2000 and self.initial_knee.min()>0. and self.knee_min.min()>=0.
+        passed=(self.steps==expected_steps and self.initial_knee.min()>0. and self.knee_min.min()>=0.
                 and not self.abnormal_contacts.any() and self.contacts.min()>0)
         extra = dict(inertia=inertia_check(self.env)) if getattr(self.env.cfg,'walk_parking_fix',False) else {}
         return dict(passed=bool(passed),physics_steps=self.steps,heights=rows,worst_abnormal_contact_distance_m=self.worst_abnormal_distance,

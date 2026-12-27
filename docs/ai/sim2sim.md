@@ -1,6 +1,8 @@
 # sim2sim 与部署契约
 
-复旦 Walk／Step／Jump 的新训练默认采用 [共享底座 A0](../interfaces/20261205-fudan-shared-base-a0.md)，统一 1／5／10 ms、髋20/1、轮0.1/0、动作5–15 ms 和观测0–5 ms。轮请求限矩后使用独立的 2.713 ms 分数延迟与一次正功率降矩。历史 checkpoint 仍按保存的物理版本还原 GPU 回放条件。
+新模型的[窗口和验收](../commands/mjlab-playback.md)共用机器人和指令配置。只在评测进程中安装[老车辨识参数](../../mjlab_training/configs/chuanliantui_sysid.json)，不修改训练场景和 XML。两种 2027 组合按资产与模型中记录的时序独立加载。
+
+老车复旦 Walk、Step、Jump、Down、Up 新训练使用 [Jetson 直连时序](../interfaces/20261227-fudan-direct-can.md)，物理、电机、策略周期分别为 1、5、10 ms。六路动作统一等待 5 ms，七路反馈按实测组合采样。保留[共享底座 A0](../interfaces/20261205-fudan-shared-base-a0.md)的髋 20/1、轮 0.1/0 和轮端 2.713 ms 独立延迟。历史存档默认按原固定评测参数回放，显式加 `--direct-can` 才按新时序复测。实机四元数只在原始日志入口转轴和修正俯仰。
 
 2026-11-16按用户要求，原生MuJoCo体验入口显式新增`--terrain regions`，直接复用训练分区地形，固定μ0.8，保持25/125/6与checkpoint的1/5/10ms控制/双延迟；体验关闭外力/推扰，标称参数/无噪声。GPU同态接口与原生几何/有限性检查分别记录，不替代正式GPU行为验收，未交付新ONNX/H7接口。[运行与边界](../interfaces/20261115-rmuc2027-playground.md#分区地形交互)。
 

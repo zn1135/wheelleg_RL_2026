@@ -1,5 +1,99 @@
 # fudan_ppo_step：无视觉单级平台候选
 
+## 复旦 50 mm 单级越沿停车，从 Step 1400 恢复
+
+`fudan-upstairs3-single50-stop-v4` 沿用下方单级直行配方的物理、控制和 16 项奖励。双轮中心都超过上沿 15 cm，且两轮都在台面有承重接触，连续 10 个策略拍（0.1 秒）后，下一拍起保持零速，直到复位。每拍检查两轮接触力大于 1 N、接触法向竖直分量绝对值大于 0.7、接触点距台面不超过 15 mm。失载会中断计时。机高指令始终为 0.33 m。
+
+以下命令仅在明确的新增 1000 轮预算内复现。原模型、两组优化器、地形分配和随机状态均保留，物理回合重新开始。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+name="$(TZ=Asia/Shanghai date +%Y%m%d_%H%M%S)_stop50_from1400"
+out="artifacts/fudan_ppo_step/$name"
+run="logs/mjlab/fudan_ppo_step/$name"
+pt=logs/mjlab/fudan_ppo_step/20261226_upstairs3_single50_700_to1700_01/model_1400.pt
+"$py" -m scripts.agent.fudan_ppo_step.check_upstairs3 --stop50-from "$pt" \
+  --output "$out/precheck" --deadline "$(( $(date +%s)+900 ))"
+scripts/mjlab.sh train --task fudan_ppo_step --num-envs 4096 --seed 1 \
+  --resume "$out/precheck/resume1400_stop.pt" --iterations 1000 \
+  --precheck "$out/precheck/report.json" --log-dir "$run"
+# 另一终端将 run 设为同一训练目录。
+mjlab_training/.venv/bin/python -m tensorboard.main --logdir "$run" --port 6021
+```
+
+按[实时试用流程](commands/mjlab-playback.md)，单级直行和停车版在实时窗口默认选 50 mm、1.1 m/s、0.33 m。两端速度用 `--case platform_5cm_1mps`、`--case platform_5cm_1.2mps`。训练场批量诊断用 `probe_upstairs3 --stop50`，9 秒内验证实际零速切换并单列最后两秒速度与俯仰。另用 `evaluate_sysid --suite upstairs3-single50` 对照原九例。
+
+## 复旦 50 mm 单级直行，从 Step 700 恢复
+
+`fudan-upstairs3-single50-v3` 只训练正向上一个 50 mm 台阶。所有环境从沿前 1.2 m 处正对起步，台面长 32 m，每 5 秒在 1.0～1.2 m/s 重新抽取前进指令，转向为零、高度指令 0.33 m。沿用老车物理、外部扰动范围和复旦「上台阶3」16 项奖励，训练没有到沿停车指令。原上下楼和难度分配都映射到唯一平台，保留网络、两组优化器和随机状态。实际机高和速度仍由策略控制。
+
+以下是新增 1000 轮至 1700 的复现命令，仅在有相应预算时运行。预检检查模型来源、编译后的上沿、发给策略的指令、完整恢复和零更新反传。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+name="$(TZ=Asia/Shanghai date +%Y%m%d_%H%M%S)_single50_from700"
+out="artifacts/fudan_ppo_step/$name"
+run="logs/mjlab/fudan_ppo_step/$name"
+pt=logs/mjlab/fudan_ppo_step/20261226_upstairs3_straight_500_to1500_01/model_700.pt
+"$py" -m scripts.agent.fudan_ppo_step.check_upstairs3 --single50-from "$pt" \
+  --output "$out/precheck" --deadline "$(( $(date +%s)+900 ))"
+scripts/mjlab.sh train --task fudan_ppo_step --num-envs 4096 --seed 1 \
+  --resume "$out/precheck/resume700_single50.pt" --iterations 1000 \
+  --precheck "$out/precheck/report.json" --log-dir "$run"
+# 另一终端使用同一个 run 的实际目录。
+mjlab_training/.venv/bin/python -m tensorboard.main --logdir "$run" --port 6021
+```
+
+评测分开运行。`scripts.agent.fudan_ppo_step.probe_upstairs3 --single50` 复用训练台面，测 200 个环境保持前进 5 秒的几何进度，不能替代双轮支撑和停车验收。`scripts.agent.fudan_ppo_step.evaluate_sysid --suite upstairs3-single50` 在固定单级平台测 1.0、1.1、1.2 m/s 各三档摩擦，越沿后发零速，交 `scripts/mjlab.sh accept --task fudan_ppo_step` 评分。两者都需要 `--checkpoint`、`--output` 和 `--deadline`。
+
+## 复旦「上台阶3」正向直行续训
+
+`fudan-upstairs3-straight-v2` 从下方配方的 Step 500 恢复。上楼组朝向正前方，速度从 1.5～2.3 m/s 均匀采样，转向指令固定为零。下楼组仍双向行驶和转向。两组高度均为 0.23～0.33 m，5 秒重抽一次。沿用 16 项复旦奖励、原地形升降规则、老车物理和控制。只约束指令，机器人实际偏航仍由策略和物理决定。
+
+预检会另存迁移后的模型，核对原网络、两组优化器、随机状态和地形等级。首拍物理复位保留原等级。正式命令的 `--iterations` 是新增轮数，须按本次授权设置。以下示例将累计轮数从 500 训到 1500。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+name="$(TZ=Asia/Shanghai date +%Y%m%d_%H%M%S)_upstairs3_straight"
+out="artifacts/fudan_ppo_step/$name"
+run="logs/mjlab/fudan_ppo_step/$name"
+pt=logs/mjlab/fudan_ppo_step/20261226_upstairs3_walk3000_01/model_500.pt
+"$py" -m scripts.agent.fudan_ppo_step.check_upstairs3 --straight-from "$pt" \
+  --output "$out/precheck" --deadline "$(( $(date +%s)+900 ))"
+scripts/mjlab.sh train --task fudan_ppo_step --num-envs 4096 --seed 1 \
+  --resume "$out/precheck/resume500_straight.pt" --iterations 1000 \
+  --precheck "$out/precheck/report.json" --log-dir "$run"
+# 在另一终端将 run 设为上面同一训练目录。
+mjlab_training/.venv/bin/python -m tensorboard.main --logdir "$run" --port 6021
+```
+
+按 `scripts.agent.fudan_ppo_step.evaluate_sysid` 的 `upstairs3` 和 `upstairs3-fast` 两套单级工况分别比较 1.5 和 2.3 m/s。各用相同速度的原 Step 500 验收结果作为 `accept --baseline`，分开记录双轮越沿、持续停稳、摔倒和旧成功失效。
+
+## 复旦「上台阶3」从平地 Walk 3000 迁移
+
+`fudan-upstairs3-walk3000-v1` 使用老车串联腿、复旦平地 Walk 3000 网络和全新优化器。奖励读取 [upstairs3 独立表](../mjlab_training/configs/rewards/fudan_ppo_step.yaml)。指令每 5 秒均匀重抽，前后速度 ±2.3 m/s，转向 ±2 rad/s，高度 0.23～0.33 m。上下楼梯各半，按行驶距离和速度跟踪升降难度。原始配置见复旦 `plane/logs/wheel_legged/上台阶3`，对应 [训练和对照协议](../artifacts/fudan_ppo_step/20261226_upstairs3_walk3000_01/protocol.md)。本任务沿用老车控制、串联腿几何和倒地即复位。
+
+按预检报告选择配方。以下命令从仓库根目录复现，每次使用新目录。训练前须确定本轮预算。
+
+```bash
+export PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl
+py=mjlab_training/.venv/bin/python
+name="$(TZ=Asia/Shanghai date +%Y%m%d_%H%M%S)_upstairs3_walk3000"
+out="artifacts/fudan_ppo_step/$name"
+run="logs/mjlab/fudan_ppo_step/$name"
+pt=logs/mjlab/fudan_ppo_walk/20261226_fudan_plane_scratch3000_01_resume91/model_final.pt
+"$py" -m scripts.agent.fudan_ppo_step.check_upstairs3 --output "$out/precheck" --deadline "$(( $(date +%s)+900 ))"
+scripts/mjlab.sh train --task fudan_ppo_step --num-envs 4096 --seed 1 --ppo-init "$pt" \
+  --iterations "${STEP_ITERATIONS:?请先指定本轮预算}" --precheck "$out/precheck/report.json" --log-dir "$run"
+# 另一个终端使用上面同一个 run 的实际值。
+"$py" -m tensorboard.main --logdir "$run" --port 6021
+```
+
+单级对照用 `scripts.agent.fudan_ppo_step.evaluate_sysid --suite upstairs3`，固定 1.5 m/s 和 0.33 m 高度。十档正向单级台阶与 200 mm 多角度分列。每个模型的录制目录继续交给 `scripts/mjlab.sh accept --task fudan_ppo_step`，该子集缺下台与平地回归，不能判完整通过。
+
 ## v19 全幅随机化与双模型交接
 
 `sysid4400-fixed200-fulldr-1p5mps-v19` 从 v16 第 2400 轮显式迁移。台阶奖励、命令、实车底座、8–12 Hz 扰动和 0.4–0.95 地面摩擦不变。增益、电机强度、质量倍率、零位、接触恢复系数和观测噪声与 Walk 4400 训练范围一致。训练保留 v16 的任务循环，双模型切换在冻结验收时执行。[训练与检查](../artifacts/fudan_ppo_step/20261216-sysid4400-handoff-1720/commands.md)

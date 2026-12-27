@@ -10,6 +10,7 @@ from unittest.mock import PropertyMock, patch
 import numpy as np
 import torch
 
+from ct_mjlab.envs.chuanliantui.direct_can import legacy, NOISE, source_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_step.config import (
     FudanStepCfg, FudanStepCfgPPO, SYSID_EXPLORE, SYSID_RECIPES, WALK4400, WALK4400_SHA, recipe_record,
 )
@@ -202,11 +203,13 @@ def check_parking(env):
 def full_randomization_check(env, teacher):
     d = env.cfg.domain_rand
     source = teacher['dr']
-    assert env.cfg.normalization.noise_scales == source['noise_scales']
+    before = legacy(env.cfg)
+    assert before.normalization.noise_scales == source['noise_scales']
+    assert env.cfg.normalization.noise_scales == NOISE and env.action.delay_legs
     assert d.ground_friction_range == d.friction_range == [.4,.95]
     for k, value in source['domain_rand'].items():
         if k not in ('ground_friction_range','friction_range'):
-            assert getattr(d,k) == value,k
+            assert getattr(before.domain_rand,k) == value,k
     fixed = FudanStepCfg(SYSID_FIXED)
     assert vars(fixed.commands)==vars(env.cfg.commands)
     handoff = env.cfg.step.version == SYSID_HANDOFF
@@ -232,7 +235,7 @@ def full_randomization_check(env, teacher):
     with torch.random.fork_rng(devices=[0]):
         a,_ = env.observations()
         b,_ = env.observations()
-    scales = a.new_tensor(source['noise_scales'])
+    scales = a.new_tensor(NOISE)
     delta = (b-a).abs().amax(0)
     assert (delta<=2*scales+1.e-5).all() and (delta[scales>0]>0).all()
     assert (delta[scales==0]==0).all()
@@ -262,7 +265,7 @@ def probe(version, source, n, dest, deadline):
                 assert same_state(saved[key],opt.state_dict())
         elif resume:
             # 20 个世界仅验证同一组网络与物理，完整课程/优化器在 4096 世界核对。
-            assert saved['training_recipe']==recipe_record(cfg)
+            assert saved['training_recipe']==recipe_record(source_config(cfg,saved))
             runner.policy.load_state_dict(saved['model_state_dict'],strict=True)
             runner._load_flat_teacher()
         else:

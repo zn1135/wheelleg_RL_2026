@@ -1,0 +1,71 @@
+{
+  "sha256": "95216e125954c3c897c856f21d1895fe16e80b852c6ceb7b97f01bb700422f86",
+  "pt_sha256": "decae5fa6c9539aa31a6523dcefdb011fd253869f0e1e08a448876314452569e",
+  "parent_sha256": "eaedce12b491168e59c97c562a2f75b496cc1fa4c8ebab7421933921a3edd141",
+  "steps": 4500,
+  "stop_decel_profile": "direct-height-stop-v2",
+  "contract": "walk6000-supermimic-course-direct-v2",
+  "signature": {
+    "obs": [
+      1,
+      25
+    ],
+    "memory_in": [
+      1,
+      139
+    ],
+    "actions": [
+      1,
+      6
+    ],
+    "memory_out": [
+      1,
+      139
+    ]
+  },
+  "opset": 17,
+  "ir_version": 8,
+  "operators": [
+    "Abs",
+    "Add",
+    "And",
+    "Cast",
+    "Clip",
+    "Concat",
+    "Constant",
+    "ConstantOfShape",
+    "Div",
+    "Equal",
+    "Expand",
+    "Gather",
+    "Gemm",
+    "Greater",
+    "GreaterOrEqual",
+    "LayerNormalization",
+    "Less",
+    "LessOrEqual",
+    "Max",
+    "Min",
+    "Mul",
+    "Neg",
+    "Not",
+    "Or",
+    "Shape",
+    "Sigmoid",
+    "Slice",
+    "Split",
+    "Squeeze",
+    "Sub",
+    "Tanh",
+    "Tile",
+    "Unsqueeze",
+    "Where"
+  ],
+  "nodes": 736,
+  "torch": "2.14.0+cu130",
+  "onnx": "1.23.2",
+  "cuda": "13.0",
+  "gpu": "NVIDIA GeForce RTX 4060 Laptop GPU",
+  "checker_full": true,
+  "parameter_updates": 0
+}

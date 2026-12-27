@@ -9,14 +9,15 @@ import numpy as np
 import torch
 
 from ct_mjlab.envs import task_registry
+from ct_mjlab.envs.chuanliantui.direct_can import TIMING
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import jump_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
 from ct_mjlab.envs.chuanliantui.model import ACTUATED_JOINTS
 from scripts.agent import check_fudan_real_car_training_plant as base
 from scripts.agent.fudan_ppo_walk.check_hip_spring_dr import check_direct_gyro, check_spring_range
 
-FIXED_DELAY=(7.218,11.485)
-FIXED_TAU=(13.129,11.454)
+FIXED_DELAY=TIMING['hip_torque_delay_ms']
+FIXED_TAU=TIMING['hip_torque_tau_ms']
 FREQUENCIES=(9.3,10.5)
 HIP_GROUP={'lf0':0,'rf0':0,'lf00':1,'rf00':1}
 N=16
@@ -51,16 +52,12 @@ def isolated_or_training(task,mode):
             offset=diff.new_tensor([.021,0.,0.])
             assert (abs(diff-offset)<=.03+1e-7).all()
             assert (abs(diff.mean(0)-offset)<.015).all()
-            assert a.hip_torque_response_enabled
-            assert e.disturbance_config.action_delay_ms==(10.,20.)
-            assert e.disturbance_config.sensor_delay_ms==(0.,5.)
-            assert ((a.disturbances.action_steps>=10)&(a.disturbances.action_steps<=20)).all()
-            assert ((a.disturbances.sensor_steps>=0)&(a.disturbances.sensor_steps<=5)).all()
+            base.check_direct(e,False)
             if hasattr(a,'hip_fifo'):
                 assert not a.hip_fifo.any() and not a.hip_tau.any()
         else:
             assert tuple(e.cfg.domain_rand.com_offset)==(0.,0.,0.)
-            assert not a.hip_torque_response_enabled
+            assert a.hip_torque_response_enabled == (mode in ('zero','handoff_zero'))
             if mode=='legacy':
                 # The explicit historical randomized recipe keeps its zero-centered COM DR.
                 low,high=e.cfg.domain_rand.com_range
@@ -70,8 +67,7 @@ def isolated_or_training(task,mode):
             if hasattr(a,'hip_delay'):
                 assert not a.hip_delay.any() and not a.hip_tau.any()
         if mode in ('zero','handoff_zero'):
-            assert a.disturbances.action_steps.eq(0).all()
-            assert a.disturbances.sensor_steps.eq(0).all()
+            base.check_direct(e,True)
             assert tuple(e.cfg.domain_rand.com_offset)==(0.,0.,0.)
         limit=250. if train else 150.
         if not old_car:
@@ -148,16 +144,15 @@ def frequency_fixture(task):
             assert sim.mj_model.actuator_gainprm[j,0]==1.
         e.reset()
         a.reset()
-        a.disturbances.action_steps[:]=15
+        assert a.disturbances.action_steps.eq(5).all() and a.delay_legs
         command=a._torques.new_tensor([.4,-.25,.2,.5,-.35,-.3]).expand(N,-1)
         a.process_actions(command)
         for tick in range(17):
             a.apply_actions()
-            torch.testing.assert_close(a._control_actions[:,legs],command[:,legs],rtol=0.,atol=0.)
-            desired=0.*command[:,wheels] if tick<15 else command[:,wheels]
-            torch.testing.assert_close(a._control_actions[:,wheels],desired,rtol=0.,atol=0.)
+            desired=0.*command if tick<5 else command
+            torch.testing.assert_close(a._control_actions,desired,rtol=0.,atol=0.)
             assert a.action_delay_steps.eq(0).all()
-        assert a.disturbances.action_steps.eq(15).all()
+        assert a.disturbances.action_steps.eq(5).all()
         assert a.wheel_motor.enabled and a.wheel_motor.interpolate_delay
         wheel_delay=e.wheel_physics_profile['request_delay_ms']
         assert abs(wheel_delay-2.7132669228886384)<1e-8
@@ -221,7 +216,7 @@ def frequency_fixture(task):
                 max_gain_error=float(gain_error.max()))
         return dict(axes=['lf0','lf00','rf0','rf00'],actuator_ids=ids,delay_by_axis_ms=d.tolist(),
                     tau_by_axis_ms=tau.tolist(),frequency_response=measured,step_max_error_nm=err,
-                    local_reset_zero_and_peer_unchanged=True,hip_pre_fifo_ms=0.,wheel_pre_fifo_probe_ms=15.,
+                    local_reset_zero_and_peer_unchanged=True,hip_pre_fifo_ms=5.,wheel_pre_fifo_probe_ms=5.,
                     wheel_motor_delay_ms=wheel_delay,control_step_s=dt)
     finally:
         e.close()

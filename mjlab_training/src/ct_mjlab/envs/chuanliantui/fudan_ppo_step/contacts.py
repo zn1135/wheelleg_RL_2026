@@ -20,7 +20,8 @@ class ContactMonitor:
         self.step_contact = zeros().bool()
         self.supported = zeros(2).bool()
         self.side_contact = zeros().bool()
-        if hasattr(cfg, 'handoff_s'):
+        # 单级平台的固定台面判据不适用于按多级几何计算支撑的 Up 和 Down。
+        if hasattr(cfg, 'handoff_s') and hasattr(cfg, 'heights'):
             self.top_all_substeps = zeros().bool()
         self.step_speed_peak = zeros()
         self.record_substeps = False

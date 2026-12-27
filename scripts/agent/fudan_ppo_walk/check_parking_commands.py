@@ -17,8 +17,7 @@ from ct_mjlab.fudan_ppo_walk.contract import RESET_CONTRACT
 from .reset_v2_fixture import fixture
 
 
-def main():
-    p=argparse.ArgumentParser(__doc__);p.add_argument('--output',type=Path,required=True);args=p.parse_args()
+def check_commands():
     torch.set_num_threads(1);checks=[]
     def verify(name,value):assert bool(value),name;checks.append(name)
     def forbidden(*a,**kw):raise AssertionError('Real physics, network forward and updates forbidden')
@@ -68,6 +67,8 @@ def main():
             and torch.equal(before_commands,env.commands[[0,1,3]]) and torch.equal(before_elapsed,env.command_elapsed[[0,1,3]]))
 
         env=fixture(4,RESET_CONTRACT);sampling.initialize(env,dict(sampling.LEGACY_COMMAND_SAMPLING))
+        # 旧版对照固定使用当时的转向范围，避免从当前 ±10 rad/s 配方混入新指令。
+        env.cfg.commands.yaw_range=[-2.,2.]
         torch.manual_seed(621);expected=torch.zeros(4,3)
         expected[:,0]=torch.empty(4).uniform_(-2.,2.);expected[:,1]=torch.empty(4).uniform_(-2.,2.)
         expected[:,2]=torch.empty(4).uniform_(.22,.30);rng=torch.get_rng_state().clone()
@@ -98,6 +99,8 @@ def main():
             if not hasattr(learner, 'train_cfg'):
                 from scripts.agent.fudan_ppo_walk.reset_v2_fixture import runner_configuration
                 runner_configuration(learner)
+            learner.env.action=SimpleNamespace(leg_load=None)
+            learner.env.wheel_physics_profile=FudanEnv.wheel_profile_factory(learner.env.cfg.sim.wheel_model)
             saved=learner.save('synthetic-checkpoint.pt');record=torch.load(saved,weights_only=False)
             verify('checkpoint_records_sampling_recipe',record['command_sampling']==cfg)
             if not hasattr(learner, 'train_cfg'):
@@ -113,16 +116,23 @@ def main():
             verify('old_checkpoint_condition_stays_uniform',restored['source_command_sampling']==sampling.LEGACY_COMMAND_SAMPLING
                 and restored['command_sampling']==cfg)
 
-        from ct_mjlab.fudan_ppo_walk.source_migration import legacy_source_directory
-        sealed = legacy_source_directory()
-        path='mjlab_training/src/ct_mjlab/fudan_ppo_walk/env.py'
-        old=ast.parse(subprocess.check_output(['git','show','HEAD:'+path],text=True));new=ast.parse((sealed/'env.py').read_text())
-        for name in ('reward','frame','_update_state','PhysicalAction','reset_pose'):
-            node=lambda tree:next(n for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.ClassDef)) and n.name==name)
-            verify(name+'_historical_source_unchanged',ast.dump(node(old),include_attributes=False)==ast.dump(node(new),include_attributes=False))
-        for name in ('ppo.py','network.py','storage.py','contract.py','reset_geometry.py'):
-            path='mjlab_training/src/ct_mjlab/fudan_ppo_walk/'+name
-            verify(name+'_historical_source_unchanged',(sealed/name).read_bytes()==subprocess.check_output(['git','show','HEAD:'+path]))
+    return checks,cfg,fractions,forward
+
+
+def main():
+    p=argparse.ArgumentParser(__doc__);p.add_argument('--output',type=Path,required=True);args=p.parse_args()
+    checks,cfg,fractions,forward=check_commands()
+    def verify(name,value):assert bool(value),name;checks.append(name)
+    from ct_mjlab.fudan_ppo_walk.source_migration import legacy_source_directory
+    sealed = legacy_source_directory()
+    path='mjlab_training/src/ct_mjlab/fudan_ppo_walk/env.py'
+    old=ast.parse(subprocess.check_output(['git','show','HEAD:'+path],text=True));new=ast.parse((sealed/'env.py').read_text())
+    for name in ('reward','frame','_update_state','PhysicalAction','reset_pose'):
+        node=lambda tree:next(n for n in ast.walk(tree) if isinstance(n,(ast.FunctionDef,ast.ClassDef)) and n.name==name)
+        verify(name+'_historical_source_unchanged',ast.dump(node(old),include_attributes=False)==ast.dump(node(new),include_attributes=False))
+    for name in ('ppo.py','network.py','storage.py','contract.py','reset_geometry.py'):
+        path='mjlab_training/src/ct_mjlab/fudan_ppo_walk/'+name
+        verify(name+'_historical_source_unchanged',(sealed/name).read_bytes()==subprocess.check_output(['git','show','HEAD:'+path]))
     result=dict(passed=True,count=len(checks),checks=checks,command_sampling=cfg,
         sampled_episode_fractions=fractions.tolist(),stopping_forward_fraction=forward,
         physics_steps=0,model_forwards=0,optimizer_updates=0,scope='Command scheduling and actual reset/step with nonphysical backend; not trained behavior')

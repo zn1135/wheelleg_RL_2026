@@ -1,16 +1,18 @@
 # 模块职责
 
-最终验收现统一为GPU、共用运动门槛及报告，见[统一GPU验收](../interfaces/20261102-unified-gpu-acceptance.md)。主线统一入口为`scripts/mjlab.sh accept --task <任务> --recording <GPU记录> --output <新目录>`；起立单列，旧CPU流程仅保留历史含义。
+[仿真和验收](../commands/mjlab-playback.md)统一通过 `scripts/mjlab.sh`。用 `play --checkpoint` 加 `--output` 边看边评分，或用 `accept --checkpoint` 先评分。验收必须打开同参数的实时窗口让用户试用。已有记录用 `play --checkpoint <模型> --match-recording <目录>` 重开试用。原轨迹复看和复算分别用 `play --recording` 和 `accept --recording`，用户试用另行确认。起立单列，完整任务仍按[统一 GPU 标准](../interfaces/20261102-unified-gpu-acceptance.md)。
 
 维护SuperMimic、BC、SMP及独立复旦PPO行走适配，实验结论见[项目实验记录](project-log.md)，已批准经验见[训练经验](training-lessons.md)。
 
 | 模块 | 职责 |
 |---|---|
+| `ct_mjlab/playback/` | 模型识别、车体与时序校验、固定工况、窗口及 GPU 轨迹。统一评分和录像在 `scripts/agent/motion/` |
 | `ct_mjlab/supermimic/` | 世界模型、估速器、策略和价值网络训练；自身train/play/export入口 |
 | `ct_mjlab/bc.py`、`bc_preservation.py`、`scripts/train_bc.py` | 行为克隆、纠偏、技能保留与模型初始化 |
 | `ct_mjlab/smp/`、`scripts/train_prior.py` | 示范特征、运动先验、SMP辅助PPO及BC初始化PPO |
 | `ct_mjlab/teacher/`、`scripts/teacher.py`、`scripts/collect.py` | LQR／VMC对照与示范数据采集，服务BC和SMP |
-| `ct_mjlab/envs/` | 注册`smp`、`supermimic`、`fudan_ppo_walk`、`fudan_ppo_step`、`fudan_ppo_jump`；旧目录保留必要控制／物理／模型接口依赖，不提供五个旧task |
+| `ct_mjlab/envs/` | 老车在 `chuanliantui/tasks.py` 注册 SMP、SuperMimic 和复旦 PPO 的 Walk、Step、Jump、Down、Up，2027 单独注册 |
+| `ct_mjlab/envs/chuanliantui/direct_can.py` | 老车[直连时序](../interfaces/20261227-fudan-direct-can.md)、七路实测反馈、髋响应和噪声。原始日志用 `scripts/agent/real2sim/replay_fudan_direct.py` 复核四元数、历史与 ONNX |
 | `ct_mjlab/envs/chuanliantui/fudan_ppo_jump/`、`scripts/agent/fudan_ppo_jump/` | 独立跳跃配方、实际轮底与接触、双策略越条GPU采集和评分，见[跳跃任务](../mjlab-fudan-ppo-jump.md) |
 | `scripts/agent/supermimic/`、`imitation/`、`motion/` | 保留线检查、测量、评分与渲染 |
 | `scripts/agent/shared/` | 原样提取的渲染、物理采集和静态几何助手，无旧训练CLI |
@@ -21,7 +23,7 @@
 
 ## 2027 机器人与旧任务归组
 
-旧任务注册集中在 `envs/chuanliantui/tasks.py`，所有相关环境实现都在 `envs/chuanliantui/` 内，旧导入由 `envs/_legacy_imports.py` 转向实际模块。新 `envs/2027_wheelleg/` 注册独立 `2027_wheelleg_walk`，资源位于 `resources/robots/2027_wheelleg/`。质量疑点、物理接口、检查与命令见 [2027训练说明](../mjlab-2027-wheelleg.md)。
+旧任务注册集中在 `envs/chuanliantui/tasks.py`，所有相关环境实现都在 `envs/chuanliantui/` 内，旧导入由 `envs/_legacy_imports.py` 转向实际模块。`envs/2027_wheelleg/` 注册 `2027_wheelleg_walk` 和 `2027_wheelleg_04_walk`。资源分别位于 `resources/robots/2027_wheelleg/` 与 `resources/robots/2027_wheelleg_04/`，共用训练配置，预检与权重按任务隔离。质量疑点、物理接口、检查与命令见 [2027训练说明](../mjlab-2027-wheelleg.md)。
 
 ## 共用依赖
 

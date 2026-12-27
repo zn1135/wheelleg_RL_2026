@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "frames": 256,
+  "model_sha256": "95216e125954c3c897c856f21d1895fe16e80b852c6ceb7b97f01bb700422f86",
+  "sha256": "1a1a894aec0ff2a159600afeb17611c7b7592c8cd3457a3269efdd7cdabb2475",
+  "checker": "onnx.reference.ReferenceEvaluator",
+  "onnx": "1.23.2",
+  "max_action_abs": 9.5367431640625e-07,
+  "max_memory_abs": 8.940696716308594e-07
+}

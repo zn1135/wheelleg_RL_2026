@@ -34,7 +34,10 @@ def check_config():
     assert walk.domain_rand.spring_force_bias_range == [100., 145.]
     assert walk.domain_rand.spring_force_bias_diff_range == [-10., 10.]
     assert walk.domain_rand.spring_force_limit_n == 250.
-    assert walk.domain_rand.delay_ms_range == [10., 20.] and walk.domain_rand.sensor_delay_ms_range == [0., 5.]
+    from ct_mjlab.envs.chuanliantui.direct_can import VERSION, NOISE, TAU
+    assert walk.domain_rand.delay_ms_range == walk.domain_rand.sensor_delay_ms_range == [5., 5.]
+    assert walk.domain_rand.direct_can == VERSION and walk.normalization.noise_scales == NOISE
+    assert walk.domain_rand.hip_torque_tau_ms == [list(x) for x in TAU]
     for name, value in dict(action_rate=-.03, action_smooth=-.03, nominal_state=-5.,
                             roll=-100., pitch=-100., base_height=5.).items():
         assert walk.rewards.scales[name] == value
@@ -65,7 +68,9 @@ def check_config():
     zero, _ = task_registry.get_cfgs(TASK)
     configure_dr_scale(zero, 0.)
     assert zero.domain_rand.hip_friction_range == zero.domain_rand.spring_force_bias_range == [0., 0.]
-    assert zero.domain_rand.spring_force_bias_diff_range == zero.domain_rand.delay_ms_range == [0., 0.]
+    assert zero.domain_rand.spring_force_bias_diff_range == [0., 0.]
+    assert zero.domain_rand.delay_ms_range == [5., 5.]
+    assert zero.domain_rand.hip_torque_tau_ms == [[9.28]*2,[12.21]*2]
     assert zero.domain_rand.spring_force_limit_n == 150.
     nominal_action(make_env_cfg(task_cfg=zero))
     half, _ = task_registry.get_cfgs(TASK)
@@ -73,8 +78,8 @@ def check_config():
     assert half.domain_rand.hip_friction_range == [.1, .9]
     assert half.domain_rand.spring_force_bias_range == [50., 72.5]
     assert half.domain_rand.spring_force_bias_diff_range == [-5., 5.]
-    assert half.domain_rand.delay_ms_range == [5., 10.]
-    assert half.domain_rand.sensor_delay_ms_range == [0., 2.5]
+    assert half.domain_rand.delay_ms_range == half.domain_rand.sensor_delay_ms_range == [5., 5.]
+    assert half.normalization.noise_scales == [x*.5 for x in NOISE]
     return walk, zero
 
 
@@ -171,9 +176,9 @@ def check_gpu(cfg, zero, count):
         hip = check_unchanged_friction(train, True)
         assert hip.shape == (count, 4) and ((hip >= .2) & (hip <= 1.8)).all()
         assert hip.std(0).gt(0.).all() and torch.linalg.matrix_rank(hip - hip.mean(0)) == 4
-        assert train.disturbance_config.action_delay_ms == (10., 20.)
-        assert train.disturbance_config.sensor_delay_ms == (0., 5.)
-        assert ((train.action.disturbances.action_steps >= 10) & (train.action.disturbances.action_steps <= 20)).all()
+        assert train.disturbance_config.action_delay_ms == train.disturbance_config.sensor_delay_ms == (5.,5.)
+        assert train.action.disturbances.action_steps.eq(5).all() and train.action.delay_legs
+        assert train.action.disturbances.ages.shape == (count,7)
         check_direct_gyro(train)
         sampling = sample_spring_resets(train.action)
         train.reset()
@@ -213,8 +218,8 @@ def check_gpu(cfg, zero, count):
                 assert env.disturbance_config.action_delay_ms == (5., 15.)
                 assert env.cfg.rewards.scales['action_rate'] == env.cfg.rewards.scales['action_smooth'] == -.01
             if name == 'dr_scale_0':
-                assert env.action.disturbances.action_steps.eq(0).all()
-                assert env.action.disturbances.sensor_steps.eq(0).all()
+                assert env.action.disturbances.action_steps.eq(5).all()
+                assert env.action.disturbances.ages.eq(env.action.disturbances.nominal).all()
         finally:
             env.close()
     assert nominal['play'] == nominal['legacy_randomized_evaluation'] == nominal['dr_scale_0']

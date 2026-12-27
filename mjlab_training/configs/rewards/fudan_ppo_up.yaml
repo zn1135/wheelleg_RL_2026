@@ -1,0 +1,30 @@
+# fudan_ppo_up 奖励配置（继承 common.yaml，仅列出独有/覆盖项）
+# 来源：mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_up/config.py
+
+extends: "common.yaml"
+task: "fudan_ppo_up"
+include_shared_walk_and_step: true
+source_file: "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_up/config.py"
+
+# 相对 common.yaml 的覆盖值
+overrides:
+  tracking_ang_vel_enhance: 0.0
+  base_height: 1.0
+  nominal_state: -2.5
+  lin_vel_z: -2.0
+  ang_vel_xy: -0.05
+  action_rate: -0.03
+  action_smooth: -0.03
+  collision: -1.0
+  roll: -10.0
+  pitch: -10.0
+
+# Up 独有奖励项
+task_specific:
+  up_progress: 2.0
+  up_support: 2.5
+  up_lift_reflex: 0.5
+  up_step1: 300.0
+  up_step2: 500.0
+  up_step3: 800.0
+  up_handoff: 1200.0

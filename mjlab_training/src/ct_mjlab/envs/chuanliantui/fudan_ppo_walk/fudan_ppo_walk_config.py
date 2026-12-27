@@ -27,7 +27,7 @@ class DomainRandomization(SimpleNamespace):
     com_offset: tuple[float, float, float] = (0., 0., 0.)
 
 
-def real_car_training_plant(cfg):
+def real_car_training_plant(cfg, *, direct_can=True):
     from copy import deepcopy
     domain = cfg.domain_rand
     cfg._nominal_plant_dr = deepcopy({key: value for key, value in vars(domain).items()
@@ -36,6 +36,9 @@ def real_car_training_plant(cfg):
         if isinstance(value, tuple):
             value = [list(part) if isinstance(part, tuple) else part for part in value]
         setattr(domain, key, value)
+    if direct_can:
+        from ..direct_can import configure
+        configure(cfg)
     return cfg
 
 
@@ -82,7 +85,7 @@ class FudanWalkCfg:
 
     class commands:
         velocity_initial = 2.
-        velocity_max = 3.
+        velocity_max = 2.5
         velocity_increment = .1
         yaw_range = [-10., 10.]
         height_range = [.22, .30]
@@ -174,12 +177,10 @@ class FudanWalkCfg:
         tracking_enhance_sigma = 2.5
         height_sigma = .01  # 扩大高度奖励作用范围，低位抬升也能产生明显收益。
         soft_limit_half_span = .485
-        scales = dict(tracking_lin_vel=1., tracking_lin_vel_enhance=1.,
-            tracking_ang_vel=1., tracking_ang_vel_enhance=1., base_height=5., nominal_state=-5.,
-            lin_vel_z=-1., ang_vel_xy=-.2, roll=-100., pitch=-100., dof_vel=-5e-5, dof_acc=-2.5e-7,
-            torques=-.0001, action_rate=-.01, action_smooth=-.01, collision=-1., dof_pos_limits=-1.)
+        from ct_mjlab.utils.reward_yaml import load_reward_scales as _load_reward_scales
+        scales = _load_reward_scales('fudan_ppo_walk')
 
-    def __init__(self, *, hip_spring_dr=False):
+    def __init__(self, *, hip_spring_dr=False, direct_can=True):
         from copy import deepcopy
         for name, section in vars(type(self)).items():
             if isinstance(section, type):
@@ -193,9 +194,10 @@ class FudanWalkCfg:
                     })
                 )
         if hip_spring_dr:
-            real_car_training_plant(self)
+            real_car_training_plant(self, direct_can=direct_can)
+            from ct_mjlab.utils.reward_yaml import load_reward_section
             self._nominal_action_rewards = {key: self.rewards.scales[key] for key in ('action_rate', 'action_smooth')}
-            self.rewards.scales.update(action_rate=-.03, action_smooth=-.03)
+            self.rewards.scales.update(load_reward_section('fudan_ppo_walk', 'conditional_additions', 'hip_spring_dr'))
 
 
 
@@ -243,17 +245,44 @@ class FudanWalkCfgPPO:
     __init__ = FudanWalkCfg.__init__
 
 
+def configure_fudan_plane_rewards(cfg):
+    from ct_mjlab.utils.reward_yaml import load_reward_section
+    if cfg.terrain.mode != 'plane' or any(getattr(cfg, name, False) for name in (
+        'walk_pitch_step3', 'walk_pitch_gate', 'walk_parking_fix', 'walk_parking_hip_hold',
+        'walk_parking_damping', 'walk_antishake_10hz',
+    )):
+        raise ValueError('Fudan plane rewards require flat terrain without extra Walk reward options')
+    # 在实车参数初始化后只替换奖励，保留髋关节和气弹簧随机化。
+    cfg.rewards.scales = load_reward_section('fudan_ppo_walk', 'fudan_plane', 'scales')
+    cfg.rewards.height_sigma = load_reward_section('fudan_ppo_walk', 'fudan_plane')['height_sigma']
+
+
 def section_dict(section):
     return {name: value for name, value in vars(section).items() if not name.startswith('_')}
 
 
 def without_real_car_training_plant(cfg):
+    if hasattr(cfg, '_before_direct'):
+        from ..direct_can import legacy
+        cfg = legacy(cfg)
     parking = getattr(cfg, 'walk_parking_fix', False)
     low_height = getattr(cfg, 'walk_low_height_wheel_dr', False)
-    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False) and not parking and not low_height:
+    pitch_step3 = getattr(cfg, 'walk_pitch_step3', False)
+    hip_hold = getattr(cfg, 'walk_parking_hip_hold', False)
+    damping = getattr(cfg, "walk_parking_damping", False)
+    if not hasattr(cfg, '_nominal_plant_dr') and not getattr(cfg, 'walk_antishake_10hz', False) and not parking and not low_height and not pitch_step3 and not damping and not hip_hold:
         return cfg
     from copy import deepcopy
     cfg = deepcopy(cfg)
+    if hip_hold:
+        from .parking_hip_hold import configure
+        configure(cfg, False)
+    if damping:
+        from .parking_damping import configure
+        configure(cfg, False)
+    if pitch_step3:
+        from .pitch_step3 import configure
+        configure(cfg, False)
     if low_height:
         from .low_height_wheel_dr import configure
         configure(cfg, False)
@@ -292,6 +321,15 @@ def configure_dr_scale(cfg, scale):
     if scale == 0. and getattr(cfg, 'walk_parking_fix', False):
         from .parking_fix import configure
         configure(cfg, False)
+    if scale == 0. and getattr(cfg, 'walk_parking_hip_hold', False):
+        from .parking_hip_hold import configure
+        configure(cfg, False)
+    if scale == 0. and getattr(cfg, "walk_parking_damping", False):
+        from .parking_damping import configure
+        configure(cfg, False)
+    if scale == 0. and getattr(cfg, 'walk_pitch_step3', False):
+        from .pitch_step3 import configure
+        configure(cfg, False)
     if scale == 1.:
         return
     for field in DR_ZERO_CENTERED:
@@ -310,6 +348,9 @@ def configure_dr_scale(cfg, scale):
     for field in DR_ONE_CENTERED:
         setattr(cfg.domain_rand, field, [1. + (value - 1.) * scale for value in getattr(cfg.domain_rand, field)])
     cfg.normalization.noise_scales = [value * scale for value in cfg.normalization.noise_scales]
+    if hasattr(cfg.domain_rand, 'direct_can'):
+        from ..direct_can import configure
+        configure(cfg, scale)
 
 
 def dr_record(cfg):
@@ -318,9 +359,24 @@ def dr_record(cfg):
     if getattr(cfg, 'walk_antishake_10hz', False):
         from .roll_antishake import record
         result['walk_antishake_10hz'] = record(cfg)
+    if hasattr(cfg, 'walk_pitch_gate'):
+        result['walk_pitch_gate'] = dict(cfg.walk_pitch_gate)
     if getattr(cfg, 'walk_parking_fix', False):
         from .parking_fix import record
         result['walk_parking_fix'] = record(cfg)
+    if getattr(cfg, 'walk_parking_hip_hold', False):
+        from .parking_hip_hold import record
+        result['walk_parking_hip_hold'] = record(cfg)
+    if getattr(cfg, "walk_parking_damping", False):
+        from .parking_damping import record
+        result["walk_parking_damping"] = record(cfg)
+    if getattr(cfg, 'walk_pitch_step3', False):
+        from .pitch_step3 import record
+        result['walk_pitch_step3'] = record(cfg)
+    elif getattr(cfg.commands, 'reversal_env_ratio', 0.) > 0.:
+        result['walk_step3'] = dict(version='fudan-walk-step3-log-tail-v2', pitch_floor_dt=-4.,
+                                    parking_settle_delay_s=cfg.rewards.parking_settle_delay_s,
+                                    pitch_rate=cfg.rewards.scales['pitch_rate'])
     if getattr(cfg, 'walk_low_height_wheel_dr', False):
         from .low_height_wheel_dr import record
         result['walk_low_height_wheel_dr'] = record(cfg)

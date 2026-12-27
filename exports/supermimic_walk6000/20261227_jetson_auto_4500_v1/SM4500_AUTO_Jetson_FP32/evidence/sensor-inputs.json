@@ -1,0 +1,140 @@
+{
+  "passed": true,
+  "rows": [
+    {
+      "name": "W01",
+      "rows": 11762,
+      "command_verified": 11762,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "R06",
+      "rows": 13070,
+      "command_verified": 13070,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "R12",
+      "rows": 2648,
+      "command_verified": 2648,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "R66",
+      "rows": 2621,
+      "command_verified": 2621,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "R68",
+      "rows": 5071,
+      "command_verified": 5071,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "R70",
+      "rows": 2190,
+      "command_verified": 2190,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-4",
+      "rows": 120,
+      "command_verified": 119,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-6",
+      "rows": 4219,
+      "command_verified": 4218,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-8",
+      "rows": 3652,
+      "command_verified": 3651,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-10",
+      "rows": 4098,
+      "command_verified": 4098,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-12",
+      "rows": 2658,
+      "command_verified": 2657,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-14",
+      "rows": 3114,
+      "command_verified": 3114,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    },
+    {
+      "name": "D16-16",
+      "rows": 2515,
+      "command_verified": 2515,
+      "gyro_max": 0.0,
+      "gravity_max": 0.0,
+      "command_max": 0.0,
+      "q_max": 0.0,
+      "dq_max": 0.0
+    }
+  ],
+  "verified_sensor_rows": 57738,
+  "verified_command_rows": 57734,
+  "threshold": 2e-05,
+  "unobserved_commands": 4,
+  "source": "Direct CAN PD capture channels joined by exact request timestamps"
+}

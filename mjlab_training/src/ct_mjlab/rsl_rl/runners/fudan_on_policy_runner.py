@@ -24,6 +24,12 @@ def sha(path):
 def initialize_rollout(env):
     obs, critic, history = env.reset()
     env.episode_steps.copy_(torch.randint_like(env.episode_steps, high=env.max_episode_length))
+    if hasattr(env, 'demo_commands'):
+        from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.commands import DEMO_MODE, SHORT_STOP_MODE
+        # 普通回合随机错开，演示回合从头开始，避免首次超时截断动作。
+        demo = (env.command_mode == DEMO_MODE) | (env.command_mode == SHORT_STOP_MODE)
+        env.episode_steps[demo] = 0
+        env.command_elapsed[demo] = 0
     env.env.episode_length_buf.copy_(env.episode_steps)
     return (obs, critic, history)
 
@@ -81,7 +87,12 @@ class FudanRunner:
         source_posture = posture_reward.from_record(checkpoint.get('posture_reward'))
         source_disturbances = from_record(checkpoint.get('disturbances'))
         target_disturbances = getattr(self.env, 'disturbance_config', DisturbanceConfig())
-        if source_disturbances != target_disturbances and (not allow_disturbance_change):
+        control_migration = False
+        if target_disturbances.direct_can and not source_disturbances.direct_can:
+            from ct_mjlab.envs.chuanliantui.direct_can import source_config
+            from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config
+            control_migration = source_disturbances == from_task_config(source_config(self.env.cfg, checkpoint))
+        if source_disturbances != target_disturbances and not (allow_disturbance_change or control_migration):
             raise ValueError('Disturbance settings differ; use config.py with a matching precheck through the training entry')
         target_contract = getattr(self.env, 'reset_contract', RESET_CONTRACT)
         source_contract = checkpoint.get('reset_contract')
@@ -126,6 +137,24 @@ class FudanRunner:
         self.primary_updates = checkpoint['primary_updates']
         self.encoder_updates = checkpoint['encoder_updates']
         self.env.speed_limit = checkpoint['speed_limit']
+        if getattr(self.env, 'task_name', 'fudan_ppo_walk') == 'fudan_ppo_walk':
+            # 旧模型可能已升到 3 m/s，续训不超过当前课程上限。
+            self.env.speed_limit = min(self.env.speed_limit, self.env.cfg.commands.velocity_max)
+        if getattr(self.env.cfg, 'walk_slope_trial', False):
+            from copy import deepcopy
+            teacher_path = Path(getattr(self.env.cfg, 'walk_teacher_checkpoint', ''))
+            expected_sha = getattr(self.env.cfg, 'walk_teacher_sha256', None)
+            if not teacher_path.is_file() or not expected_sha:
+                raise ValueError('walk_slope_trial requires the frozen A6400 teacher checkpoint and its sha256')
+            if sha(teacher_path) != expected_sha:
+                raise ValueError('Frozen A6400 teacher checkpoint sha256 differs')
+            teacher_source = torch.load(teacher_path, map_location=self.device, weights_only=False)
+            teacher = deepcopy(self.policy).eval()
+            teacher.load_state_dict(teacher_source['model_state_dict'], strict=True)
+            teacher.requires_grad_(False)
+            self.alg.teacher = teacher
+            self.alg.flat_count = round(
+                self.env.num_envs * float(getattr(self.env.cfg, 'walk_flat_fraction', .85)))
         self.env.total_steps = checkpoint.get('policy_steps', self.transitions // source_num_envs + 1)
         self.env.env.common_step_counter = self.env.total_steps
         self.initialization = 'resumed_learning_state_fresh_environment'
@@ -156,7 +185,7 @@ class FudanRunner:
             source_reset_contract=source_contract,
             target_reset_contract=target_contract,
             history_migration=self.history_migration,
-            source_disturbances=source_disturbances.record(),
+            source_disturbances=source_disturbances.record(), direct_can_migration=control_migration,
             disturbances=target_disturbances.record(),
             source_command_sampling=checkpoint.get('command_sampling', LEGACY_COMMAND_SAMPLING),
             source_terrain=source_terrain,
@@ -188,6 +217,14 @@ class FudanRunner:
         metadata = dict(terrain=record(cfg), critic_observation=critic_record(cfg))
         if hasattr(cfg, 'dr_scale'):
             metadata.update(dr_scale=cfg.dr_scale, dr=dr_record(cfg))
+        if getattr(cfg, 'walk_slope_trial', False):
+            fraction = float(getattr(cfg, 'walk_flat_fraction', .85))
+            metadata['teacher'] = dict(
+                checkpoint=str(getattr(cfg, 'walk_teacher_checkpoint', '')),
+                checkpoint_sha256=getattr(cfg, 'walk_teacher_sha256', None),
+                imitation_weight=1.0, flat_env_fraction=fraction,
+                flat_env_count=int(round(self.env.num_envs * fraction)),
+                lr_caps=[.00015, .00005], frozen=True)
         return metadata
 
     def save(self, name):
@@ -260,6 +297,8 @@ class FudanRunner:
                 reward_sum = obs.new_zeros(())
                 term_sums = obs.new_zeros(len(reward_names))
                 with torch.inference_mode():
+                    if hasattr(self.alg, 'teacher'):
+                        self.alg.flat_count = self.env.env.flat_count
                     for _ in range(self.num_steps_per_env):
                         if time.time() >= deadline:
                             raise BudgetStop()
@@ -273,6 +312,9 @@ class FudanRunner:
                 losses = self.alg.update()
                 self.iteration += 1
                 last_iteration_s = time.time() - tick
+                if hasattr(self.alg, 'teacher'):
+                    self.writer.add_scalar('Slope/flat_mse', self.alg.flat_mse, self.iteration)
+                    self.writer.add_scalar('Slope/flat_count', self.alg.flat_count, self.iteration)
                 self.writer.add_scalar('Loss/value', losses[0], self.iteration)
                 self.writer.add_scalar('Loss/policy', losses[1], self.iteration)
                 self.writer.add_scalar('Loss/velocity_estimator', losses[3], self.iteration)

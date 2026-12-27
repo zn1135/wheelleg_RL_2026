@@ -4,7 +4,7 @@ from pathlib import Path
 
 import torch
 
-from ct_mjlab.envs import task_registry
+from ct_mjlab.envs import WHEELLEG_TASKS, task_registry
 from ct_mjlab.validation import require_gpu
 from ct_mjlab.envs.chuanliantui.huananhu_randomization import knockdown_root_velocity
 from ct_mjlab.envs.chuanliantui.multimode_env_cfg import KNOCKDOWN_ANGULAR_SPEED_RANGE
@@ -39,10 +39,22 @@ def periodic_knockdown_policy(env, policy, every_s, speed_range=KNOCKDOWN_ANGULA
 
 
 def play(args):
-    if args.task == "2027_wheelleg_walk":
+    if getattr(args, 'checkpoint', None) and not getattr(args, 'knockdown_every', None):
+        from ct_mjlab.playback.cli import main as playback
+        opts = ['--checkpoint', str(args.checkpoint)]
+        for field in ('task','device','viewer','viser_port','seed','smp_prior','num_envs'):
+            value = getattr(args, field, None)
+            if value is not None:
+                opts.extend(['--'+field.replace('_','-'), str(value)])
+        return playback('play', opts)
+    require_gpu(args.device)
+    if getattr(args, 'knockdown_every', None) and args.task != 'smp':
+        raise ValueError('Only SMP supports the separate knockdown diagnostic')
+    if args.task in WHEELLEG_TASKS:
         from importlib import import_module
         return import_module("ct_mjlab.envs.2027_wheelleg.play").play(args)
-    require_gpu(args.device)
+    if args.task.startswith('fudan_ppo_'):
+        raise ValueError('Use play --checkpoint with a trained Fudan model')
     env_cfg, train_cfg = task_registry.get_cfgs(args.task, play=True)
     if args.seed is not None:
         env_cfg.seed = args.seed

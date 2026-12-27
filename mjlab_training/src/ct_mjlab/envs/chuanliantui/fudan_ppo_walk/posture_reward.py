@@ -53,7 +53,7 @@ def configure(task, record):
     return profile
 
 
-def penalties(env):
+def penalties(env, active=None):
     profile = getattr(env, 'posture_reward_profile', LEGACY)
     gravity = env.gravity
     if profile == LEGACY:
@@ -67,9 +67,18 @@ def penalties(env):
     pitch_sq = pitch.square()
     penalty = ratio * pitch_sq + (1. - ratio) * excess.square()
     if getattr(getattr(env, 'cfg', None), 'walk_parking_fix', False):
-        from .parking_fix import zero_command
-        penalty = torch.where(zero_command(env.commands), pitch_sq, penalty)
+        if active is None:
+            from .parking_fix import parking_active
+            active = parking_active(env)
+        penalty = torch.where(active, pitch_sq, penalty)
     return dict(roll=roll.square(), pitch=penalty)
+
+
+def step3_pitch_term(penalty, scale, dt):
+    # 原权重 -100 在约 12° 就会耗尽 4dt。超过 1dt 后对数增长，连接处斜率连续。
+    cost = penalty * -scale
+    cost = cost.clamp(max=1.) + torch.log1p((cost - 1.).clamp(min=0.))
+    return -dt * cost.clamp(max=4.)
 
 
 def reward_names(record):

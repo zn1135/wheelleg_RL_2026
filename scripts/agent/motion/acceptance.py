@@ -40,17 +40,29 @@ def compare_baseline(result,baseline):
     result['comparison']=dict(regressed=lost,retained=sorted(k for k in old if old[k] and new[k]),
         gained=sorted(k for k in old if not old[k] and new[k]),regression_rejected=bool(lost))
     result['technical_thresholds_met']=bool(result['technical_thresholds_met'] and not lost)
+    if 'window_passed' in result:
+        result['window_passed']=bool(result['window_passed'] and not lost)
+        result['comparison']['baseline_iteration']=baseline['iterations']
+        previous=((baseline.get('details') or {}).get('demo') or {}).get('phases', [])
+        current=((result.get('details') or {}).get('demo') or {}).get('phases', [])
+        if previous and current:
+            if [p['start'] for p in previous] != [p['start'] for p in current]:
+                raise ValueError('Paired comparison requires the same phase windows')
+            result['comparison']['lost_phases_s']=[p['start'] for p,q in zip(previous,current)
+                                                   if p['passed'] and not q['passed']]
+            result['comparison']['gained_phases_s']=[p['start'] for p,q in zip(previous,current)
+                                                     if not p['passed'] and q['passed']]
     return result
 
 
-def canonical_sample(sample,trace):
+def canonical_sample(sample,trace,*,tracking_tail_s=None):
     """Keep v2 integrity/contact/height gates; replace motion scoring with the shared standard."""
     from scripts.agent.fudan_ppo_walk.score_v2 import score as score_v2,DT,tick
     times=np.asarray(trace['time']) if 'time' in trace else np.empty(0)
     dt=float(times[1]-times[0]) if len(times)>1 else DT
     if not np.isclose(dt,.001,rtol=0,atol=1e-10) and not np.isclose(dt,DT,rtol=0,atol=1e-10):
         return dict(sample_id=sample['id'],passed=False,complete=False,failure_reasons=['unsupported_sample_period'])
-    previous=score_v2(sample,trace,dt=dt)
+    previous=score_v2(sample,trace,dt=dt,tracking_tail_s=tracking_tail_s)
     row=copy.deepcopy(previous);row['protocol']=STANDARD;row['legacy_v2_diagnostic']=previous
     row['motion_phases']=[]
     if not previous.get('complete') or not previous.get('finite'):
@@ -89,6 +101,12 @@ def canonical(directory,task):
     if backend is None and execution.get('engine')=='mjlab':backend='mujoco_warp_gpu'
     if backend!='mujoco_warp_gpu':raise ValueError('GPU recording provenance required; CPU recordings cannot be final acceptance')
     items=protocol['samples'];mode=protocol.get('mode')
+    if task=='2027_wheelleg_04_walk' or protocol.get('task')=='2027_wheelleg_04_walk':
+        from scripts.agent.wheelleg_2027.evaluate_04 import TASK, PROTOCOL, samples
+        if task!=TASK or protocol.get('task')!=TASK or protocol.get('protocol')!=PROTOCOL:
+            raise ValueError('Expected a fixed 04 GPU recording for the 04 walking task')
+        if mode=='formal_task_samples' and items!=samples():
+            raise ValueError('The fixed 04 command matrix must be complete')
     if mode=='formal_987_samples' and (task!='fudan_ppo_walk' or items!=fudan_samples()):
         raise ValueError('The frozen987 matrix belongs to Fudan; do not relabel a different task')
     if not items or len({s['id'] for s in items})!=len(items):raise ValueError('Nonempty unique sample list required')
@@ -194,18 +212,25 @@ def isaac(path):
     return result
 
 
-def main():
+def main(argv=None):
     parser=argparse.ArgumentParser(__doc__)
-    parser.add_argument('--task',choices=('fudan_ppo_walk','fudan_ppo_step','fudan_ppo_jump','supermimic','bc','smp','isaac'),required=True)
+    parser.add_argument('--task',choices=('fudan_ppo_walk','fudan_ppo_step','fudan_ppo_jump','fudan_ppo_up','fudan_ppo_down',
+        '2027_wheelleg_walk','2027_wheelleg_04_walk','supermimic','supermimic_walk6000','bc','smp','isaac'),required=True)
     parser.add_argument('--recording',type=Path,required=True);parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--baseline',type=Path,help='Prior acceptance.json using the same standard and initial conditions')
+    parser.add_argument('--video',action='store_true',help='Render one fixed-window trajectory from the saved poses')
     parser.add_argument('--flat-recording',type=Path,help='Step task: candidate frozen walking GPU recording')
     parser.add_argument('--flat-baseline',type=Path,help='Step task: reference walking GPU recording with identical fixtures')
-    args=parser.parse_args()
+    args=parser.parse_args(argv)
     if bool(args.flat_recording)!=bool(args.flat_baseline):parser.error('Supply both flat recording and flat baseline')
     if args.flat_recording and args.task!='fudan_ppo_step':parser.error('Flat regression attachments apply to the step task')
     if args.output.exists():raise FileExistsError(args.output)
-    if args.task=='fudan_ppo_jump':
+    protocol_file=args.recording/'protocol.json'
+    if protocol_file.exists() and json.loads(protocol_file.read_text()).get('mode')=='fixed-window-v1':
+        if args.flat_recording:parser.error('Run flat regression separately from the fixed window')
+        from ct_mjlab.playback.cli import assess
+        result=assess(args.recording,args.task)
+    elif args.task=='fudan_ppo_jump':
         from scripts.agent.fudan_ppo_jump.evaluate import assess_recording
         result=assess_recording(args.recording)
     elif args.task=='fudan_ppo_step':
@@ -224,11 +249,21 @@ def main():
             result['technical_thresholds_met']=bool(result['step_thresholds_met'] and flat['technical_thresholds_met'])
     elif (args.recording/'protocol.json').exists():result=canonical(args.recording,args.task)
     else:
-        if args.task=='fudan_ppo_walk':raise ValueError('Fudan recording requires protocol.json and traces/')
+        if args.task not in ('supermimic','bc','smp','isaac'):raise ValueError('Task recording requires protocol.json and traces/')
         result={'supermimic':supermimic,'bc':bc,'smp':smp,'isaac':isaac}[args.task](args.recording)
     if args.baseline:result=compare_baseline(result,json.loads(args.baseline.read_text()))
+    if args.video and (result.get('mode')!='fixed-window-v1' or len(result['samples'])!=1):
+        parser.error('--video needs a single fixed-window recording')
     args.output.mkdir(parents=True)
+    if args.video:
+        from .window_video import render
+        path=args.output/'replay.mp4'
+        result['video']=dict(render(args.recording,result,path),sha256=sha(path))
     (args.output/'acceptance.json').write_text(json.dumps(result,indent=2,ensure_ascii=False)+'\n')
+    if result.get('mode')=='fixed-window-v1':
+        from ct_mjlab.playback.cli import window_report
+        window_report(result,args.output)
+        return
     (args.output/'README.md').write_text(f"# 统一GPU验收\n\n任务：{args.task}；标准：{STANDARD}。\n\n通过样本：{result['technical_passed']}/{result['total']}；缺测能力：{', '.join(result['missing_capabilities']) or '无'}。\n\n技术门槛达标：{result['technical_thresholds_met']}；最终待用户视频验收。起立单列，缺测不视作通过。\n\n[完整报告](acceptance.json)\n")
     print(json.dumps({k:v for k,v in result.items() if k not in ('samples','details','rise')},ensure_ascii=False))
 

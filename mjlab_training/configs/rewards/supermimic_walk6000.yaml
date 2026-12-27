@@ -1,0 +1,37 @@
+# 只用于 Walk6000 从零训练。单拍正奖励最多 7×dt，持续失载要能抵消它。
+support:
+  loss_scale: -12.0
+  termination_scale: -20.0
+  nonwheel_clearance_m: 0.012
+  wheel_tolerance_m: 0.002
+  soft_width_m: 0.006
+
+# 仅用于串联腿低速配方。腿速和高度二次项沿用 wheelbipe 的 mdp.py。
+stability:
+  leg_velocity: -0.005
+  height_error: -100.0
+  load_variation: -6.0
+  parking_speed: -1.0
+  parking_width_m_s: 0.08
+  parking_speed_sq: -4.0
+
+# 3500 步续训。高度指数项沿用轮腿参考版，只缩窄预测失败过渡带。
+height_start:
+  height_sigma: 0.001
+  soft_height_m: 0.002
+  acceleration_m_s2: 1.0
+  height_gain: 32.0
+
+# 新版单策略全地形。只在 terrain_train 使用，不变更低速配方。
+course:
+  speed: 2.0
+  yaw: 1.0
+  height: 1.8
+  posture: 2.5
+  pitch_rate: 0.09
+  acceleration: 0.002
+  failure: 9.0
+  takeoff: 3.5
+  air: 2.5
+  landing: 2.0
+  correction: 0.10

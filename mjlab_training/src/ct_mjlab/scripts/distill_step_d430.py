@@ -166,7 +166,8 @@ def main():
                 with torch.no_grad():
                     t_latent = teacher.encode(history)
                     t_action = teacher.actor(torch.cat((obs, t_latent), dim=-1))
-                    depth_in = env.d430_depth
+                    # 环境复位会原地更新深度图，反向传播需要保留当前帧。
+                    depth_in = env.d430_depth.clone()
 
                 s_latent, hidden = encoder(depth_in, obs, hidden)
                 s_action = teacher.actor(torch.cat((obs, s_latent), dim=-1))

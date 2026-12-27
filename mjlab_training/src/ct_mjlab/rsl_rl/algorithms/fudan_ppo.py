@@ -127,6 +127,7 @@ class PPO:
         mean_value_loss = 0
         mean_surrogate_loss = 0
         mean_kl = 0
+        self.flat_mse = 0.
         mean_sym_loss = 0.0
         mean_enc_sym_loss = 0.0
         if self.actor_critic.is_recurrent:
@@ -154,6 +155,8 @@ class PPO:
                         self.learning_rate = max(1e-05, self.learning_rate / 1.5)
                     elif kl_mean < self.desired_kl / 2.0 and kl_mean > 0.0:
                         self.learning_rate = min(0.01, self.learning_rate * 1.5)
+                    if hasattr(self, 'teacher'):
+                        self.learning_rate = min(self.learning_rate, .00015)
                     for param_group in self.optimizer.param_groups:
                         param_group['lr'] = self.learning_rate
             ratio = torch.exp(actions_log_prob_batch - torch.squeeze(old_actions_log_prob_batch))
@@ -174,6 +177,13 @@ class PPO:
                 sym_loss = (mu_mirror - mirror_action(mu_batch)).pow(2).mean()
                 loss = loss + self.symmetry_loss_coef * sym_loss
                 mean_sym_loss += sym_loss.item()
+            if hasattr(self, 'teacher'):
+                with torch.no_grad():
+                    target, _ = self.teacher.act_inference(obs_batch, obs_history_batch)
+                flat = self.storage.sample_env_ids < self.flat_count
+                imitation = ((mu_batch - target).square().mean(-1) * flat).sum() / flat.sum().clamp_min(1)
+                loss = loss + imitation
+                self.flat_mse += imitation.detach().item() / (self.num_learning_epochs * self.num_mini_batches)
             self.optimizer.zero_grad()
             loss.backward()
             nn.utils.clip_grad_norm_(self.actor_critic.parameters(), self.max_grad_norm)
@@ -206,6 +216,9 @@ class PPO:
                 self.extra_optimizer.zero_grad()
                 extra_loss.backward()
                 nn.utils.clip_grad_norm_(self.actor_critic.parameters(), 0.1)
+                if hasattr(self, 'teacher'):
+                    for group in self.extra_optimizer.param_groups:
+                        group['lr'] = min(group['lr'], .00005)
                 if self.optimizer_step is None:
                     self.extra_optimizer.step()
                 else:

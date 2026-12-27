@@ -1,8 +1,41 @@
 # 2027 轮腿机器人训练移植
 
+[固定窗口验收](commands/mjlab-playback.md)按模型读取原 2027 或 04 组合的控制时序、气弹簧和左髋阻力。两者默认 24 cm、2 m/s，禁止互换权重。下文随机矩阵只按需运行。
+
 资源位于 `resources/robots/2027_wheelleg/`，环境位于 `mjlab_training/src/ct_mjlab/envs/2027_wheelleg/`。本次先接入复旦 PPO 行走任务 `2027_wheelleg_walk`，算法和网络复用公共 `rsl_rl/`，机器人、复位几何、物理控制与检查点身份独立维护。
 
 旧机器人的五个注册任务集中在 `envs/chuanliantui/tasks.py`，相关行走、台阶、跳跃和保留的共用环境实际代码位于 `envs/chuanliantui/` 内。旧导入由 `envs/_legacy_imports.py` 映射到新位置，原任务名称继续使用。
+
+## 04 固定云台独立行走任务
+
+`2027_wheelleg_04_walk` 使用 [04 组合模型](../resources/robots/2027_wheelleg_04/README.md)。原 `2027_wheelleg_walk` 保留原机器人。两者共用 [WheellegCfg 和 WheellegCfgPPO](../mjlab_training/src/ct_mjlab/envs/2027_wheelleg/config.py)，改这两处会同时影响两个任务。任务名、实验名、预检、模型校验和权重分开。只复用原 2027 训练配置，不能把原任务权重当成 04 续训起点。
+
+04 含两根气弹簧的 XML 总质量为 19.761354 kg，云台固定在导出零位。车身和云台质量与惯量暂用 04 导出值，待核实。训练快照同时包含 04 资产、原 2027 复位几何与实测弹簧表、共用奖励 YAML。下文旧 CAD 质量与历史实验均指原 2027。
+
+在仓库根目录预检。指定新的输出目录，默认做 20 环境 GPU 零动作检查，无学习更新。加 `--viewer viser --steps 2000 --port 8097` 可观察复位过程。
+
+```bash
+PYTHONPATH=mjlab_training/src:. MUJOCO_GL=egl mjlab_training/.venv/bin/python -m scripts.agent.wheelleg_2027.check \
+  --task 2027_wheelleg_04_walk --output artifacts/2027_wheelleg/04-walk-precheck-01
+```
+
+训练时只使用本任务、同一配置和资产版本的预检报告。以下示例需预先设置正整数环境变量 `ITERATIONS` 作为轮数预算。每次使用新的日志目录，TensorBoard 指向同一目录。
+
+```bash
+scripts/mjlab.sh train --task 2027_wheelleg_04_walk --device cuda:0 --num-envs 512 \
+  --iterations "${ITERATIONS:?请先设置训练轮数}" \
+  --precheck artifacts/2027_wheelleg/04-walk-precheck-01/report.json \
+  --log-dir logs/mjlab/2027_wheelleg_04_walk/first
+
+mjlab_training/.venv/bin/python -m tensorboard.main --logdir logs/mjlab/2027_wheelleg_04_walk/first --port 6006
+```
+
+低随机化对照需要在预检和训练命令中同时加 `--low-randomization`。从低随机化权重恢复默认配置时，用默认预检和 `--resume`、`--restore-randomization`。训练后可用本任务检查点回放。
+
+```bash
+scripts/mjlab.sh play --task 2027_wheelleg_04_walk --device cuda:0 --num-envs 1 --viewer viser --viser-port 8097 \
+  --checkpoint logs/mjlab/2027_wheelleg_04_walk/first/model_final.pt
+```
 
 ## 模型与质量核查
 

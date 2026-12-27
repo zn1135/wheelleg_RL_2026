@@ -20,6 +20,7 @@ class DisturbanceConfig:
     max_push_vel: float = 2.0
     external_force_range: tuple[float, float] = (0., 0.)
     external_torque_range: tuple[float, float] = (0., 0.)
+    direct_can: str | None = None
 
     def __post_init__(self):
         for name in ('action_delay', 'sensor_delay', 'pushes'):
@@ -41,9 +42,17 @@ class DisturbanceConfig:
             if len(value) != 2 or not all(math.isfinite(x) for x in value) or value[0] > value[1]:
                 raise ValueError(f'{name} requires finite signed MIN MAX')
             object.__setattr__(self, name, tuple(value))
+        if self.direct_can is not None:
+            from ..direct_can import TIMING, VERSION
+            if (self.direct_can != VERSION or not self.action_delay or not self.sensor_delay
+                    or self.action_delay_ms != (TIMING['action_delay_ms'],)*2
+                    or self.sensor_delay_ms != (TIMING['sensor_delay_ms'],)*2):
+                raise ValueError('Invalid old-car direct CAN delay configuration')
 
     def record(self):
         result = asdict(self)
+        if self.direct_can is None:
+            result.pop('direct_can')
         for name in ('action_delay_ms', 'sensor_delay_ms', 'external_force_range', 'external_torque_range'):
             if result[name] is not None:
                 result[name] = list(result[name])
@@ -60,6 +69,7 @@ def from_record(record=None):
 def from_task_config(task_cfg=None):
     cfg = FudanWalkCfg.domain_rand if task_cfg is None else task_cfg.domain_rand
     return DisturbanceConfig(
+        direct_can=getattr(cfg,'direct_can',None),
         action_delay=cfg.randomize_action_delay,
         sensor_delay=cfg.randomize_sensor_delay,
         pushes=cfg.push_robots,

@@ -116,7 +116,6 @@ class ActorCriticSequence(nn.Module):
         print(f'Critic MLP: {self.critic}')
         self.std = nn.Parameter(init_noise_std * torch.ones(num_actions))
         self.distribution = None
-        Normal.set_default_validate_args = False
 
     @staticmethod
     def init_weights(sequential, scales):

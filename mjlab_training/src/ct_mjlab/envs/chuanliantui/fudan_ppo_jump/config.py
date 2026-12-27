@@ -12,8 +12,9 @@ PEAK_RECIPE = 'fudan-jump-wheel-peak-v5'
 ADDITIVE_PEAK_RECIPE = 'fudan-jump-wheel-peak-additive-v6'
 SENSOR_DR_RECIPE = 'fudan-jump-sensor-dr-v7'
 REAL_HANDOFF_RECIPE = 'fudan-jump-real-handoff-v7'
+SHORT_DELAY_ADDITIVE_PEAK_RECIPE = 'fudan-jump-wheel-peak-additive-short-delay-v8'
 LANDING_RECIPES = (LANDING_RECIPE, STOP_SINK_RECIPE, PRELOAD_RECIPE, PEAK_RECIPE, ADDITIVE_PEAK_RECIPE,
-                   SENSOR_DR_RECIPE, REAL_HANDOFF_RECIPE)
+                   SENSOR_DR_RECIPE, REAL_HANDOFF_RECIPE, SHORT_DELAY_ADDITIVE_PEAK_RECIPE)
 LANDING = dict(air_ticks=3, buffer_ticks=20, max_jump_ticks=140,
                reach_m=.30, compressed_m=.22, length_sigma_m=.045,
                wheel_level_sigma_m=.035, pitch_sigma_rad=.18)
@@ -25,9 +26,10 @@ TRIGGER, JUMP_TICKS = .9, 48
 
 def jump_config(play=False, *, landing=False, stop_sink=False, preload=False, peak=False,
                 peak_additive=False, sensor_dr=False, real_handoff=False, legacy_plant=False,
-                real_plant_training=False):
+                real_plant_training=False, short_delay=False):
     cfg = FudanWalkCfg()
     cfg.jump_sensor_dr = sensor_dr
+    peak_additive = peak_additive or short_delay
     preload = preload or peak or peak_additive or sensor_dr or real_handoff
     cfg.commands.velocity_initial = cfg.commands.velocity_max = 2.1
     cfg.commands.yaw_range = [-2., 2.]
@@ -51,11 +53,9 @@ def jump_config(play=False, *, landing=False, stop_sink=False, preload=False, pe
     cfg.domain_rand.restitution_range = [.5, 1.]
     # 本机实体适配首版关闭外推，避免外力制造假起跳。
     cfg.domain_rand.push_robots = False
-    cfg.rewards.scales = dict(tracking_lin_vel=1., tracking_lin_vel_enhance=1.,
-        tracking_ang_vel=1., flight=.15, encourage_jump=1., base_height_flight=6.,
-        leg_tuck=1.7, takeoff_extend=.5, line_z=6., pen_theta_no0=-2.,
-        action_rate=-.04, torques=-.00005, orientation=-25., ang_vel_xy=-.1,
-        nominal_state=-1., collision=-1.)
+    # 奖励权重统一从 configs/rewards/common.yaml + fudan_ppo_jump.yaml 加载。
+    from ct_mjlab.utils.reward_yaml import load_reward_scales
+    cfg.rewards.scales = load_reward_scales('fudan_ppo_jump')
     if landing or stop_sink or preload:
         cfg.rewards.landing = LANDING.copy()
         cfg.rewards.scales.update(landing_reach=2.5, landing_level=1.5,
@@ -100,7 +100,14 @@ def jump_config(play=False, *, landing=False, stop_sink=False, preload=False, pe
             cfg.domain_rand.added_mass_range = [0., 0.]
             cfg.domain_rand.mass_scale_range = [1., 1.]
         else:
-            real_car_training_plant(cfg)
+            # 先保存 v8 的历史配方，再安装当前直连时序。旧权重仍能按原配方核对。
+            real_car_training_plant(cfg, direct_can=False)
+            if short_delay:
+                assert [list(pair) for pair in cfg.domain_rand.hip_torque_delay_ms] == [[5., 9.5], [9., 14.]]
+                cfg.domain_rand.hip_torque_delay_ms = [[3., 9.5], [7., 14.]]
+                cfg.jump_short_delay = True
+            from ..direct_can import configure
+            configure(cfg)
     return cfg
 
 
@@ -142,6 +149,8 @@ def recipe_record(cfg):
         version = SENSOR_DR_RECIPE
     if 'wheel_peak_gain' in cfg.rewards.scales:
         version = ADDITIVE_PEAK_RECIPE if 'base_height_flight' in cfg.rewards.scales else PEAK_RECIPE
+        if getattr(cfg, 'jump_short_delay', False):
+            version = SHORT_DELAY_ADDITIVE_PEAK_RECIPE
     if getattr(cfg.sim,'jump_handoff',None) is not None:
         version = REAL_HANDOFF_RECIPE
     record.update(version=version, tuck_m=TUCK, extend_m=EXTEND, flight_height_m=FLIGHT_HEIGHT,

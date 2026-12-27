@@ -5,16 +5,16 @@ import json
 from pathlib import Path
 import time
 
+import mujoco
 import numpy as np
 import torch
 
-from ct_mjlab.envs import task_registry
-
-TASK = "2027_wheelleg_walk"
+from ct_mjlab.envs import WHEELLEG_TASKS, task_registry
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task", choices=WHEELLEG_TASKS, default=WHEELLEG_TASKS[0])
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--viewer", choices=("none", "viser"), default="none")
     parser.add_argument("--steps", type=int, default=200)
@@ -26,26 +26,28 @@ def main():
     args.output.mkdir(parents=True, exist_ok=False)
     torch.set_num_threads(1)
     runner_module = importlib.import_module("ct_mjlab.envs.2027_wheelleg.runner")
-    cfg, ppo = task_registry.get_cfgs(TASK)
+    cfg, ppo = task_registry.get_cfgs(args.task)
     config_module = importlib.import_module("ct_mjlab.envs.2027_wheelleg.config")
     if args.low_randomization:
         config_module.apply_low_randomization(cfg)
     config_record = config_module.config_record
-    report = dict(task=TASK, robot=runner_module.robot_record(), num_envs=20,
+    report = dict(task=args.task, robot=runner_module.robot_record(args.task), num_envs=20,
                   passed=False, physics_steps=0, optimizer_updates=0, configuration=config_record(cfg),
                   scope="geometry, finite GPU dynamics, interface and checkpoint save/load; behavior acceptance pending")
     env = None
     server = None
     started = time.monotonic()
     try:
-        env, _ = task_registry.make_env(TASK, env_cfg=cfg, train_cfg=ppo,
+        env, _ = task_registry.make_env(args.task, env_cfg=cfg, train_cfg=ppo,
                                         num_envs=20, device="cuda:0", seed=ppo.seed)
         obs, critic, history = env.reset()
         assert (obs.shape, critic.shape, history.shape) == ((20, 25), (20, 141), (20, 125))
         model = env.env.sim.mj_model
         assert model.neq == 6
         mass = float(model.body_mass[env.robot.indexing.body_ids.cpu().numpy()].sum())
-        asset_model = importlib.import_module("ct_mjlab.envs.2027_wheelleg.model").load_model()
+        asset_model = mujoco.MjModel.from_xml_path(str(runner_module.MODELS[args.task]))
+        assert env.task_name == args.task == ppo.experiment_name
+        assert env.wheel_physics_profile["model_sha256"] == report["robot"]["model_sha256"]
         assert abs(mass - float(asset_model.body_mass.sum())) < 1e-9, mass
         spring_ids = [model.actuator("robot/" + name + "_gas_spring_motor").id for name in ("left", "right")]
         pd_action = env.action
@@ -67,8 +69,10 @@ def main():
             observed = {name: [float(value.min()), float(value.max())] for name, (value, _) in samples.items()}
             for name, (_, (minimum, maximum)) in samples.items():
                 assert observed[name][0] >= minimum - 2e-6 and observed[name][1] <= maximum + 2e-6, name
-            assert (pd_action.disturbances.action_steps == 5).all()
-            assert (pd_action.disturbances.sensor_steps == 1).all()
+            # Delay durations stay fixed when the physics time step changes.
+            dt_ms = cfg.sim.dt * 1000
+            assert (pd_action.disturbances.action_steps == round(10 / dt_ms)).all()
+            assert (pd_action.disturbances.sensor_steps == round(2 / dt_ms)).all()
             report["training_randomization_observed"] = dict(ranges=observed, action_delay_ms=10., sensor_delay_ms=2.)
         original_apply = pd_action.apply_actions
         spring_min, spring_max, spring_calls = float("inf"), 0., 0
@@ -117,7 +121,7 @@ def main():
         if args.viewer == "viser":
             import viser
             from mjlab.viewer.viser.scene import MjlabViserScene
-            server = viser.ViserServer(host="127.0.0.1", port=args.port, label=TASK)
+            server = viser.ViserServer(host="127.0.0.1", port=args.port, label=args.task)
             scene = MjlabViserScene(server, model, 20, sim_model=env.env.sim.model,
                                    expanded_fields=env.env.sim.expanded_fields)
             scene.show_only_selected = False
@@ -138,12 +142,12 @@ def main():
             if server is not None:
                 scene.update(env.env.sim.data)
                 time.sleep(max(0., env.dt - (time.monotonic() - tick)))
-        runner, _ = task_registry.make_alg_runner(env, TASK, train_cfg=ppo,
+        runner, _ = task_registry.make_alg_runner(env, args.task, train_cfg=ppo,
                                                 log_dir=args.output / "checkpoint", device="cuda:0")
         saved = runner.save("random_check.pt")
         saved_data = torch.load(saved, map_location="cpu", weights_only=False)
-        assert saved_data["task"] == TASK and saved_data["robot"] == runner_module.robot_record()
-        assert saved_data["contract"] == runner_module.CONTRACT
+        assert saved_data["task"] == args.task and saved_data["robot"] == runner_module.robot_record(args.task)
+        assert saved_data["contract"] == runner_module.CONTRACTS[args.task]
         # Zero-update fixtures can restore network tensors, while the normal
         # resume entry correctly requires a completed training iteration.
         from ct_mjlab.fudan_ppo_walk.contract import make_network

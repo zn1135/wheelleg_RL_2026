@@ -1,0 +1,228 @@
+# Wheel-Legged-Gym 任务与仿真模型总览清单（Single Source of Truth）
+# 用途：
+#   1. 一眼看清每个机器人当前使用的 URDF / 辨识后模型 / MJCF 及其 SHA256。
+#   2. 一眼看清每个 mjlab 任务绑定了哪个机器人、哪份配置文件、哪个文档。
+#   3. 辨识完成后，通过 scripts/agent/real2sim/promote_model.py 安全备份并替换模型、同步更新本文件。
+#
+# 注意：修改本文件不会自动替换正在运行代码里的模型路径；实际替换请使用 promote_model.py（默认 dry-run）。
+
+schema_version: 1
+updated_at: "2026-12-26"
+
+robots:
+  chuanliantui_new_1:
+    display_name: "老车 / 串联腿 (chuanliantui_new_1)"
+    model_loader: "mjlab_training/src/ct_mjlab/envs/chuanliantui/model.py"
+    source_urdf:
+      path: "resources/robots/chuanliantui_new_1/urdf/chuanliantui.urdf"
+      sha256: "8a4fa63158fe944fe4134768b20548f5a438da0e7bd57b0468b2dbd0fc7f330b"
+    train_urdf:
+      path: "resources/robots/chuanliantui_new_1/urdf/chuanliantui_train.urdf"
+      sha256: "0175d22d37bd3f25530ae6c3e4b2c8faefb2155bbd3efbb1bd902fd4b450c698"
+    active_mjcf:
+      path: "resources/robots/chuanliantui_new_1/mjlab/chuanliantui.xml"
+      sha256: "ed817cf8b0d41bc3625021c97deef33549f0c8aef7ec4e98a49d6d6a9ac2bb11"
+    # 实车辨识在仿真环境创建时叠加，不覆盖 CAD、训练 XML 或训练随机化。
+    evaluation_plant:
+      path: "mjlab_training/configs/chuanliantui_sysid.json"
+      sha256: "ec4976fd899758ab46f64741cafde2b7a04cde388eebd475c102bf0148501fd5"
+    identification:
+      status: "untracked_baseline" # untracked_baseline | identified
+      source_artifact: null
+      updated_at: null
+      notes: "当前基线快照；辨识产出通过 promote_model.py 替换并登记来源与验证报告。"
+    candidate: null # A/B 对比期临时登记新辨识模型；--apply 转正后自动清空
+    history: []
+
+  2027_wheelleg:
+    display_name: "2027 轮腿机器人 (2027_wheelleg)"
+    model_loader: "mjlab_training/src/ct_mjlab/envs/2027_wheelleg/model.py"
+    source_urdf:
+      path: "resources/robots/2027_wheelleg/urdf/wheelleg_2027.urdf"
+      sha256: "54be9bcb604a2e6088ddcc337447ad8f68b08b44f4ae051d8fae40d94b842a8e"
+    train_urdf:
+      path: "resources/robots/2027_wheelleg/urdf/wheelleg_2027_train.urdf"
+      sha256: "7751f4ebb0d096faf6a36f970ac40a3028688bbb52e14e355e6d32cda7a750c9"
+    active_mjcf:
+      path: "resources/robots/2027_wheelleg/mjlab/wheelleg_2027.xml"
+      sha256: "f7de5de9a2d8bfdb439040d1fc9c6554fcef815f267ee6fc66edda782e8a9969"
+    identification:
+      status: "untracked_baseline"
+      source_artifact: null
+      updated_at: null
+      notes: "当前基线快照；质量待核项与训练参数见 docs/mjlab-2027-wheelleg.md。"
+    candidate: null
+    history: []
+
+  2027_wheelleg_04:
+    display_name: "2027 腿与气弹簧 + 04 车身与固定云台"
+    model_loader: "mjlab_training/src/ct_mjlab/envs/2027_wheelleg/model_04.py"
+    source_urdf:
+      path: "resources/robots/2027_wheelleg_04/urdf/wheelleg_2027_04.urdf"
+      sha256: "fb67368b3b1f962019ae7ce784a72b4c8cbb3b2c14ca97cc2a2c9dd5a8df999e"
+    train_urdf:
+      path: "resources/robots/2027_wheelleg_04/urdf/wheelleg_2027_04_train.urdf"
+      sha256: "e7dab9190f20a8cfa55de4509241ffe42340a3b88df4b34ebe66ffe73e8eefe2"
+    active_mjcf:
+      path: "resources/robots/2027_wheelleg_04/mjlab/wheelleg_2027_04.xml"
+      sha256: "f877976d11add26d26e518742524fd33b75066606a5df17e3f28b5fd91ff459a"
+    identification:
+      status: "untracked_baseline"
+      source_artifact: null
+      updated_at: null
+      notes: "独立仿真资产。04 上装质量与惯量待核，实测弹簧和左髋阻力表沿用 2027_wheelleg。"
+    candidate: null
+    history: []
+
+tasks:
+  bc:
+    robot: "chuanliantui_new_1"
+    doc: "docs/mjlab-behavior-cloning.md"
+  supermimic_walk6000:
+    robot: "chuanliantui_new_1"
+    doc: "docs/mjlab-chuanliantui-supermimic.md"
+  smp:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.multimode_env_cfg.make_multimode_env_cfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.multimode_env_cfg.make_multimode_ppo_cfg"
+    runner_class: "ct_mjlab.envs.chuanliantui.multimode_runner.MultimodeOnPolicyRunner"
+    config_files:
+      - "mjlab_training/configs/smp_moving_commands.json"
+    doc: "docs/mjlab-smp-prior.md"
+    notes: "SMP 先验多模态任务"
+
+  supermimic:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.chuanliantui_split.env_cfg.make_walk_env_cfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.chuanliantui_split.env_cfg.make_walk_ppo_cfg"
+    runner_class: "ct_mjlab.envs.chuanliantui.chuanliantui_split.runner.SplitOnPolicyRunner"
+    config_files:
+      - "mjlab_training/configs/teacher_motion.json"
+    doc: "docs/mjlab-chuanliantui-supermimic.md"
+    notes: "SuperMimic 模仿/续训任务"
+
+  fudan_ppo_walk:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config.FudanWalkCfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config.FudanWalkCfgPPO"
+    task_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk.FudanEnv"
+    runner_class: "ct_mjlab.rsl_rl.runners.fudan_on_policy_runner.FudanRunner"
+    config_files:
+      - "mjlab_training/configs/fudan_walk_mechanical.json"
+      - "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_walk/fudan_ppo_walk_config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_walk.yaml"
+    plant_profile: "chuanliantui_new_1 + fudan_walk_mechanical.json + hip_spring_dr + chuanliantui-jetson-direct-5ms-v1"
+    active_switches:
+      - "hip_spring_dr=True (train)"
+      - "pitch_step3 (大俯仰对数尾 + 5% 满幅反向阶跃)"
+    legacy_switches_avoid:
+      - "parking_fix (5400 已去除)"
+      - "旧 commands v2 (仅历史对照)"
+    current_export: "exports/fudan_ppo_walk/20261219_walk_pitch_step3_only_model5400_v3/"
+    fallback_export: "exports/fudan_ppo_walk/20261211_walk_lowh_wheeldr_model4400_v3/"
+    status: "待上车实测 (Walk 5400, 2026-12-19)"
+    doc: "docs/mjlab-fudan-ppo-walk.md"
+    notes: "训练时默认开启 hip_spring_dr=True，play 时关闭"
+
+  fudan_ppo_step:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_step.config.FudanStepCfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_step.config.FudanStepCfgPPO"
+    task_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_step.env.make_step_env"
+    runner_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner.StepRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_step/config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_step.yaml"
+    plant_profile: "chuanliantui_new_1 + real_plant_training + chuanliantui-jetson-direct-5ms-v1"
+    active_switches:
+      - "real_plant_training=True (train)"
+      - "单级 200 mm 全幅 DR 1.5 m/s v20 配方"
+    legacy_switches_avoid:
+      - "旧物理 v13/v14 口径 (勿用于新验收)"
+    current_export: "exports/fudan_ppo_step/20261219_sysid4400_1p5mps_v20_model4300_v3/"
+    fallback_export: "exports/fudan_ppo_step/20261216_sysid4400_1p5mps_v19_model3300_v3/"
+    status: "红灯保护绳限定首测候选 (Step v20 4300, 2026-12-19)"
+    doc: "docs/mjlab-fudan-ppo-step.md"
+    notes: "反向 2 级下台 0/27，不可用于下台"
+
+  fudan_ppo_jump:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config.jump_config"
+    train_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config.jump_ppo"
+    task_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_jump.env.JumpEnv"
+    runner_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_jump.train.JumpRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_jump/config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_jump.yaml"
+    plant_profile: "chuanliantui_new_1 + real_plant_training + chuanliantui-jetson-direct-5ms-v1"
+    active_switches:
+      - "real_plant_training=True (train)"
+      - "双模型交接验收口径 (接 Walk 4400)"
+    legacy_switches_avoid:
+      - "旧单策略 step-protocol.json 口径 (仅 A/B 对照)"
+    current_export: "exports/fudan_ppo_jump/20261218-v8-short-delay-6500/"
+    fallback_export: "exports/fudan_ppo_jump/20261209-sysid-peak-additive-5500/"
+    status: "统一 GPU 验收未过；仅限 40 N·m 接 Walk 4400 平地直跳保护绳对照首测 (2026-12-18)"
+    doc: "docs/mjlab-fudan-ppo-jump.md"
+    notes: "平地跳跃与横条验收；训练时默认开启 real_plant_training=True"
+
+  fudan_ppo_down:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_down.config.FudanDownCfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_down.config.FudanDownCfgPPO"
+    task_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_down.env.DownEnv"
+    runner_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_down.runner.DownRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_down/config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_down.yaml"
+    plant_profile: "chuanliantui_new_1 + real_plant_training + chuanliantui-jetson-direct-5ms-v1"
+    doc: null
+    notes: "下台任务；训练时默认开启 real_plant_training=True"
+
+  fudan_ppo_up:
+    robot: "chuanliantui_new_1"
+    env_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_up.config.FudanUpCfg"
+    train_cfg: "ct_mjlab.envs.chuanliantui.fudan_ppo_up.config.FudanUpCfgPPO"
+    task_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_up.env.UpEnv"
+    runner_class: "ct_mjlab.envs.chuanliantui.fudan_ppo_up.runner.UpRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/chuanliantui/fudan_ppo_up/config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_up.yaml"
+    plant_profile: "chuanliantui_new_1 + real_plant_training + chuanliantui-jetson-direct-5ms-v1"
+    doc: null
+    notes: "上台任务；训练时默认开启 real_plant_training=True"
+
+  2027_wheelleg_walk:
+    robot: "2027_wheelleg"
+    env_cfg: "ct_mjlab.envs.2027_wheelleg.config.WheellegCfg"
+    train_cfg: "ct_mjlab.envs.2027_wheelleg.config.WheellegCfgPPO"
+    task_class: "ct_mjlab.envs.2027_wheelleg.env.WheellegEnv"
+    runner_class: "ct_mjlab.envs.2027_wheelleg.runner.WheellegRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/2027_wheelleg/config.py"
+    doc: "docs/mjlab-2027-wheelleg.md"
+    notes: "2027 轮腿独立行走配置，与旧车模型和延迟范围隔离"
+
+  2027_wheelleg_04_walk:
+    robot: "2027_wheelleg_04"
+    env_cfg: "ct_mjlab.envs.2027_wheelleg.config.WheellegCfg"
+    train_cfg: "ct_mjlab.envs.2027_wheelleg.config.WheellegCfgPPO"
+    task_class: "ct_mjlab.envs.2027_wheelleg.model_04.Wheelleg04Env"
+    runner_class: "ct_mjlab.envs.2027_wheelleg.runner.WheellegRunner"
+    config_files:
+      - "mjlab_training/src/ct_mjlab/envs/2027_wheelleg/config.py"
+    reward_config:
+      common: "mjlab_training/configs/rewards/common.yaml"
+      task: "mjlab_training/configs/rewards/fudan_ppo_walk.yaml"
+    doc: "docs/mjlab-2027-wheelleg.md"
+    notes: "04 固定云台。与原 2027 共用训练配置，预检与权重独立。"

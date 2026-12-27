@@ -117,6 +117,10 @@ class HuananhuPdAction(ChuanliantuiPdAction):
             int(self._delay_choices.max()) + 1, self.num_envs, self.action_dim,
             device=self.device)
         self.spring_damping = torch.full_like(self._spring_force_bias, SPRING_DAMPING)
+        self.identified_springs = None
+        if hasattr(env.cfg, '_evaluation_plant'):
+            from ct_mjlab.playback.plant import IdentifiedSprings
+            self.identified_springs = IdentifiedSprings(env.cfg._evaluation_plant, self.device)
         # Integer episode ticks avoid a float32 20 * .01 < .2 boundary error.
         self._ground_hold_steps = math.ceil(cfg.ground_start_hold_s / env.step_dt - 1e-9)
         self._last_parameter_reset = torch.full(
@@ -232,6 +236,10 @@ class HuananhuPdAction(ChuanliantuiPdAction):
         spring_force = (elastic + self._spring_force_bias
                         - self.spring_damping * self._env.sim.data.qvel[:, self._spring_v_adr])
         self._env.sim.data.ctrl[:, self._spring_ids] = spring_force.clamp(0., self.cfg.spring_force_limit_n)
+        if self.identified_springs is not None:
+            data = self._env.sim.data
+            data.ctrl[:, self._spring_ids] = self.identified_springs(
+                data.qpos[:, self._spring_q_adr], data.qvel[:, self._spring_v_adr])
         state = getattr(self._env, "_huananhu_randomization", None)
         if state is not None:
             state.apply_local_wrench()

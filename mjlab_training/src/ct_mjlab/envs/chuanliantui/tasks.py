@@ -19,7 +19,7 @@ from .fudan_ppo_step.config import FudanStepCfg, FudanStepCfgPPO
 
 task_registry.register('fudan_ppo_step', env_cfg=lambda play=False: FudanStepCfg(real_plant_training=not play),
     train_cfg=FudanStepCfgPPO,
-    task_class='ct_mjlab.envs.chuanliantui.fudan_ppo_step.env.StepEnv',
+    task_class='ct_mjlab.envs.chuanliantui.fudan_ppo_step.env.make_step_env',
     runner_class='ct_mjlab.envs.chuanliantui.fudan_ppo_step.runner.StepRunner')
 from .fudan_ppo_jump.config import jump_config, jump_ppo
 

@@ -1,6 +1,6 @@
 # 架构与数据流
 
-最终验收现统一为GPU、共用运动门槛及报告，见[统一GPU验收](../interfaces/20261102-unified-gpu-acceptance.md)。主线统一入口为`scripts/mjlab.sh accept --task <任务> --recording <GPU记录> --output <新目录>`；起立单列，旧CPU流程仅保留历史含义。
+[仿真和验收](../commands/mjlab-playback.md)统一通过 `scripts/mjlab.sh`。用 `play --checkpoint` 加 `--output` 边看边评分，或用 `accept --checkpoint` 先评分。验收必须打开同参数的实时窗口让用户试用。已有记录用 `play --checkpoint <模型> --match-recording <目录>` 重开试用。原轨迹复看和复算分别用 `play --recording` 和 `accept --recording`，用户试用另行确认。起立单列，完整任务仍按[统一 GPU 标准](../interfaces/20261102-unified-gpu-acceptance.md)。
 
 维护SuperMimic、BC、SMP及独立复旦PPO行走适配；模块入口见[模块职责](modules.md)，当前模型结论见[项目实验记录](project-log.md)。
 

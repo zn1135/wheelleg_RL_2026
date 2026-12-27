@@ -1,0 +1,242 @@
+{
+  "start_utc": "2026-12-27T07:11:06.075785+00:00",
+  "execution": {
+    "runtime": "onnxruntime",
+    "version": "1.26.0",
+    "provider": "CUDAExecutionProvider",
+    "use_tf32": "0"
+  },
+  "platform": "x86_64",
+  "python": "3.12.3",
+  "numpy": "2.4.6",
+  "model_sha256": "95216e125954c3c897c856f21d1895fe16e80b852c6ceb7b97f01bb700422f86",
+  "vectors_sha256": "0b2486bb7c4ce8d59c0bc2cacf8115630916d1954db046134e86dbfcdb1a9200",
+  "max_abs_limit": 0.0001,
+  "verified_real_requests": 57738,
+  "synthetic_frames": 800,
+  "simulated_frames": 0,
+  "hardware_outputs_sent": 0,
+  "segments": [
+    {
+      "name": "W01",
+      "frames": 11762,
+      "free_action": 1.1920928955078125e-06,
+      "free_memory": 1.0728836059570312e-06,
+      "shared_action": 1.9073486328125e-06,
+      "shared_memory": 9.5367431640625e-07
+    },
+    {
+      "name": "R06",
+      "frames": 13070,
+      "free_action": 1.430511474609375e-06,
+      "free_memory": 1.087784767150879e-06,
+      "shared_action": 1.9073486328125e-06,
+      "shared_memory": 9.5367431640625e-07
+    },
+    {
+      "name": "R12",
+      "frames": 2648,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 1.1920928955078125e-06,
+      "shared_memory": 9.5367431640625e-07
+    },
+    {
+      "name": "R66",
+      "frames": 2621,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 8.344650268554688e-07,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 7.152557373046875e-07
+    },
+    {
+      "name": "R68",
+      "frames": 5071,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 9.5367431640625e-07
+    },
+    {
+      "name": "R70",
+      "frames": 2190,
+      "free_action": 1.430511474609375e-06,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 9.5367431640625e-07,
+      "shared_memory": 7.152557373046875e-07
+    },
+    {
+      "name": "D16-4",
+      "frames": 120,
+      "free_action": 7.152557373046875e-07,
+      "free_memory": 7.152557373046875e-07,
+      "shared_action": 4.76837158203125e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "D16-6",
+      "frames": 4219,
+      "free_action": 7.152557373046875e-07,
+      "free_memory": 7.152557373046875e-07,
+      "shared_action": 5.960464477539062e-07,
+      "shared_memory": 5.960464477539062e-07
+    },
+    {
+      "name": "D16-8",
+      "frames": 3652,
+      "free_action": 8.344650268554688e-07,
+      "free_memory": 7.152557373046875e-07,
+      "shared_action": 4.76837158203125e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "D16-10",
+      "frames": 4098,
+      "free_action": 7.152557373046875e-07,
+      "free_memory": 7.152557373046875e-07,
+      "shared_action": 4.76837158203125e-07,
+      "shared_memory": 4.76837158203125e-07
+    },
+    {
+      "name": "D16-12",
+      "frames": 2658,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 7.152557373046875e-07,
+      "shared_memory": 7.152557373046875e-07
+    },
+    {
+      "name": "D16-14",
+      "frames": 3114,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 7.152557373046875e-07,
+      "shared_memory": 7.152557373046875e-07
+    },
+    {
+      "name": "D16-16",
+      "frames": 2515,
+      "free_action": 9.5367431640625e-07,
+      "free_memory": 9.5367431640625e-07,
+      "shared_action": 7.152557373046875e-07,
+      "shared_memory": 7.152557373046875e-07
+    },
+    {
+      "name": "synthetic_shadow_only",
+      "frames": 800,
+      "free_action": 5.960464477539062e-07,
+      "free_memory": 5.960464477539062e-07,
+      "shared_action": 4.76837158203125e-07,
+      "shared_memory": 4.76837158203125e-07
+    }
+  ],
+  "passed": true,
+  "stop_decel_profile": "direct-height-stop-v2",
+  "continuous": {
+    "actions": {
+      "real": {
+        "max_abs": 1.430511474609375e-06,
+        "mean_abs": 9.864378824886444e-08,
+        "p99_abs": 4.76837158203125e-07,
+        "worst_segment": "R06",
+        "step": 2372,
+        "component": 5,
+        "frames_above_limit": 0
+      },
+      "synthetic": {
+        "max_abs": 5.960464477539062e-07,
+        "mean_abs": 7.673787649764563e-08,
+        "p99_abs": 3.5762786865234375e-07,
+        "worst_segment": "synthetic_shadow_only",
+        "step": 64,
+        "component": 2,
+        "frames_above_limit": 0
+      }
+    },
+    "memory": {
+      "real": {
+        "max_abs": 1.087784767150879e-06,
+        "mean_abs": 2.5990891217020362e-08,
+        "p99_abs": 2.980232238769531e-07,
+        "worst_segment": "R06",
+        "step": 2372,
+        "component": 138,
+        "frames_above_limit": 0
+      },
+      "synthetic": {
+        "max_abs": 5.960464477539062e-07,
+        "mean_abs": 2.241190877327881e-08,
+        "p99_abs": 2.384185791015625e-07,
+        "worst_segment": "synthetic_shadow_only",
+        "step": 64,
+        "component": 135,
+        "frames_above_limit": 0
+      }
+    },
+    "axis_max_abs": {
+      "LF": 7.152557373046875e-07,
+      "LR": 8.344650268554688e-07,
+      "LW": 1.430511474609375e-06,
+      "RF": 6.854534149169922e-07,
+      "RR": 8.344650268554688e-07,
+      "RW": 1.430511474609375e-06
+    }
+  },
+  "same_input": {
+    "actions": {
+      "real": {
+        "max_abs": 1.9073486328125e-06,
+        "mean_abs": 7.337709462262865e-08,
+        "p99_abs": 4.76837158203125e-07,
+        "worst_segment": "W01",
+        "step": 10136,
+        "component": 2,
+        "frames_above_limit": 0
+      },
+      "synthetic": {
+        "max_abs": 4.76837158203125e-07,
+        "mean_abs": 5.836598404584947e-08,
+        "p99_abs": 2.384185791015625e-07,
+        "worst_segment": "synthetic_shadow_only",
+        "step": 63,
+        "component": 2,
+        "frames_above_limit": 0
+      }
+    },
+    "memory": {
+      "real": {
+        "max_abs": 9.5367431640625e-07,
+        "mean_abs": 3.1099691710778643e-09,
+        "p99_abs": 1.1920928955078125e-07,
+        "worst_segment": "W01",
+        "step": 689,
+        "component": 138,
+        "frames_above_limit": 0
+      },
+      "synthetic": {
+        "max_abs": 4.76837158203125e-07,
+        "mean_abs": 2.8088420478411535e-09,
+        "p99_abs": 1.1920928955078125e-07,
+        "worst_segment": "synthetic_shadow_only",
+        "step": 63,
+        "component": 135,
+        "frames_above_limit": 0
+      }
+    },
+    "axis_max_abs": {
+      "LF": 4.76837158203125e-07,
+      "LR": 4.172325134277344e-07,
+      "LW": 1.9073486328125e-06,
+      "RF": 4.76837158203125e-07,
+      "RR": 4.172325134277344e-07,
+      "RW": 1.9073486328125e-06
+    }
+  },
+  "host_call_ms": {
+    "median": 0.984896,
+    "p95": 1.1568304999999999,
+    "p99": 1.352005359999998,
+    "max": 2.900165
+  },
+  "end_utc": "2026-12-27T07:13:05.573508+00:00"
+}

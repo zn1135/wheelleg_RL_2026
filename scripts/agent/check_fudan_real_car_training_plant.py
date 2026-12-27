@@ -8,6 +8,7 @@ import json
 import torch
 
 from ct_mjlab.envs import task_registry
+from ct_mjlab.envs.chuanliantui.direct_can import DirectFeedback, TIMING, VERSION
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import jump_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.train import load_jump_policy
 from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
@@ -21,6 +22,22 @@ STEPS=50
 
 def bounds(x):
     return [float(x.min()),float(x.max())]
+
+
+def check_direct(env, zero):
+    action=env.action
+    d=env.disturbance_config
+    state=action.disturbances
+    assert d.direct_can==VERSION and isinstance(state,DirectFeedback)
+    assert d.action_delay_ms==d.sensor_delay_ms==(5.,5.) and action.delay_legs
+    assert state.action_steps.eq(5).all() and state.sensor_steps.eq(5).all()
+    assert action.hip_torque_response_enabled
+    for field,x in (('hip_torque_delay_ms',action.hip_torque_delays_ms),
+                    ('hip_torque_tau_ms',action.hip_torque_time_constants_ms)):
+        if zero or field=='hip_torque_delay_ms':
+            torch.testing.assert_close(x,x.new_tensor(TIMING[field]*2).expand_as(x))
+    if zero:
+        assert not action.direct_scale and state.ages.eq(state.nominal).all()
 
 
 def mass_receipt(env,trained,other_robot):
@@ -76,11 +93,7 @@ def check(task,mode):
         if trained:
             assert ((hip>=.2)&(hip<=1.8)).all()
             assert torch.linalg.matrix_rank(hip-hip.mean(0))==4
-            assert env.disturbance_config.action_delay_ms==(10.,20.)
-            assert env.disturbance_config.sensor_delay_ms==(0.,5.)
-            assert env.disturbance_config.action_delay and env.disturbance_config.sensor_delay
-            assert ((action.disturbances.action_steps>=10)&(action.disturbances.action_steps<=20)).all()
-            assert ((action.disturbances.sensor_steps>=0)&(action.disturbances.sensor_steps<=5)).all()
+            check_direct(env,False)
         elif not other_robot:
             assert hip.eq(0.).all()
         if other_robot:
@@ -91,7 +104,7 @@ def check(task,mode):
             limit=250. if trained else 150.
         check_spring_range(env,limit)
         if mode=='zero':
-            assert action.disturbances.action_steps.eq(0.).all() and action.disturbances.sensor_steps.eq(0.).all()
+            check_direct(env,True)
         if mode=='play' and not other_robot:
             assert env.disturbance_config.action_delay_ms==(5.,15.)
         if other_robot:
@@ -131,7 +144,8 @@ def check(task,mode):
                     maximum_spring_lr_difference_n=float((bias[:,0]-bias[:,1]).abs().max()),
                     spring_force_limit_n=limit,spring_damping_ns_m=bounds(action.spring_damping),
                     actuator_action_delay_ms=list(env.disturbance_config.action_delay_ms),
-                    observation_delay_ms=list(env.disturbance_config.sensor_delay_ms),
+                    observation_delay_ms=(action.disturbances.ages.tolist() if env.disturbance_config.direct_can
+                                          else list(env.disturbance_config.sensor_delay_ms)),
                     default_wheel_model=default_wheel_model,checked_wheel_model=env.cfg.sim.wheel_model,
                     policy_steps=STEPS,num_envs=COUNT,gyro_x_direct=True,capacity_overflows=0,optimizer_updates=0,
                     symmetry_loss_coef=ppo.algorithm.symmetry_loss_coef)

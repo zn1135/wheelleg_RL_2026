@@ -5,12 +5,14 @@ import time
 import torch
 from ct_mjlab.fudan_ppo_walk.contract import make_network
 from ct_mjlab.envs import task_registry
+from ..direct_can import source_config
 from ct_mjlab.utils.task_registry import LOG_ROOT
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner, snapshot
-from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, without_real_car_training_plant
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale, dr_record, without_real_car_training_plant
+from ct_mjlab.envs.chuanliantui.fudan_ppo_walk.disturbances import from_task_config
 from ct_mjlab.envs.chuanliantui.fudan_ppo_jump.config import (TASK, LANDING_RECIPE, STOP_SINK_RECIPE, PRELOAD_RECIPE,
                      PEAK_RECIPE, ADDITIVE_PEAK_RECIPE, SENSOR_DR_RECIPE, REAL_HANDOFF_RECIPE, jump_config, recipe_record,
-                     configure_clean_contact, without_clean_contact)
+                     SHORT_DELAY_ADDITIVE_PEAK_RECIPE, configure_clean_contact, without_clean_contact)
 
 PRELOAD_5200_SHA = '1f1ae7d029c6f741a84b6b703d2ce496a4787c4d29c0934deeb9582c2aa17f80'
 
@@ -23,13 +25,17 @@ def load_jump_policy(checkpoint, device="cpu"):
     cfg = jump_config(landing=saved_recipe==LANDING_RECIPE,
                                       stop_sink=saved_recipe==STOP_SINK_RECIPE,
                                       preload=saved_recipe==PRELOAD_RECIPE, peak=saved_recipe==PEAK_RECIPE,
-                                      peak_additive=saved_recipe==ADDITIVE_PEAK_RECIPE,
+                                      peak_additive=saved_recipe in (ADDITIVE_PEAK_RECIPE, SHORT_DELAY_ADDITIVE_PEAK_RECIPE),
+                                      short_delay=saved_recipe==SHORT_DELAY_ADDITIVE_PEAK_RECIPE,
                                       sensor_dr=saved_recipe==SENSOR_DR_RECIPE,
                                       real_handoff=saved_recipe==REAL_HANDOFF_RECIPE,
                                       legacy_plant=saved_sim.get('wheel_model') == 'mechanical',
                                       real_plant_training=real_plant)
     if real_plant:
         configure_dr_scale(cfg, jump_saved.get('dr_scale', 1.))
+        if not jump_saved['jump_config']['domain_rand'].get('direct_can'):
+            from ..direct_can import legacy
+            cfg = legacy(cfg)
     configure_clean_contact(cfg, 'clean_contact' in jump_saved.get('jump_config', {}).get('rewards', {}))
     recipe = recipe_record(cfg)
     if (jump_saved.get('contract') != JumpRunner.contract or jump_saved.get('task') != TASK or
@@ -46,10 +52,11 @@ class JumpRunner(FudanRunner):
 
     def load(self, path, **kwargs):
         saved = torch.load(path, map_location='cpu', weights_only=False)
-        target = recipe_record(self.env.cfg)
+        restored_cfg = source_config(self.env.cfg, saved)
+        target = recipe_record(restored_cfg)
         source = saved.get('jump_config')
         clean_contact = 'clean_contact' in target['rewards']
-        clean_contact_migration = clean_contact and source == recipe_record(without_clean_contact(self.env.cfg))
+        clean_contact_migration = clean_contact and source == recipe_record(without_clean_contact(restored_cfg))
         if clean_contact and source != target and not clean_contact_migration:
             raise ValueError('Clean-contact continuation requires the exact original Jump recipe')
         landing_migration = target['version'] == LANDING_RECIPE and source == recipe_record(jump_config())
@@ -60,13 +67,33 @@ class JumpRunner(FudanRunner):
         handoff_migration = target['version'] == REAL_HANDOFF_RECIPE and source in (
             recipe_record(jump_config(preload=True)), recipe_record(jump_config(preload=True, legacy_plant=True)))
         real_plant = getattr(self.env.cfg.domain_rand, 'scale_base_inertia_for_added_mass', False)
-        plant_migration = real_plant and source == recipe_record(without_real_car_training_plant(self.env.cfg))
+        short_delay = target['version'] == SHORT_DELAY_ADDITIVE_PEAK_RECIPE
+        if short_delay and (not source or saved.get('jump_recipe') != source.get('version')):
+            raise ValueError('Jump checkpoint recipe tag differs from its configuration')
+        plant_migration = real_plant and not short_delay and source == recipe_record(without_real_car_training_plant(self.env.cfg))
+        short_delay_from_additive_peak = False
+        if real_plant and short_delay and not clean_contact:
+            scale = getattr(self.env.cfg, 'dr_scale', 1.)
+            original = jump_config(peak_additive=True, real_plant_training=True)
+            configure_dr_scale(original, scale)
+            # 父类允许迁移时不再比较扰动，提前核对源存档中单独保存的两份配置。
+            original = source_config(original, saved)
+            source_dr = dr_record(original)
+            disturbances = from_task_config(original).record()
+            original = recipe_record(original)
+            # 整份比对也会拒绝多出或缺失的字段，仅放行 v6 的两项指定差异。
+            short_delay_from_additive_peak = (
+                scale > 0. and saved.get('dr_scale') == scale and saved.get('jump_recipe') == ADDITIVE_PEAK_RECIPE
+                and saved.get('dr') == source_dr and saved.get('disturbances') == disturbances
+                and source == original and target == dict(original, version=SHORT_DELAY_ADDITIVE_PEAK_RECIPE,
+                    domain_rand=original['domain_rand'] if 'direct_can' in original['domain_rand'] else
+                    dict(original['domain_rand'], hip_torque_delay_ms=[[3., 9.5], [7., 14.]])))
         additive_from_preload = False
         if real_plant and target['version'] == ADDITIVE_PEAK_RECIPE and not clean_contact:
             scale = getattr(self.env.cfg, 'dr_scale', 1.)
             original = jump_config(preload=True, real_plant_training=True)
             configure_dr_scale(original, scale)
-            original = recipe_record(original)
+            original = recipe_record(source_config(original, saved))
             additive_from_preload = (scale > 0. and saved.get('dr_scale') == scale and source == original
                 and all(original[k] == v for k, v in target.items() if k not in ('version', 'rewards'))
                 and target['rewards'] == dict(original['rewards'],
@@ -78,10 +105,10 @@ class JumpRunner(FudanRunner):
             configure_dr_scale(original, scale)
             configure_clean_contact(original, True)
             preload_from_clean = (scale > 0. and saved.get('dr_scale') == scale
-                                  and source == recipe_record(original)
+                                  and source == recipe_record(source_config(original, saved))
                                   and all(source[k] == v for k,v in target.items() if k not in ('version','rewards')))
         migration = (landing_migration or stop_sink_migration or preload_migration or peak_migration
-                     or sensor_dr_migration or handoff_migration or plant_migration)
+                     or sensor_dr_migration or handoff_migration or plant_migration or short_delay_from_additive_peak)
         if source != target and not (migration or clean_contact_migration or preload_from_clean or additive_from_preload):
             raise ValueError('Jump checkpoint configuration differs')
         if sensor_dr_migration or handoff_migration or (real_plant and migration):
@@ -100,6 +127,10 @@ class JumpRunner(FudanRunner):
                 result['jump_recipe_migration']['clean_contact_to_preload'] = True
             if additive_from_preload:
                 result['jump_recipe_migration']['real_plant_preload_to_additive_peak'] = True
+            if short_delay_from_additive_peak:
+                result['jump_recipe_migration'].update(short_delay_from_additive_peak=True,
+                    hip_torque_delay_ms_before=source['domain_rand']['hip_torque_delay_ms'],
+                    hip_torque_delay_ms_after=self.env.cfg.domain_rand.hip_torque_delay_ms)
             (self.log_dir/'restore_report.json').write_text(json.dumps(result,indent=2)+'\n')
         return result
 
@@ -139,6 +170,8 @@ def train(args):
     cfg, ppo = task_registry.get_cfgs(TASK)
     if getattr(args,'jump_real_handoff',False):
         cfg = jump_config(real_handoff=True, real_plant_training=True)
+    elif getattr(args, 'jump_peak_additive_short_delay', False):
+        cfg = jump_config(peak_additive=True, short_delay=True, real_plant_training=True)
     elif getattr(args, 'jump_peak_additive', False):
         cfg = jump_config(peak_additive=True, real_plant_training=True)
     elif getattr(args, 'jump_peak', False):

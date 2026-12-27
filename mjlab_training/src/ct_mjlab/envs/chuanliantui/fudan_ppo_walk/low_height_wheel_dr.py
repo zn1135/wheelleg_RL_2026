@@ -8,20 +8,27 @@ WHEEL_AXES = ('lfwheel', 'rfwheel')
 
 
 def configure(cfg, enabled):
+    # 停车覆盖层始终最后应用，避免反序关闭时还原到另一层的临时值。
+    parking = getattr(cfg, 'walk_parking_fix', False)
+    if parking:
+        from . import parking_fix
+        parking_fix.configure(cfg, False)
     original = vars(cfg).pop('_walk_low_height_wheel_dr_commands', None)
     if original is not None:
         vars(cfg.commands).update(original)
         vars(cfg.domain_rand).pop('wheel_friction_range', None)
     vars(cfg).pop('walk_low_height_wheel_dr', None)
     if not enabled or getattr(cfg, 'dr_scale', 1.) == 0. or not hasattr(cfg, '_nominal_plant_dr'):
+        if parking:
+            parking_fix.configure(cfg, True)
         return
-    if getattr(cfg, 'walk_parking_fix', False):
-        raise ValueError('Low-height wheel DR and parking fix are mutually exclusive')
     commands = dict(height_range=list(HEIGHT_RANGE), parking_heights=list(PARKING_HEIGHTS))
     cfg._walk_low_height_wheel_dr_commands = {name: getattr(cfg.commands, name) for name in commands}
     vars(cfg.commands).update(commands)
     cfg.walk_low_height_wheel_dr = True
     scale_friction(cfg, getattr(cfg, 'dr_scale', 1.))
+    if parking:
+        parking_fix.configure(cfg, True)
 
 
 def scale_friction(cfg, scale):

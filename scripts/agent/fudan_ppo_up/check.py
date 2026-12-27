@@ -36,7 +36,7 @@ def source_fingerprint():
         SRC / 'scripts/train.py', robot_code / 'tasks.py', robot_code / 'fudan_ppo_down/env.py',
         *(robot_code / 'fudan_ppo_walk').glob('*.py'),
         *(robot_code / 'fudan_ppo_step').glob('*.py'),
-        *(robot_code / name for name in ('pd_action.py', 'huananhu_action.py', 'gas_spring.py')),
+        *(robot_code / name for name in ('pd_action.py', 'huananhu_action.py', 'gas_spring.py', 'direct_can.py')),
         *(SRC / 'fudan_ppo_walk').glob('*.py'),
         *SRC.glob('rsl_rl/**/fudan*.py'), *ROBOT.glob('*.xml'), *ROBOT.glob('*.json'),
     ]
@@ -53,10 +53,14 @@ def within(values, bounds):
 
 
 def check_plant(env):
+    from ct_mjlab.envs.chuanliantui.direct_can import VERSION, NOISE, legacy
     d = env.cfg.domain_rand
     # 审计实际模型字段与共享底座的配置、缓冲区和执行器限制。
+    before = legacy(env.cfg).domain_rand
     for key, value in REAL_CAR_TRAINING_PLANT.items():
-        assert json.dumps(getattr(d, key)) == json.dumps(value), key
+        assert json.dumps(getattr(before, key)) == json.dumps(value), key
+    assert d.direct_can == VERSION and env.cfg.normalization.noise_scales == NOISE
+    assert env.action.delay_legs and env.action.disturbances.action_steps.eq(5).all()
     sim, act = env.env.sim, env.action
     assert timing_record(env.cfg) == {'physics_dt': .001, 'pd_dt': .005, 'policy_dt': .01}
     assert sim.mj_model.opt.timestep == env.env.physics_dt == .001 and env.dt == .01

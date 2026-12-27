@@ -8,7 +8,7 @@ from ct_mjlab.envs import task_registry
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import sha, snapshot
 
 from ..fudan_ppo_walk.fudan_ppo_walk_config import configure_dr_scale
-from .config import TASK, V6_SOURCE, V6_SOURCE_SHA, recipe_record
+from .config import RECIPE, V12_RECIPE, V14_RECIPE, TASK, SOURCE, SOURCE_SHA, V14_SOURCE_SHA, recipe_record
 
 
 def train(args):
@@ -32,9 +32,12 @@ def train(args):
     if args.seed is not None:
         ppo.seed = args.seed
     configure_dr_scale(cfg, args.dr_scale)
-    source = args.ppo_init or V6_SOURCE
-    if not args.resume and not args.ppo_init and sha(source) != V6_SOURCE_SHA:
-        raise ValueError('Default Down v6 initialization SHA differs')
+    if cfg.down_recipe in (V14_RECIPE, RECIPE) and (args.resume or args.ppo_init is None):
+        raise ValueError('v14/v15 starts fresh with --ppo-init Step v18')
+    source = args.ppo_init or SOURCE
+    expected_sha = V14_SOURCE_SHA if cfg.down_recipe in (V14_RECIPE, RECIPE) else SOURCE_SHA
+    if not args.resume and sha(source) != expected_sha:
+        raise ValueError('Down initialization checkpoint SHA differs')
     from scripts.agent.fudan_ppo_down.check import source_fingerprint
     proof = json.loads(args.precheck.read_text())
     if (not proof.get('passed') or proof.get('kind') != 'down_gpu_precheck' or
@@ -43,6 +46,12 @@ def train(args):
             proof.get('optimizer_updates') != 0 or proof.get('physics_steps', 0) < 2000 or
             not args.resume and proof.get('initialization_sha256') != sha(source)):
         raise ValueError('Down needs a matching 20-environment zero-learning GPU precheck')
+    if cfg.down_recipe == V12_RECIPE:
+        reflex = proof.get('v12_reflex', {})
+        if reflex.get('flat') != 0 or reflex.get('down', 0) <= 0:
+            raise ValueError('Down v12 needs zero flat triggers and observed Down triggers in precheck')
+    if cfg.down_recipe in (V14_RECIPE, RECIPE) and not proof.get('v13_s1', {}).get('contact_recovery'):
+        raise ValueError('Down v13/v14/v15 Stage 1 needs the contact/recovery precheck')
     args.log_dir.mkdir(parents=True, exist_ok=False)
     snapshot(args.log_dir)
     torch.set_num_threads(1)

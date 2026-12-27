@@ -6,6 +6,7 @@ import torch
 from ct_mjlab.rsl_rl.runners.fudan_on_policy_runner import FudanRunner, sha
 
 from ..fudan_ppo_step.runner import initialize_policy
+from ..direct_can import source_config
 from .config import ROUND2C_SHA, TASK, recipe_record, training_gain
 from .env import YAW_ZONES
 
@@ -40,7 +41,7 @@ class UpRunner(FudanRunner):
 
     def load(self, path, **kwargs):
         saved = torch.load(path, map_location='cpu', weights_only=False)
-        expected = recipe_record(self.env.cfg)
+        expected = recipe_record(source_config(self.env.cfg, saved))
         from_round2c = sha(path) == ROUND2C_SHA
         if from_round2c:
             # 仅接受已核验的 2C 末轮，旧配方只有版本和两轮前馈与当前配置不同。

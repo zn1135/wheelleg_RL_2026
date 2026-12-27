@@ -1,6 +1,6 @@
 # 保留训练线命令
 
-当前统一验收流程：各模型自己的GPU采集入口→`scripts/mjlab.sh accept --task <任务> --recording <记录> --output <新目录>`→正常速度完整视频确认，见[统一标准](../interfaces/20261102-unified-gpu-acceptance.md)。CPU物理不再作为最终验证；普通eval的起立统计不能代替完整运动验收。
+默认用 [同一窗口仿真和验收](mjlab-playback.md)，`play --checkpoint <模型> --output <新目录>` 评分后打开匹配参数的实时窗口，留给用户亲自试用。已有轨迹继续用 `accept --task <任务> --recording <目录> --output <新目录>` 复算。完整任务和起立按[统一标准](../interfaces/20261102-unified-gpu-acceptance.md)分别判定。
 
 仅⑥SuperMimic、⑦BC、⑧SMP。所有命令从仓库根目录执行；先设置数据、模型与本次授权预算，输出目录必须新建。
 
@@ -40,7 +40,7 @@ mjlab_training/.venv/bin/python -m tensorboard.main --logdir "$SM_RUN" --port 80
 只改变初始位置或复位分布时，训练前交付20环境可视预检：
 
 ```bash
-scripts/mjlab.sh play --task smp --num-envs 20 --smp-prior "$SMP_PRIOR" --checkpoint "$PPO_CHECKPOINT"
+scripts/mjlab.sh play --task smp --num-envs 20 --viewer viser --smp-prior "$SMP_PRIOR" --checkpoint "$PPO_CHECKPOINT"
 ```
 
 成功判据：观察20个环境的初态无穿地、弹飞或非预期分布。SuperMimic按其自身play入口和对应模型合同检查；不将其他模型互套。最终验证使用各task的GPU后端；旧原生CPU独立仿真只作历史复现。
