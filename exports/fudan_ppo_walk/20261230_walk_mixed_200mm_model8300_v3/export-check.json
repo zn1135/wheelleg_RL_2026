@@ -1,0 +1,181 @@
+{
+  "contract": "fudan-ppo-walk-physical25-history125-critic144-v1",
+  "reset_contract": "fudan-physical-pd-centred-warmup-noisy5-clipped-history-v3",
+  "input": {
+    "obs": [
+      1,
+      25
+    ],
+    "obs_history": [
+      1,
+      125
+    ]
+  },
+  "output": {
+    "actions": [
+      1,
+      6
+    ]
+  },
+  "checkpoint_sha256": "d7a974a013d81e9cd2d9057006c3386a2438d2ccb5dbb83fe74e0259026e3fa9",
+  "onnx_sha256": "5941c68957d1cfc90127615bb2c2a64c121373288ccef815093ef459d6411279",
+  "pd_dt_s": 0.005,
+  "policy_dt_s": 0.01,
+  "checkpoint_iterations": 8300,
+  "double_export_byte_identical": true,
+  "onnx_full_check_passed": true,
+  "opset": 17,
+  "dtype": "float32",
+  "training_control": {
+    "decimation": 10,
+    "pd_decimation": 5,
+    "leg_stiffness": 20.0,
+    "leg_damping": 1.0,
+    "leg_position_scale": 0.5,
+    "wheel_stiffness": 0.1,
+    "wheel_damping": 0.0,
+    "wheel_velocity_scale": 10.0,
+    "max_wheel_velocity": 150.0,
+    "nominal_leg_positions": [
+      -0.6047205544565015,
+      0.6083241726212976,
+      0.6047205544560037,
+      -0.6083241726229305
+    ]
+  },
+  "control_timing": {
+    "physics_dt_s": 0.001,
+    "pd_dt_s": 0.005,
+    "policy_dt_s": 0.01
+  },
+  "physical_wheel_model": {
+    "version": "fudan-fitted-g1-symmetric-v1",
+    "parameter_sha256": "1066bec147fb6e3c2759da44288a1ac5c50caec41545ebaec4d9b73a214847d6",
+    "wheel_order": [
+      "lfwheel",
+      "rfwheel"
+    ],
+    "armature": [
+      0.003980074964029313,
+      0.003980074964029313
+    ],
+    "damping": [
+      0.0015802708469258907,
+      0.0015802708469258907
+    ],
+    "frictionloss": [
+      0.10129098634334328,
+      0.10129098634334328
+    ],
+    "actuator_gain": 1.0,
+    "speed_shaping": true,
+    "extra_output_gain": 1.0,
+    "positive_power_rolloff_rad_s": [
+      55.76831959307347,
+      63.78698695311247
+    ],
+    "request_delay_ms": 2.7132669228886384
+  },
+  "wheel_response": {
+    "version": "fudan-wheel-response-v1",
+    "gain": 1.0,
+    "delay_ms": 2.7132669228886384,
+    "time_constant_ms": 0.0,
+    "time_constant_range_ms": null,
+    "torque_limit_nm": null
+  },
+  "training_terrain": {
+    "version": "fudan-mixed-platforms-v1",
+    "mode": "regions",
+    "size": 64.0,
+    "resolution": 0.2,
+    "slope_degrees": [
+      5.0,
+      10.0,
+      15.0,
+      23.0
+    ],
+    "pyramid_platform": 2.0,
+    "rough_amplitude": [
+      0.01,
+      0.03
+    ],
+    "rough_spacing": 0.2,
+    "seed": 30001,
+    "mixed": true,
+    "pyramid_height": 0.2,
+    "fixed_friction": 0.8,
+    "area_ratios": [
+      0.5,
+      0.25,
+      0.25
+    ],
+    "spawn_ratios": [
+      0.5,
+      0.25,
+      0.25
+    ],
+    "spawn": "random_xy_yaw_per_reset",
+    "platforms_per_grade": 4,
+    "flat_friction": [
+      0.4,
+      1.2
+    ],
+    "height_reference": "vertical_clearance_above_current_ground",
+    "actor_terrain_input": false
+  },
+  "training_height_reward": {
+    "version": "fudan-height-exp-scaled-v1",
+    "scale": 2.5,
+    "sigma": 0.01
+  },
+  "samples": 256,
+  "vector_source_sha256": "d4fba45d10d506ebaf88f9c61bc1c7f5898dbe98bb1efe1040f91a94da1a6ec8",
+  "tolerance": 0.0001,
+  "max_abs_error": 8.58306884765625e-06,
+  "mean_abs_error": 1.0459916666150093e-06,
+  "max_abs_error_by_action": [
+    2.86102294921875e-06,
+    3.933906555175781e-06,
+    8.58306884765625e-06,
+    3.5762786865234375e-06,
+    3.337860107421875e-06,
+    8.58306884765625e-06
+  ],
+  "ref_max_abs_error": 1.0967254638671875e-05,
+  "nonfinite_counts": {
+    "obs": {
+      "nan": 0,
+      "inf": 0
+    },
+    "obs_history": {
+      "nan": 0,
+      "inf": 0
+    },
+    "pytorch_actions": {
+      "nan": 0,
+      "inf": 0
+    },
+    "onnxruntime_actions": {
+      "nan": 0,
+      "inf": 0
+    },
+    "reference_actions": {
+      "nan": 0,
+      "inf": 0
+    }
+  },
+  "all_reference_nodes_finite": true,
+  "reference_warnings": [
+    "overflow encountered in expm1"
+  ],
+  "versions": {
+    "python": "3.12.3",
+    "torch": "2.14.0+cu130",
+    "numpy": "2.4.6",
+    "onnx": "1.23.2",
+    "onnxruntime": "1.26.0"
+  },
+  "optimizer_updates": 0,
+  "numerical_check_passed": true
+}
