@@ -1,5 +1,7 @@
 # 项目实验记录
 
+**2027-01-02，老车 Walk / Step 单 ONNX 合并新版直下，本机五组 5/5，D01 含复测 6/6。** [联合图 2dd07a5b](../../exports/fudan_ppo_step_d430/20270102_walk_step_continuous_v2/policy.onnx)保留 Walk 8300 与旧上阶输出，直下 2.5 m/s 到停车均使用机载深度。行走、静止起步的上下阶和两侧斜下共 6 种切换完成，切回后各行走控制 1 s。上阶有非轮接触，曾有一次 8.5 s 短窗只站稳 1.64 s。无训练和部署改动，待用户试用。见[验证摘要](../../exports/fudan_ppo_step_d430/20270102_walk_step_continuous_v2/export-check.json)和[交付接口](../interfaces/20270102-walk-step-continuous.md)。
+
 **2026-12-30，老车 Walk 混合地形第 8300 轮 ONNX 离线联调包。** [模型交付](../model-deliveries/20261230-walk-mixed-model8300.md) · [接口](../interfaces/20261230-walk-mixed-model8300.md) · [导出包](../../exports/fudan_ppo_walk/20261230_walk_mixed_200mm_model8300_v3/)。两次导出图文件一致，256 组 ONNX Runtime 最大绝对误差 8.58×10⁻⁶。23°、高 200 mm 的一次 GPU 试车仍有 16 ms 机身触地，高度和双轮承重未通过。未替换车端模型，Jetson 与 H7 负责人复核待确认。
 
 **2026-12-27，SuperMimic 4500 步自动刹车 ONNX 已打包给 H7，待负责人上板。** [H7 交接说明](../../exports/supermimic_walk6000/20261227_jetson_auto_4500_v1/SM4500_AUTO_Jetson_FP32/H7.md) · [模型包和校验值](../model-deliveries/20261227-supermimic-4500-auto-H7.md) · [接口](../interfaces/20261227-supermimic-4500-auto.md)。本机 GPU 对拍 10400 个仿真输入、57738 个实机日志输入和 800 个合成输入，动作和记忆最大绝对差均低于 0.0001。旧 Walk 三张量入口不兼容，普通机高上限 30 cm。未替换车端模型或发出动作。
