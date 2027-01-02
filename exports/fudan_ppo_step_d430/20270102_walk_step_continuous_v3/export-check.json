@@ -1,0 +1,60 @@
+{
+  "contract": "aa-walk-step-continuous-v2",
+  "onnx_sha256": "a2d3e861cba766167f23738219ea1435e43b70a9c7b4183da017ad77b09b0d52",
+  "straight_down_onnx_sha256": "f0e94f9f805f31a18eefd17dffc1d1085a268b12f5a5e831e50e1869771b79ea",
+  "hardware_tested": false,
+  "user_sim_trial_confirmed": true,
+  "h7_deployment_review": "pending",
+  "simulation": "mujoco_warp_gpu",
+  "inference": "onnxruntime_cpu",
+  "walk_and_legacy_step_subgraphs_identical": true,
+  "walk_ort_16_max_abs_diff": 0.0,
+  "down_standalone_704_parity_max_abs_err": [
+    3.81469727e-06,
+    7.51018524e-06
+  ],
+  "d08_compare_entry_300": {
+    "passed": 300,
+    "n": 300,
+    "clean_floor": 300,
+    "fall": 0,
+    "tilt95_deg": 20.46
+  },
+  "d08_compare_held_640": {
+    "total_passed": 622,
+    "total_n": 640,
+    "total_clean_floor": 633,
+    "held_320": {
+      "passed": 306,
+      "clean_floor": 314,
+      "fall": 3,
+      "tilt95_deg": 22.07
+    },
+    "sim_320": {
+      "passed": 316,
+      "clean_floor": 319,
+      "fall": 0,
+      "tilt95_deg": 22.94
+    }
+  },
+  "perturbation_512": {
+    "p04_asymmetric_passed": "84/153 (54.9%, baseline 18/158=11.4%)",
+    "p05_dual_stall_30ms": "2 clean / 1 passed (real 05 offline trigger 633ms -> 594ms)",
+    "max_tilt_median_deg": 16.33
+  },
+  "step_hold_roll_smooth": {
+    "cfg": [
+      5.0,
+      10.0,
+      0.0,
+      0.0,
+      0.0,
+      0.5,
+      0.35,
+      0.0,
+      0.08,
+      0.1
+    ],
+    "wx_late_rms_deg_s": "1.28 -> 0.81 (-37%)"
+  }
+}
